@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import {MAX_CELLS, planBudget} from './budget.ts';
-import type {BudgetPlan} from './budget.ts';
+import type {Budget, BudgetPlan} from './budget.ts';
+import {SensitivityPanel} from './sensitivity-panel.tsx';
 import {CAT} from './catalog.ts';
 import {sameLayout} from './edit.ts';
 import {fmtMoney} from './energy.ts';
@@ -62,14 +63,16 @@ export function BudgetPanel({onOpen}: {onOpen: OpenLayout}){
   const [amount, setAmount] = useState('50');
   const [cells, setCells] = useState(String(MAX_CELLS));
   const [utility, setUtility] = useState(UTILITY_OPTIONS.includes(state.utility) ? state.utility : UTILITY_OPTIONS[0]);
-  const [plans, setPlans] = useState<BudgetPlan[] | null>(null);
+  const [comparison, setComparison] = useState<{budget: Budget; plans: BudgetPlan[]} | null>(null);
   return (
     <section id="budget" aria-labelledby="budgetTitle">
       <h2 id="budgetTitle">{tr('budgetTitle')}</h2>
       <p className="sub">{tr('budgetIntro')}</p>
-      <form className="goal" onChange={() => setPlans(null)} onSubmit={ev => {
+      <form className="goal" onChange={() => setComparison(null)} onSubmit={ev => {
         ev.preventDefault();
-        setPlans(planBudget({usd: Math.round(Number(amount) * 1e6), utility, cells: Number(cells)}));
+        const budget = {usd: Math.round(Number(amount) * 1e6), utility, cells: Number(cells)};
+        const plans = planBudget(budget);
+        setComparison(plans && {budget, plans});
       }}>
         <label className="wide">{tr('budgetAmount')}
           <input id="budgetAmount" type="number" inputMode="decimal" required min={0} step={0.000001}
@@ -86,7 +89,8 @@ export function BudgetPanel({onOpen}: {onOpen: OpenLayout}){
         </label>
         <button id="budgetCompare" type="submit">{tr('budgetCompare')}</button>
       </form>
-      <div aria-live="polite">{plans && <Results plans={plans} onOpen={onOpen} />}</div>
+      <div aria-live="polite">{comparison && <Results plans={comparison.plans} onOpen={onOpen} />}</div>
+      <SensitivityPanel budget={comparison?.budget} />
     </section>
   );
 }

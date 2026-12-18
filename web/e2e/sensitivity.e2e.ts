@@ -1,0 +1,55 @@
+import {expect, test} from '@playwright/test';
+import {openApp, openMode} from './helpers.ts';
+
+test('sensitivity isolates power and price and leaves the hall and base plans untouched', async ({page}) => {
+  const errors = await openApp(page);
+  await openMode(page, 'design');
+  const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1'), localStorage.getItem('datahall.pinned')]);
+  const before = await saved();
+  await page.locator('#budgetCompare').click();
+  const original = await page.locator('#budgetResults table').innerText();
+  const panel = page.locator('#sensitivity');
+  const metric = (key: string) => panel.locator(`tr[data-metric="${key}"] td`);
+  await expect(panel.locator('table')).toHaveCount(0);
+  await page.locator('#sensitivityTitle').click();
+  await expect(metric('gpus')).toHaveText(['576', '504', '432']);
+  await expect(metric('change')).toHaveText(['+72', '–', '-72']);
+  await expect(metric('total')).toHaveText(['$52.27M', '$54.18M', '$54.29M']);
+  await expect(panel.locator('.sources a[href*="lp2527"]')).toBeVisible();
+  await expect(panel.locator('button')).toHaveCount(0);
+  await page.locator('#sensitivityVary').selectOption('kw');
+  await expect(metric('cap')).toHaveText(['$6M', '$6M', '$6M']);
+  await expect(metric('hardware')).toHaveText(['$44.64M', '$44.64M', '$45.24M']);
+  await page.locator('#sensitivityVary').selectOption('cap');
+  await expect(metric('kw')).toHaveText(['187', '187', '187']);
+  expect(await page.locator('#budgetResults table').innerText()).toBe(original);
+  await page.locator('#ownershipYears').selectOption('5');
+  await expect(metric('total')).toHaveText(['$52.27M', '$54.18M', '$53.79M']);
+  await page.locator('#ownershipMaint').fill('0');
+  await page.locator('#energyPrice').fill('0');
+  await expect(metric('total')).toHaveText(['$42.64M', '$44.64M', '$44.64M']);
+  expect(await saved()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('unranged power stays fixed and changing the budget invalidates old cases', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh');
+  await openMode(page, 'design');
+  await page.locator('#budgetCompare').click();
+  await page.locator('#sensitivityTitle').click();
+  const panel = page.locator('#sensitivity');
+  await page.locator('#sensitivityRack').selectOption('kyber');
+  await expect(page.locator('#sensitivityVary')).toBeDisabled();
+  await expect(panel.locator('[data-metric="kw"] td')).toHaveText(['600', '600', '600']);
+  await expect(panel).toContainText('沿用目录值');
+  await expect(panel).toContainText('600 kW 上限');
+  await page.locator('#budgetAmount').fill('9');
+  await expect(panel).toHaveCount(0);
+  await page.locator('#budgetCompare').click();
+  await expect(page.locator('#sensitivityRack')).toHaveValue('kyber');
+  await expect(panel.locator('[data-metric="gpus"] td')).toHaveText(['144', '0', '0']);
+  await expect(panel.locator('[data-metric="hardware"] td')).toHaveText(['$8.36M', '–', '–']);
+  await expect(panel.locator('[data-metric="limits"] td')).toHaveText(['预算', '预算', '预算']);
+  expect(await panel.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
