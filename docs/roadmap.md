@@ -1,31 +1,51 @@
-# Roadmap (2026 Q4)
+# Roadmap (December 2026 through Q1 2027)
 
-中文版：[roadmap.zh.md](roadmap.zh.md). Both versions carry the same content; change them together.
+[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-18
 
-Written 2026-09-17, re-planned 2026-09-20 after the Now and Next lists were emptied. Positioning: **a demo for spreading and teaching data hall capacity logic**. Planned through mid-December 2026; the next quarter is planned after that.
-
-Estimates are in Claude session hours. Calendar time depends on how sessions are scheduled. Work that a person has to do by hand is listed separately at the end.
-Items marked P0–P4 come from [product-roadmap-proposal.md](product-roadmap-proposal.md), which stays the longer-term material.
+DataHall helps people understand how AI data halls work and explore early designs. The first priority is to make saving and sharing reliable. Then users can compare racks under the same budget, power and space constraints. The simulator provides educational estimates. Engineering designs need independent validation.
 
 ## Goal and measures
 
-- **Goal**: a stranger opens the link, understands within 5 minutes why an AI data hall "cannot power on", and wants to pass the link along.
-- **Measures**: visits, share of visitors who finish a scenario, and how often a `#layout=` share link is opened. All three are measured with Vercel Web Analytics from 2026-09-17: share-link visits show up as the page `/shared`, finishing the guided tutorial as `/tutorial-done`, and finishing a scenario as `/scenario-<id>-done` (compare with visits to `/`).
-- **Not this quarter**: Ethernet, front-end and storage networks, network congestion, user-editable device parameters, the Unity app. The back-end fabric covers Quantum-X800 InfiniBand only, and the power-on check keeps its port count.
+- **Teaching** — Within five minutes, a first-time visitor can explain why a hall cannot power on, fix it and see how a failure affects capacity.
+- **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
+- **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (next 2 to 4 sessions)
+## Now (fixes and catalog review)
 
-| Item | Why | Estimate | Status |
-| --- | --- | --- | --- |
+The 2026-12-18 review identified the following open items. Protect local drafts first, then fix the interactions and add regression tests. The catalog review can proceed alongside these changes.
 
-## Next (mid-quarter, 1 to 2 months)
-
-| Item | Why | Estimate |
+| Priority | Work | Acceptance criteria |
 | --- | --- | --- |
+| First | Protect local drafts | Opening a shared layout in a new tab leaves the previous draft recoverable. Previewing a shared design leaves the local autosave intact. |
+| High | Undo and redo a design swap | With A current and B pinned, swapping gives B/A, undo restores A/B and redo restores B/A. Both sides survive a reload. |
+| High | Show capacity alerts while powered on | After power-on, fail a CDU or switch to a phase with a shortfall. Both the main view and mobile status bar show the shortfall, and power-off remains available. Restoring capacity clears the alert. |
+| High | Keep scenario conclusions current | Undoing a repair after the power-on lesson updates the conclusion and share action to match the layout. Meeting the goal again counts only once per attempt. |
+| High | Handle input while 3D loads | On a slow connection, selecting a device or preset before the scene is ready causes no errors or lost drafts. Offer a retry if loading fails. |
+| High | Track freshness per field | Use each source's `supports` and `checked` to track power, liquid share, price and other fields separately. Updating rack contents leaves the power check date unchanged. Run `npm run catalog-check` weekly and list fields overdue by the 90-day rule. |
+| High | Recheck the catalog | Start with CDUs, in-row coolers, RPPs and storage racks, then verify power, liquid share and price for all eight GPU rack types. Keep sources, ranges and labels for official figures, reports and estimates. |
 
-## Later (after the quarter, directional)
+**Review baseline** — On 2026-12-18 the device-level check flagged four overdue types. For all eight GPU rack types, the latest check for each of the three fields above was 2026-09-18. These figures need review. Whether any values have changed remains to be verified.
 
-- Deeper infrastructure models (P4), one at a time and only after the teaching work: the power chain (transformer, switchgear, UPS, A/B feeds, 2N), liquid cooling loops (facility and technology loops, supply and return temperatures, flow), and the rest of the back-end fabric: a switch and link failure drill with N+1, leaf and spine links in the 3D view, and carrying the fabric through layout.json, USD, share links and the growth plan.
+## Next (Q1 2027 candidates)
+
+Start with local design management and mobile teaching, then tackle budget planning. Develop the power and cooling models separately, starting with power.
+
+| Work | Expected outcome |
+| --- | --- |
+| Local design library | Name, save and duplicate designs, restore earlier versions and select any two for comparison. Keep storage local and preserve existing drafts and share links. |
+| Mobile diagnostics | Expand the status bar to see why power-on is blocked, the size of each shortfall and one-click repair suggestions. Power on directly after a successful repair. |
+| Plan from a budget | Given a hardware budget, utility feed and available cells, generate layouts that pass capacity checks. Compare GB300 and Vera Rubin by GPU count, hardware spend and three-year ownership cost, and explain the limiting constraint. |
+| Parameter uncertainty | For upcoming racks, use sourced power and price ranges to show how different assumptions change GPU counts and costs. |
+| Power chain | Show load and spare capacity from the utility through transformers, switchgear, UPS and PDUs to racks. Fail one A/B feed and explain whether the remaining path can carry the load and what 2N means. |
+| Liquid cooling loops | Distinguish facility and equipment loops, show how supply and return temperatures and flow affect cooling capacity, and highlight bottlenecks in the diagram. |
+| Sharing metrics | Distinguish copying a link, opening a shared layout and reloading the page. Exclude reloads from new share opens and keep old links working. |
+| Panel performance and maintenance | Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after. |
+
+## Later (directions)
+
+- Dynamic failure drills. Use the power and cooling models to show load transfers, overloads and cascading effects step by step. Let users restore equipment and compare the hall before and after failure.
+- Back-end fabric. Keep Quantum-X800 InfiniBand planning and port counts for the power-on check for now. Later work covers switch and link failure drills, N+1, leaf and spine links in 3D, and fabric data in `layout.json`, USD, share links and growth plans.
+- Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - Multi-cell footprints: AMD Helios is a 1.2 m wide Open Rack Wide but occupies one 0.6 m cell today; supporting 2-cell devices touches placement, drag, share links, USD and layout.json.
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
@@ -35,7 +55,7 @@ Items marked P0–P4 come from [product-roadmap-proposal.md](product-roadmap-pro
 
 ## Shipped
 
-Dates are when the work merged to main.
+Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
 - ✅ Guided tutorial: place 8 racks, see why they cannot power on, add the support, power on (2026-09-17).
@@ -75,7 +95,7 @@ Dates are when the work merged to main.
 
 ## Risks and dependencies
 
-- **The panel keeps growing**: ten sections is already a lot for a first visit. Group them before adding the design comparison.
+- **First-screen complexity** — Put new planning options in Design so first-time visitors can still see capacity shortfalls and reach repairs immediately.
 - **Data credibility is the weak spot for spreading**: being called out for a wrong number hurts more than a missing feature. Every new figure needs a source, and `checked` dates go stale (see the data reliability section in `CLAUDE.md`).
 - **Cost modelling invites false precision**: the ownership estimate has to keep saying what it leaves out, the way the energy estimate does.
 - **Parallel sessions**: check branches before editing `web/src`, and keep feature items from overlapping files.
