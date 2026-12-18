@@ -20,9 +20,10 @@ export const LINK_VERSION = 3;   // Latest version; decoding supports 1, 2, 3
 const FEED_TAGS: Record<FeedField, string> = {coolantSource: '@c', powerFeed: '@p'};
 const FEED_FIELDS = Object.keys(FEED_TAGS) as FeedField[];
 
-// p: {u: utility MW, list: [[type, x, z, props?], ...]}; returns the hash content without #; an empty hall returns an empty string
-export function encodeLayout(p: Layout): string{
-  if (!p.list.length) return '';
+// p: {u: utility MW, list: [[type, x, z, props?], ...]}; returns the hash content without #; an empty hall normally returns an empty string
+// An empty preview still needs a URL on reload, or clearing the last rack would reopen the local draft.
+export function encodeLayout(p: Layout, includeEmpty = false): string{
+  if (!p.list.length && !includeEmpty) return '';
   const groups = new Map<string, string[]>();
   const feeds: Record<FeedField, string[]> = {coolantSource: [], powerFeed: []};
   const phases = new Map<number, string[]>();

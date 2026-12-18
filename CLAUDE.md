@@ -160,6 +160,7 @@ build/DataHall.app/Contents/MacOS/* -layout path/to/layout.json   # open a layou
 - **Share links**: `#layout=<version>,<utility MW>,<type>:<column>.<row>-<column>.<row>,...`, columns and rows start at 0, consistent with layout.json and USD.
   - Hash instead of query parameters: not sent to the server, no configuration needed for static hosting; updated on every edit with `history.replaceState` (no history entries)
   - When the page opens, the layout in the link takes precedence over localStorage; manually editing the hash triggers `hashchange` and reloads; invalid entries are skipped with a message, unsupported versions are not loaded
+  - Shared layouts open in an editable preview with separate undo history. In preview, `changed()` updates the URL (even for an empty hall) and skips writing `dchall.v1`. Returning reads the latest local draft. Saving the preview confirms replacement of a different draft and makes that replacement undoable. A reload resumes normal autosaving only when the browser history entry identifies a local layout that still matches the draft.
   - Changing the format requires bumping the version and keeping decoders for old versions; links already sent out must not break
   - Version 2: manual assignments appended after the equipment groups, `@c:<column>.<row>_<CDU column>.<CDU row>-...` (coolant), `@p:...` (power distribution)
   - Version 3: adds deployment phases `@<phase>:<column>.<row>-...` (only phases greater than 1). Encoding uses the lowest version that can express the content: 2 when there are no phases, 1 when there are also no manual assignments
@@ -193,7 +194,7 @@ build/DataHall.app/Contents/MacOS/* -layout path/to/layout.json   # open a layou
   - The N+1 check targets the complete layout (ignoring the current drill): it fails each facility individually in turn and lists the equipment and reasons that would make the hall fail the capacity check; no check when the layout itself does not pass
   - The `gb200n1` preset is the N+1 example; other presets are not required to be N+1
 - **Editing**: every operation that changes the layout goes through `main.ts`'s `edit()`, and an undo history entry is recorded only when the layout actually changes (up to 100 entries),
-  including place, delete, row placement, drag, changing utility power, loading presets, importing files and opening share links; the load at startup and undo/redo themselves are not recorded.
+  including place, delete, row placement, drag, changing utility power, loading presets, and importing files. Startup, opening a share preview, returning to the draft and undo/redo themselves are not recorded.
   - Dragging: if there is equipment at the press position, move it, otherwise rotate the view. When pressing on the side of equipment, the floor under the pointer is a cell further back, so equipment moves by the number of cells the pointer moves, not to the cell under the pointer;
     empty cells passed over take effect immediately (links and capacity check follow), occupied cells are skipped, releasing records one history entry; a second finger touching down cancels the drag
   - Row placement: choose "整排" (Row), click the first cell, then the last cell; empty cells are filled along the direction with the larger cell difference (along the row when equal); touch screens have no hover, so only the first cell is previewed

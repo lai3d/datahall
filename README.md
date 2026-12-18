@@ -37,7 +37,7 @@ The builder (utility feed, devices, capacity check, device details) is always on
 - **Compare designs.** Pin a hall, change it, and see what moved: GPUs, power, PUE, hardware, energy and cost, whether it powers on and how redundant it is. Swap to edit the pinned one, or paste someone's share link to compare with their hall.
 - **Rack comparison.** For the current utility feed, how many racks of each type fit with just enough support equipment, their GPUs, floor space, PUE and price. The HUD puts the IT load in everyday terms (DGX Sparks, US homes).
 - **Works on phones.** The panel folds away to give the 3D view the screen, and a bar on the 3D view shows what a tap will do.
-- **Share links.** The layout is encoded in the URL hash, so the address bar always links to the current hall. Shared links show a preview image, and "Save image" downloads the 3D view as a PNG.
+- **Share links.** Shared layouts open in an editable preview. Changes update the URL hash and leave the local draft untouched. Choose “Back to my design” to resume your draft or “Save as my design” to keep the preview. If this replaces a draft, the app asks first and you can undo the replacement before reloading. “Save image” downloads the 3D view as a PNG.
 - **Architecture report.** One click writes a self-contained HTML report of the current hall: the 3D view, a bill of materials, GPU count, loads, PUE, floor space, hardware and annual energy estimates, bottlenecks, redundancy findings, the assumptions behind the model, the catalog and model versions, and the share link. No server, and it prints to PDF.
 - **English and Simplified Chinese UI.**
 - **Unity app (macOS, paused).** It reads the same layout through `layout.json` plus glTF models converted from USD.

@@ -30,6 +30,7 @@ export interface PinnedDesign {layout: Layout; at: string; from: 'pin' | 'link'}
 // Panel-only state that is not part of the layout
 export interface UiState {
   share: Notice;
+  preview: {hasDraft: boolean; saveFailed: boolean} | null;
   usd: Notice;
   exportReady: boolean;   // the download channel is ready (the OpenUSD section is shown)
   exporting: boolean;     // a save is in progress; export buttons are disabled
@@ -89,7 +90,7 @@ export const state: AppState = {
   energy: {price: DEFAULT_PRICE, load: DEFAULT_LOAD},
   ownership: {years: DEFAULT_YEARS, maint: DEFAULT_MAINT},
   fabric: {...DEFAULT_FABRIC},
-  ui: {share: {text: null, warnings: []}, usd: {text: null, warnings: []}, exportReady: false, exporting: false, canUndo: false, canRedo: false, tutorialOffer: false, panelCollapsed: false, goal: null, method: null, lastPlaced: null, mode: 'learn', pinned: null, designs: {text: null, warnings: []}, dark: false},
+  ui: {preview: null, share: {text: null, warnings: []}, usd: {text: null, warnings: []}, exportReady: false, exporting: false, canUndo: false, canRedo: false, tutorialOffer: false, panelCollapsed: false, goal: null, method: null, lastPlaced: null, mode: 'learn', pinned: null, designs: {text: null, warnings: []}, dark: false},
 };
 
 // All deep copies: snapshots go into undo history and localStorage and must not follow later state changes

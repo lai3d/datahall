@@ -38,6 +38,14 @@ describe('encodeLayout / decodeLayout', () => {
     expect(decodeLayout('#layout=1,2.5', CAT, GRID)).toEqual({u: 2.5, list: [], warnings: []});
   });
 
+  it('keeps an empty preview and its utility in the URL across reloads', () => {
+    const empty = {u: 5, list: []};
+    const hash = encodeLayout(empty, true);
+    expect(hash).toBe('layout=1,5');
+    expect(decodeLayout(hash, CAT, GRID)).toEqual({...empty, warnings: []});
+    expect(encodeLayout(empty)).toBe('');
+  });
+
   it('skips invalid content with a warning for each', () => {
     const r = decodeLayout('#layout=1,0,vr200:1.1-1.1-99.0-x.y,nope:0.0,cdu:2.2', CAT, GRID)!;
     expect(r.u).toBe(2);

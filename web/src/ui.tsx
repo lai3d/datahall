@@ -83,6 +83,8 @@ export interface Actions {
   undo(): void;
   redo(): void;
   resetView(): void;
+  savePreview(): void;
+  returnToDraft(): void;
   copyShareLink(): void;
   importUsdFile(file: File): void;
   exportUsd(): void;
@@ -116,6 +118,7 @@ function App({stage}: {stage: HTMLElement}){
       {createPortal(<StageOverlay model={model} />, stage)}
       <PanelBar model={model} />
       <Header />
+      <SharePreview />
       <Tutorial model={model} version={version} />
       <ScenarioCard model={model} />
       <h2>{tr('hUtility')}</h2>
@@ -262,6 +265,22 @@ function PanelBar({model}: {model: HallModel}){
       <span id="panelStatus" className={cls}>{text}</span>
       <button type="button" id="panelToggle" aria-expanded={!collapsed} onClick={() => actions.togglePanel()}>{tr(collapsed ? 'panelShow' : 'panelHide')}</button>
     </div>
+  );
+}
+
+function SharePreview(){
+  const preview = state.ui.preview;
+  if (!preview) return null;
+  return (
+    <section id="sharePreview" className="tutorial" aria-labelledby="previewTitle">
+      <strong id="previewTitle">{tr('previewTitle')}</strong>
+      <p>{tr('previewHint')}</p>
+      <div className="row">
+        <button type="button" id="previewSave" onClick={actions.savePreview}>{tr('previewSave')}</button>
+        <button type="button" id="previewReturn" onClick={actions.returnToDraft}>{tr(preview.hasDraft ? 'previewReturn' : 'previewStart')}</button>
+      </div>
+      {preview.saveFailed && <p role="alert" style={bad}>{tr('previewFailed')}</p>}
+    </section>
   );
 }
 
