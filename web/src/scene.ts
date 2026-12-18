@@ -1,5 +1,7 @@
 // three.js scene: floor grid, device models, supply links, selection box, placement preview, picking, render loop
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import type {FabricBundle, SwitchAnchor} from './fabric-links.ts';
 import {clearFaces, faceMaps, sideMaps, METER_X} from './rack-faces.ts';
 import {CAT} from './catalog.ts';
 import {GRID, clamp, keyOf} from './grid.ts';
@@ -170,6 +172,62 @@ export function removeMesh(it: PlacedItem): void{
   dirty = true;
   itemRoot.remove(it.mesh);
   it.mesh.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+}
+
+// The two roof entries mark the planned switch slots. Keep same-rack jumpers
+// below the supply lines and stagger overhead bundles above both supply layers.
+export function fabricTube({leaf, spine, count}: FabricBundle): THREE.TubeGeometry{
+  const anchor = ({x, z, slot}: SwitchAnchor) => {
+    const offset = slot === 1 ? -1 : 1;
+    return cellPos(x, z).add(new THREE.Vector3(.13 * offset, CAT.ib.h, .2 * offset));
+  };
+  const a = anchor(leaf), b = anchor(spine);
+  const local = leaf.x === spine.x && leaf.z === spine.z;
+  const lane = ((leaf.z * GW + leaf.x) * 2 + leaf.slot + spine.slot * 3) % 8;
+  const top = local ? CAT.ib.h + .35 : 3.42 + lane * .065;
+  const u = a.clone().setY(top), v = b.clone().setY(top);
+  const points = [a, u];
+  // Follow the planner's row and column trays between racks. A jumper
+  // within a single rack crosses directly between its two roof entries.
+  if (!local && u.x !== v.x && u.z !== v.z) points.push(new THREE.Vector3(v.x, top, u.z));
+  points.push(v, b);
+  const curve = new THREE.CurvePath<THREE.Vector3>();
+  let prev = a;
+  for (let i = 1; i < points.length - 1; i++){
+    const corner = points[i], before = points[i - 1], after = points[i + 1];
+    const radius = Math.min(.22, corner.distanceTo(before) * .4, corner.distanceTo(after) * .4);
+    const start = corner.clone().lerp(before, radius / corner.distanceTo(before));
+    const end = corner.clone().lerp(after, radius / corner.distanceTo(after));
+    curve.add(new THREE.LineCurve3(prev, start));
+    curve.add(new THREE.QuadraticBezierCurve3(start, corner, end));
+    prev = end;
+  }
+  curve.add(new THREE.LineCurve3(prev, b));
+  const radius = .013 + Math.log2(count) * .002;
+  return new THREE.TubeGeometry(curve, Math.ceil(curve.getLength() * 12), radius, 6);
+}
+
+const fabricMeshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+export function setFabricLinks(bundles: FabricBundle[]): void{
+  if (!fabricMeshes.length && !bundles.length) return;
+  dirty = true;
+  for (const mesh of fabricMeshes.splice(0)){
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  // One draw call per color. Keep cables outside itemRoot so picking still
+  // reaches the rack underneath, and independent of animated supply flows.
+  for (const degraded of [false, true]){
+    const tubes = bundles.filter(b => b.degraded === degraded).map(fabricTube);
+    if (!tubes.length) continue;
+    const color = col(degraded ? '--warn' : '--net');
+    if (state.powered) color.lerp(new THREE.Color(0xffffff), .24);
+    const mesh = new THREE.Mesh(mergeGeometries(tubes), new THREE.MeshBasicMaterial({color}));
+    tubes.forEach(tube => tube.dispose());
+    fabricMeshes.push(mesh);
+    scene.add(mesh);
+  }
 }
 
 // Coolant and power links, same topology as the USD export (supplyLinks). Links to overloaded CDUs/RPPs are drawn red, manual assignments dashed
