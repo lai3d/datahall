@@ -1,0 +1,110 @@
+import {useMemo, useState} from 'react';
+import {CAT} from './catalog.ts';
+import type {FabricPlane, HallFabric} from './fabric.ts';
+import {connectivity, unavailableSwitches, type FabricFault} from './fabric-drill.ts';
+import {equipmentName} from './grid.ts';
+import {catName, getLang, tr} from './i18n.ts';
+import {state} from './state.ts';
+
+const ROLES = {leaf: 'ibLeaf', spine: 'ibSpine', core: 'ibCore'} as const;
+const TESTS = {...ROLES, access: 'ibAccess', trunk: 'ibTrunk'} as const;
+const METRICS = {attached: 'ibAttached', largest: 'ibLargest', groups: 'ibGroups', links: 'ibLinks'} as const;
+const label = (plane: FabricPlane, i: number) => tr(ROLES[plane.switches[i].role]) + ' ' + plane.switches[i].number;
+
+function targets(plane: FabricPlane, index: number){
+  const options: {fault: FabricFault; text: string}[] = [
+    {fault: {kind: 'switch', index}, text: tr('ibWhole')},
+  ];
+  plane.access.forEach(({rack, leaf, count}, i) => {
+    if (leaf === index) options.push({fault: {kind: 'access', index: i},
+      text: tr('ibOneLink', {name: 'NIC · ' + equipmentName(rack), n: count})});
+  });
+  plane.trunks.forEach(({from, to, count}, i) => {
+    if (from === index || to === index) options.push({fault: {kind: 'trunk', index: i},
+      text: tr('ibOneLink', {name: label(plane, from === index ? to : from), n: count})});
+  });
+  return options;
+}
+
+const initial = {plane: 0, index: 0, target: 0, simulate: false, assume: false};
+
+export function FabricDrillPanel({fabric}: {fabric: HallFabric}){
+  const [choice, set] = useState(initial);
+  const visible = state.ui.mode === 'drill';
+  const plane = visible ? fabric.planes[choice.plane] : undefined;
+  // The editor remounts this exercise on wiring or IB rack availability
+  // changes. Avoid a graph traversal for each unrelated editor notification.
+  const baseline = useMemo(() => {
+    if (!plane) return null;
+    const unavailable = unavailableSwitches(plane, state.failed);
+    const missing = plane.switches.filter(s => !s.rack).length;
+    const offline = choice.assume ? new Set<number>() : unavailable;
+    return {unavailable, missing, offline, base: connectivity(plane, offline)};
+  }, [plane, choice.assume]);
+  const lang = getLang();
+  const options = useMemo(() => plane ? targets(plane, choice.index) : [], [plane, choice.index, lang]);
+  const result = useMemo(() => plane && baseline && choice.simulate
+    ? connectivity(plane, baseline.offline, options[choice.target].fault) : null, [plane, baseline, options, choice]);
+  if (!visible) return null;
+  if (!plane || !baseline) return <><h2>{tr('ibTitle')}</h2><p id="ibEmpty" className="sub">{tr('ibEmpty')}</p></>;
+
+  const {unavailable, missing, offline, base} = baseline;
+  const now = result ?? base;
+  const {n1} = base;
+  const {oversubscription, railOptimized} = state.fabric;
+  return (
+    <section id="ibDrill" aria-labelledby="ibTitle">
+      <h2 id="ibTitle">{tr('ibTitle')}</h2>
+      <p className="sub">{tr('repFabricOptions', {r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
+      <label>{tr('ibPlane')}
+        <select id="ibPlane" value={choice.plane} onChange={e => set({...initial, plane: +e.target.value})}>
+          {fabric.planes.map((p, i) => <option key={i} value={i}>{catName(CAT[p.type])} · {tr('ibPlane')} {p.number}</option>)}
+        </select>
+      </label>
+      {unavailable.size > 0 && <div id="ibUnavailable">
+        {tr('ibUnavailable', {need: missing, n: unavailable.size - missing})}
+        <label><input id="ibAssume" type="checkbox" checked={choice.assume}
+          onChange={e => set({...initial, plane: choice.plane, assume: e.target.checked})} /> {tr('ibAssume')}</label>
+      </div>}
+      {!offline.size && <>
+        <label>{tr('ibSwitch')}
+          <select id="ibSwitch" value={choice.index} onChange={e => set({...choice, index: +e.target.value, target: 0, simulate: false})}>
+            {plane.switches.map((s, i) => <option key={i} value={i}>{label(plane, i)} · {s.rack
+              ? equipmentName(s.rack) + ' / ' + s.slot : tr('ibNoSlot')}</option>)}
+          </select>
+        </label>
+        <label>{tr('ibFault')}
+          <select id="ibFault" value={choice.target} onChange={e => set({...choice, target: +e.target.value, simulate: false})}>
+            {options.map(({fault, text}, i) => <option key={i} data-kind={fault.kind} value={i}>{text}</option>)}
+          </select>
+        </label>
+        <button id="ibToggle" type="button" onClick={() => set({...choice, simulate: !choice.simulate})}>
+          {tr(choice.simulate ? 'ibRestore' : 'ibFail')}
+        </button>
+      </>}
+      <div id="ibStatus" role="status" data-connected={now.connected}>
+        <b>{tr(choice.assume ? 'ibPlanned' : 'ibInstalled')} · {tr(now.connected ? 'ibConnected' : 'ibSplit')}</b>
+        <div>{tr('ibReach', {n: now.largest, total: now.endpoints})}</div>
+        <div className="bar"><i style={{width: 100 * now.largest / now.endpoints + '%'}} /></div>
+      </div>
+      <table id="ibResults">
+        <thead><tr><th scope="col">{tr('ibPlane')} {plane.number}</th>
+          <th scope="col">{tr('ibBase')}</th>{choice.simulate && <th scope="col">{tr('ibAfter')}</th>}
+        </tr></thead>
+        <tbody>{(Object.keys(METRICS) as (keyof typeof METRICS)[]).map(k => <tr key={k} data-metric={k}>
+          <th scope="row">{tr(METRICS[k])}</th><td>{base[k]}</td>
+          {choice.simulate && <td data-changed={now[k] !== base[k]}>{now[k]}</td>}
+        </tr>)}</tbody>
+      </table>
+      {n1 ? <table id="ibN1">
+        <caption>{tr('ibN1')}</caption>
+        <thead><tr><th scope="col">{tr('ibPart')}</th><th scope="col">{tr('ibCritical')}</th><th scope="col">N+1</th></tr></thead>
+        <tbody>{(Object.keys(TESTS) as (keyof typeof TESTS)[]).map(k => n1.total[k] > 0 && <tr key={k} data-kind={k}>
+          <th scope="row">{tr(TESTS[k])}</th><td>{n1.critical[k]} / {n1.total[k]}</td>
+          <td data-pass={!n1.critical[k]}>{tr(n1.critical[k] ? 'ibNo' : 'ibYes')}</td>
+        </tr>)}</tbody>
+      </table> : <p className="sub">{tr('ibBlocked')}</p>}
+      <p className="sub">{tr('ibScope')}</p>
+    </section>
+  );
+}

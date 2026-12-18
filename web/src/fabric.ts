@@ -112,7 +112,24 @@ export const DEFAULT_FABRIC: FabricOptions = {oversubscription: 1, railOptimized
 export interface TypeFabric {type: string; racks: number; planes: number; rails: number; endpoints: number; plan: FabricPlan; switches: number}
 export type NotModeled = 'quantum2' | 'ethernet' | 'unsourced' | 'speed';
 
+// Switch indices are local to a plane. A run groups parallel logical links,
+// preserving multiplicity for both cable counts and single-link failures.
+export interface FabricSwitch {
+  role: 'leaf' | 'spine' | 'core';
+  number: number;
+  rack: Pos | null;
+  slot: number;
+}
+export interface FabricPlane {
+  type: string;
+  number: number;
+  switches: FabricSwitch[];
+  access: {rack: Pos; leaf: number; count: number}[];
+  trunks: {from: number; to: number; count: number}[];
+}
+
 export interface HallFabric {
+  planes: FabricPlane[];
   modeled: TypeFabric[];
   skipped: {type: string; racks: number; reason: NotModeled}[];
   switchType: string | null;   // catalog id of the switch rack (the one with a radix)
@@ -140,14 +157,13 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
   const slots: Pos[] = items.filter(i => i.type === sw?.id).sort(byPos).flatMap(i => Array.from({length: perRack}, () => ({x: i.x, z: i.z})));
   const gpuRacks = new Map<string, Item[]>();
   for (const i of items) if (cat[i.type].gpus) gpuRacks.set(i.type, [...(gpuRacks.get(i.type) ?? []), i]);
-  const out: HallFabric = {modeled: [], skipped: [], switchType: sw?.id ?? null, radix, perRack, switchesNeeded: 0, ibRacks: slots.length / (perRack || 1),
+  const out: HallFabric = {planes: [], modeled: [], skipped: [], switchType: sw?.id ?? null, radix, perRack, switchesNeeded: 0, ibRacks: slots.length / (perRack || 1),
     ibRacksNeeded: 0, gpuPorts: items.reduce((n, i) => n + (cat[i.type].gpus ?? 0), 0), endpoints: 0, switchPorts: 0,
     byClass: Object.fromEntries(cables.map(c => [c.id, 0])), beyond: 0, unplaced: 0, longestM: 0, nicRuns: 0, switchRuns: 0};
   let next = 0;   // next free switch slot; leaves take slots first, then spines, then cores, fabric by fabric
-  const take = (n: number) => Array.from({length: n}, () => slots[next++] ?? null);
   const runs = {nic: [] as {lengthM: number; n: number}[], sw: [] as {lengthM: number; n: number}[]};
-  const run = (kind: 'nic' | 'sw', a: Pos, b: Pos | null, n: number) => {
-    if (!b){ out.unplaced += n; return; }
+  const run = (kind: 'nic' | 'sw', a: Pos | null, b: Pos | null, n: number) => {
+    if (!a || !b){ out.unplaced += n; return; }
     runs[kind].push({lengthM: a.x === b.x && a.z === b.z ? IN_RACK_M : runLength(a, b, RUN), n});
   };
   // Fabrics in catalog order, so the result depends only on what is placed and where
@@ -167,7 +183,15 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
     out.endpoints += racks.length * t.nics;
     out.switchPorts += planes * (plan.endpointLinks + 2 * plan.uplinks + 2 * plan.coreLinks);
     for (let p = 0; p < planes; p++){
-      const leaves = take(plan.leaves), spines = take(plan.spines), cores = take(plan.cores);
+      const plane: FabricPlane = {type: t.id, number: p + 1, switches: [], access: [], trunks: []};
+      out.planes.push(plane);
+      const take = (role: FabricSwitch['role'], n: number) => Array.from({length: n}, (_, i) => {
+        const index = plane.switches.length;
+        plane.switches.push({role, number: i + 1, rack: slots[next] ?? null, slot: next % perRack + 1});
+        next++;
+        return index;
+      });
+      const leaves = take('leaf', plan.leaves), spines = take('spine', plan.spines), cores = take('core', plan.cores);
       // Rail r of every rack fills rail r's leaves in rack order; a plain fabric is one rail holding every NIC
       const down = plan.downPerLeaf, perRail = perRackPlane / rails, leavesPerRail = plan.leaves / rails;
       for (let r = 0; r < rails; r++){
@@ -176,22 +200,24 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
           let left = perRail;
           while (left > 0){
             const leaf = r * leavesPerRail + Math.floor(filled / down), n = Math.min(left, down - filled % down);
-            run('nic', rack, leaves[leaf], n);
+            plane.access.push({rack: {x: rack.x, z: rack.z}, leaf: leaves[leaf], count: n});
             filled += n; left -= n;
           }
         }
       }
       // Every leaf spreads its uplinks evenly over the spines, and every spine its core links over the cores
-      const spread = (from: (Pos | null)[], per: number, to: (Pos | null)[]) => {
+      const spread = (from: number[], per: number, to: number[]) => {
         if (!to.length) return;
         from.forEach((f, i) => {
           const count = new Map<number, number>();
           for (let u = 0; u < per; u++){ const j = (i * per + u) % to.length; count.set(j, (count.get(j) ?? 0) + 1); }
-          for (const [j, n] of count) f ? run('sw', f, to[j], n) : (out.unplaced += n);
+          for (const [j, n] of count) plane.trunks.push({from: f, to: to[j], count: n});
         });
       };
       spread(leaves, plan.upPerLeaf, spines);
       spread(spines, plan.coreLinks / (plan.spines || 1), cores);
+      for (const a of plane.access) run('nic', a.rack, plane.switches[a.leaf].rack, a.count);
+      for (const b of plane.trunks) run('sw', plane.switches[b.from].rack, plane.switches[b.to].rack, b.count);
     }
     out.switchesNeeded += plan.switches * planes;
   }
