@@ -35,7 +35,7 @@ import {lineCells, freeCells, sameLayout, createHistory, toItem} from './edit.ts
 import {canFail} from './redundancy.ts';
 import {advance, LAST} from './tutorial.ts';
 import type {TutorialContext} from './tutorial.ts';
-import {hasShareLink, initAnalytics, reportScenarioDone, reportTutorialDone} from './analytics.ts';
+import {hasShareLink, initAnalytics, reportScenarioDone, reportShare, reportTutorialDone, reportVisit} from './analytics.ts';
 import {$} from './dom.ts';
 import type {PanelMode, PinnedDesign, PlacedItem} from './state.ts';
 import type {Actions} from './ui.tsx';
@@ -483,8 +483,9 @@ function persistLayout(){
 function updateShareLink(layout = snapshot()){
   const hash = encodeLayout(layout, !!state.ui.preview);
   // History state stays in this browser entry. A copied URL never carries permission to autosave.
-  const entry = state.ui.preview ? null : {datahallDraft: true};
+  const entry = state.ui.preview ? {datahallPreview: true} : {datahallDraft: true};
   try { history.replaceState(entry, '', hash ? '#' + hash : location.pathname + location.search); } catch (e) {}   // May be disallowed in the claude.ai sandbox
+  return hash;
 }
 
 // Keep preview edits out of the draft's undo stack and autosave. Read storage again on return or
@@ -524,7 +525,7 @@ function savePreview(){
   notify();
 }
 
-function loadFromLink(): boolean{
+function loadFromLink(): 'opened' | 'resumed' | false{
   const link = decodeLayout(location.hash, CAT, GRID);
   if (!link) return false;
   if (!link.list.length && link.warnings.length){
@@ -532,24 +533,29 @@ function loadFromLink(): boolean{
     return false;
   }
   const draft = restoreLayout(CAT, GRID);
+  // Read before openDesign rewrites the entry. Back/forward can fire
+  // hashchange without creating a document or a new share open.
+  const returning = history.state?.datahallDraft || history.state?.datahallPreview;
   // Reloading an autosaved tab resumes editing only if that exact draft is still current.
   if (history.state?.datahallDraft && draft && sameLayout(draft, link)){
     openDesign(draft, null);
-    return true;
+    return 'resumed';
   }
   state.ui.tutorialOffer = false;
   state.ui.panelCollapsed = false;
   openDesign(link, {hasDraft: !!draft, saveFailed: false});
   $('#panel').scrollTop = 0;
   showNotice('share', tr('shareLoaded', {n: link.list.length, u: link.u}), link.warnings);
-  return true;
+  return !returning && link.list.length ? 'opened' : 'resumed';
 }
 
 async function copyShareLink(){
   if (!state.items.size){ showNotice('share', tr('shareEmpty')); return; }
-  updateShareLink();
+  const url = new URL(location.href);
+  url.hash = updateShareLink();
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(url.href);
+    reportShare('share-copy');
     showNotice('share', tr('shareCopied', {n: state.items.size}));
   } catch (e) {
     showNotice('share', tr('shareCopyFailed'));
@@ -738,7 +744,7 @@ function toggleTheme(){
 
 // ---------- boot ----------
 // Before anything writes the current layout into the hash
-const openedFromShareLink = hasShareLink(location.hash);
+const initialLink = hasShareLink(location.hash);
 applyLang(initialLang(), false);
 const stage = $('#stage');
 // The panel is the page's main landmark, so the stage is a region of its own, holding the HUD and the overlay buttons
@@ -804,7 +810,7 @@ const actions: Actions = {
 
 // First visit (no share link, nothing saved, tutorial never started or dismissed): offer the tutorial.
 // Read before the panel mounts, so the offer is not missing from its first render
-const firstVisit = !openedFromShareLink && restoreLayout(CAT, GRID) === null;
+const firstVisit = !initialLink && restoreLayout(CAT, GRID) === null;
 state.ui.tutorialOffer = firstVisit && !tutorialSeen();
 state.ui.dark = isDark();
 restoreEnergy();
@@ -813,7 +819,7 @@ restorePinned();
 restoreOwnership();
 mountUI(actions, stage, $('#panel'));
 void initExport();
-initAnalytics(openedFromShareLink);
+initAnalytics();
 
 // Observe both imports immediately. Neither module may start handling input on its own.
 async function bootScene(){
@@ -838,19 +844,24 @@ async function bootScene(){
   el.addEventListener('pointerdown', hideTip);
   // A first visit lands on the first scenario's starting hall, a bare row of racks that cannot power on: the reasons
   // on screen are what the app is about. It is only the starting layout, the scenario itself is not running
-  if (!loadFromLink()) showLayout(restoreLayout(CAT, GRID) || startLayout('powerOn', CAT, GRID));
+  const arrival = loadFromLink();
+  if (!arrival) showLayout(restoreLayout(CAT, GRID) || startLayout('powerOn', CAT, GRID));
   frameHall(true);
   view.startLoop();
   initKeyboard(el);
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener?.('change', () => { state.ui.dark = isDark(); view.retheme(); refresh(); });
   window.addEventListener('hashchange', () => {
-    if (loadFromLink()) frameHall(false);
-    else if (!location.hash) returnToDraft();
+    const link = loadFromLink();
+    if (link){
+      frameHall(false);
+      if (link === 'opened') reportShare('shared');
+    } else if (!location.hash) returnToDraft();
   });
   persistLayout();
   state.ui.scene = 'ready';
   notify();
+  reportVisit(arrival === 'opened');
   // Hook for browser automation: dev server and the e2e build (vite build --mode e2e), never in production
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') (window as unknown as {__datahall: object}).__datahall = {state, cellToScreen: view.cellToScreen, visibleGhosts: view.visibleGhosts, renderOnce: view.renderOnce, meters: view.meters, flowDots: view.flowDots};
 }
@@ -860,5 +871,6 @@ void bootScene().catch(error => {
   state.ui.scene = view ? 'initFailed' : 'loadFailed';
   stage.querySelector('canvas')?.remove();
   console.warn('3D startup failed', error);
+  reportVisit(false);
   notify();
 });

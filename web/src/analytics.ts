@@ -1,45 +1,71 @@
-// Vercel Web Analytics: cookieless, aggregate page views. Enabled in the Vercel project settings; the
-// script is served by the deployment at /_vercel/insights/script.js, so it only runs on production builds.
-// The Hobby plan has no custom events, so opening a share link is reported as the page /shared.
+// Use fixed virtual pages for milestones. Only production builds load Vercel's
+// script. The browser tests can supply a local pageview spy without any network.
 import {inject, pageview} from '@vercel/analytics';
-import type {BeforeSendEvent} from '@vercel/analytics';
+import type {ScenarioId} from './scenarios.ts';
 import {LINK_KEY} from './share-link.ts';
 
-// Whether the page was opened with a layout in the hash. Check this before the page writes its own
-// layout into the hash (updateShareLink runs during boot).
+// The tutorial offer needs to know whether a link is present before scene boot.
+// Analytics waits for an actual nonempty preview, not just this key.
 export const hasShareLink = (hash: string): boolean => new URLSearchParams(hash.replace(/^#/, '')).has(LINK_KEY);
 
-// The URL reported for a page view: no hash (the layout itself) and no query, and share-link visits
-// go to a /shared path next to the page so they show up as their own row under Pages
-export function reportedUrl(url: string, openedFromShareLink: boolean): string{
+export function reportedUrl(url: string): string{
   const u = new URL(url);
   u.hash = '';
   u.search = '';
-  const page = u.pathname.split('/').pop() ?? '';
-  if (VIRTUAL_PAGES.some(p => typeof p === 'string' ? p === page : p.test(page))) return u.toString();
-  if (openedFromShareLink) u.pathname = u.pathname.replace(/\/?(index\.html)?$/, '/shared');
   return u.toString();
 }
 
-// Virtual pages reported with pageview() for milestones (Hobby has no custom events); kept as they are by reportedUrl
-const VIRTUAL_PAGES = ['tutorial-done', /^scenario-[\w-]+-done$/];
+type SharePage = 'shared' | 'share-copy' | 'reload';
+export function sharePath(pathname: string, page: SharePage): string{
+  return pathname.replace(/\/(index\.html)?$/, '') + '/' + page;
+}
 
-const enabled = () => !import.meta.env.DEV && import.meta.env.MODE !== 'e2e';
+// Navigation Timing describes the initial document request only. Later hash
+// changes can open a fresh link even when this document began as a reload.
+export function initialPath(pathname: string, navigation: PerformanceNavigationTiming['type'] | undefined, opened: boolean): string{
+  if (navigation === 'reload') return sharePath(pathname, 'reload');
+  if (opened && navigation !== 'back_forward') return sharePath(pathname, 'shared');
+  return pathname;
+}
 
-// Finishing the tutorial counts as a view of /tutorial-done, so completions show up under Pages
+function send(path: string){
+  if (import.meta.env.DEV) return;
+  // A blocked or broken tracker must not interrupt copying, editing or boot.
+  try { pageview({path}); } catch {}
+}
+
+function navigationType(): PerformanceNavigationTiming['type'] | undefined{
+  try {
+    const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type) return nav.type;
+    const legacy = performance.navigation?.type;
+    if (legacy === 1) return 'reload';
+    if (legacy === 2) return 'back_forward';
+  } catch { /* Navigation timing can be unavailable in restricted frames. */ }
+}
+
+export function reportVisit(opened: boolean): void{
+  send(initialPath(location.pathname, navigationType(), opened));
+}
+
+export function reportShare(page: 'shared' | 'share-copy'): void{
+  send(sharePath(location.pathname, page));
+}
+
 export function reportTutorialDone(): void{
-  if (enabled()) pageview({path: '/tutorial-done'});
+  send('/tutorial-done');
 }
 
-// Scenario completions are counted as virtual pages, like the tutorial; no layout content is sent
-export function reportScenarioDone(id: string): void{
-  if (enabled()) pageview({path: `/scenario-${id}-done`});
+export function reportScenarioDone(id: ScenarioId): void{
+  send(`/scenario-${id}-done`);
 }
 
-export function initAnalytics(openedFromShareLink: boolean): void{
-  if (!enabled()) return;
-  inject({
-    mode: 'production',
-    beforeSend: (event: BeforeSendEvent) => ({...event, url: reportedUrl(event.url, openedFromShareLink)}),
-  });
+export function initAnalytics(): void{
+  if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') return;
+  try {
+    // Send exactly one document view ourselves. Auto tracking would also
+    // count history traversal and race the editor's first replaceState.
+    inject({mode: 'production', disableAutoTrack: true,
+      beforeSend: event => ({...event, url: reportedUrl(event.url)})});
+  } catch {}
 }

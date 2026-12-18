@@ -4,7 +4,7 @@ A simulator for laying out an AI data hall around the latest AI GPU racks: NVIDI
 
 **Live demo:** https://datahall.qfc.network ([中文界面](https://datahall.qfc.network/?lang=zh))
 
-The live demo uses [Vercel Web Analytics](https://vercel.com/docs/analytics) for aggregate page views. It sets no cookies, and the layout in the URL hash is not sent.
+The live demo uses [Vercel Web Analytics](https://vercel.com/docs/analytics) for aggregate page views. It counts successful in-app link copies, new nonempty share previews and page reloads separately. Analytics sets no cookies and strips the query and layout hash from reported URLs.
 
 ![A Vera Rubin NVL72 row powered on, with coolant and power links drawn to the CDUs and RPPs](docs/images/web.png)
 
