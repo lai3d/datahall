@@ -263,6 +263,8 @@ Figures in `spec/catalog.json` are public estimates for teaching, **not engineer
 - `npm run catalog-check` (`web/scripts/catalog-freshness.ts`) takes the newest `checked` date among sources whose `supports` lists each device field or cable reach. It exits 1 when any field is over 90 days old. Sources published over 18 months ago and counts by host are informational. The separate `catalog-freshness.yml` workflow publishes a summary every Monday at 02:17 UTC and on manual runs.
 - The UI shows sources in the device details (publishers only) and in full in the methodology dialog
 
+[Support equipment review, 2026-12-18](docs/catalog-review-2026-12-18.md) covers the CDU, pair of in-row coolers, RPP and storage rack. Keep the pair as one placement and distinguish measured or nominal inputs from the model’s overhead allowances and budgets.
+
 Last full check 2026-09-18. Choices made then:
 - GB300 NVL72: 140 kW within 132–142 kW (NVIDIA up to 142 kW, Supermicro 132 kW), 90% liquid (Lenovo), about $4.3M (Wolfe Research, 2026-01); GB200 about $3M from the same report
 - Vera Rubin NVL72: NVIDIA publishes no rack power; 190 kW is Max-Q from Ming-Chi Kuo (Max-P about 230 kW, 2026-01); 100% liquid per NVIDIA; $5–7M (Tom's Hardware, 2026-03)

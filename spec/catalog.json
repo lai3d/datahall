@@ -1,6 +1,6 @@
 {
   "schemaVersion": "0.2",
-  "version": "2026-09-22",
+  "version": "2026-12-18",
   "units": {
     "power": "kW",
     "length": "m",
@@ -909,26 +909,26 @@
       "liq": 0,
       "cap": 0.6,
       "h": 2.2,
-      "note": "全闪存储，承载数据集与检查点。按一柜约 7 个 FlashBlade//E 机箱（每 5U 约 2.5 kW）估算约 18 kW。价格为估算。",
+      "note": "全闪存储柜，用于数据集和检查点。按 7 个满配 FlashBlade//E 机箱和 2 个 XFM 互连模块估算，合计 18.12 kW，取整为 18 kW。模型假设全风冷，预算与存储容量无关。",
       "i18n": {
         "en": {
           "name": "Storage rack",
-          "note": "All-flash storage for datasets and checkpoints. About 18 kW, estimated from about seven FlashBlade//E chassis per rack at about 2.5 kW per 5U. The price is an estimate."
+          "note": "All-flash storage for datasets and checkpoints. Seven fully populated FlashBlade//E chassis and two XFM modules draw an estimated 18.12 kW, rounded to 18 kW. The model assumes air cooling and a fixed budget independent of storage capacity."
         }
       },
       "sources": [
         {
-          "title": "Everpure FlashBlade//E data sheet",
+          "title": "FlashBlade//E data sheet, p. 3 (chassis and XFM power)",
           "publisher": "Everpure (Pure Storage)",
           "url": "https://www.everpuredata.com/content/dam/pdf/en/datasheets/ds-pure-storage-flashblade-e.pdf",
           "date": "2026-04",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": []
         },
         {
-          "title": "About seven FlashBlade//E chassis per rack at about 2.5 kW each; air cooling and price are estimates",
-          "checked": "2026-09-18",
+          "title": "7 × 2.5 kW + 2 × 0.31 kW. The $600,000 rack budget is a teaching assumption independent of the FlashBlade configuration.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "kw",
@@ -937,7 +937,7 @@
           ],
           "i18n": {
             "zh": {
-              "title": "按一柜约 7 个 FlashBlade//E 机箱、每个约 2.5 kW 估算；风冷和价格为估算"
+              "title": "7 × 2.5 kW + 2 × 0.31 kW。每柜 60 万美元是教学预算，与 FlashBlade 配置无关。"
             }
           }
         }
@@ -952,20 +952,20 @@
       "ovh": 12,
       "cap": 0.35,
       "h": 2.1,
-      "note": "列间 CDU，把机柜冷板回路接到设施水。真实产品约 600–2300 kW（Vertiv CoolChip CDU），这里取每台 800 kW；泵耗按 Vertiv 标称功耗约占冷量 1.5% 取 12 kW。价格为估算。",
+      "note": "CDU 把冷板回路的热量传给设施水。Vertiv 在 4°C 接近温差下列出 600、1350 和 2300 kW 三款。模型取 800 kW，按 600 kW 型号的标称功耗比例估算自身耗电为 12 kW。价格为估算。",
       "i18n": {
         "en": {
           "name": "CDU coolant unit",
-          "note": "In-row coolant distribution unit connecting rack cold-plate loops to facility water. Real units range from about 600 to 2300 kW (Vertiv CoolChip CDU); 800 kW is used here, and the 12 kW of pump power follows Vertiv's nominal power of about 1.5% of capacity. The price is an estimate."
+          "note": "The CDU transfers heat from cold plates to facility water. Vertiv lists 600, 1350 and 2300 kW at a 4°C approach temperature. The model uses 800 kW and estimates 12 kW of overhead from the 600 kW unit. The price is an estimate."
         }
       },
       "sources": [
         {
-          "title": "Vertiv CoolChip CDU – Liquid-to-liquid coolant distribution unit (SL-80005)",
+          "title": "CoolChip CDU family, SL-80005, p. 2",
           "publisher": "Vertiv",
-          "url": "https://www.vertiv.com/493b1e/globalassets/shared/vertiv-coolchip-cdu-2300kw-data-sheet-sl-80005.pdf",
+          "url": "https://www.vertiv.com/globalassets/shared/vertiv-coolchip-cdu-family-data-sheet-sl-80005.pdf",
           "date": "2026-05",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "liqCool",
@@ -973,8 +973,17 @@
           ]
         },
         {
-          "title": "800 kW sits between Vertiv's 600 and 1350 kW models; pump power scaled from Vertiv's ratio; price is an estimate",
-          "checked": "2026-09-18",
+          "title": "CDU hardware cost per MW of IT load",
+          "publisher": "DC Market Insights",
+          "url": "https://www.dcmarketinsights.com/news/liquid-cooling-adds-about-us800k-per-mw-of-ai-load-schneider-doubles-its-italian-cdu-output-in-january",
+          "date": "2026-12-03",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": []
+        },
+        {
+          "title": "800 × (9 / 600) = 12 kW. The model budgets $350,000 per CDU. The market study measures CDU spending per MW of IT load.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "liqCool",
@@ -983,7 +992,7 @@
           ],
           "i18n": {
             "zh": {
-              "title": "800 kW 介于 Vertiv 的 600 和 1350 kW 两款之间；泵耗按 Vertiv 的比例折算；价格为估算"
+              "title": "800 × (9 / 600) = 12 kW。模型按每台 35 万美元估算，市场研究则按每兆瓦 IT 负载统计 CDU 支出。"
             }
           }
         }
@@ -1004,20 +1013,20 @@
       "ovh": 9,
       "cap": 0.08,
       "h": 2.1,
-      "note": "列间风冷单元。真实产品单台最大约 58–70 kW（Vertiv Liebert CRV、Schneider InRow RC），这里一台 120 kW 代表约两台；风机耗电按约 9 kW 估算。价格为估算。",
+      "note": "一个图标代表两台列间空调，合计按 120 kW 冷量、9 kW 自身耗电估算。Vertiv CR050 的净显冷量为 57.9 kW。施耐德 ACRC600 标示最大冷量 70 kW，单台功耗 3.3 kW。价格按两台估算。",
       "i18n": {
         "en": {
           "name": "In-row cooler",
-          "note": "In-row air cooling unit. Real units top out at about 58–70 kW each (Vertiv Liebert CRV, Schneider InRow RC), so one 120 kW unit here stands in for about two; its fans are estimated at about 9 kW. The price is an estimate."
+          "note": "One icon represents two in-row coolers with an estimated 120 kW of cooling and 9 kW of overhead in total. Vertiv lists 57.9 kW of net sensible cooling for the CR050. Schneider lists up to 70 kW of cooling and 3.3 kW of input power per ACRC600. The price covers the pair."
         }
       },
       "sources": [
         {
-          "title": "Vertiv Liebert CRV from 10 to 60 kW",
+          "title": "Liebert CRV technical data, CR050, p. 8",
           "publisher": "Vertiv",
           "url": "https://www.vertiv.com/globalassets/products/thermal-management/in-row-cooling/liebert-crv-11-50-kw-brochure-english.pdf",
           "date": "2021-01",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "airCool"
@@ -1027,7 +1036,7 @@
           "title": "ACRC600 - InRow RC, 600mm, Chilled Water",
           "publisher": "Schneider Electric",
           "url": "https://www.se.com/us/en/product/ACRC600/inrow-rc-600mm-chilled-water-200240v-50-60hz/",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "airCool",
@@ -1035,8 +1044,18 @@
           ]
         },
         {
-          "title": "120 kW stands in for about two in-row units; fan power and price are estimates",
-          "checked": "2026-09-18",
+          "title": "Schneider Electric ACRC600, item 6340443 (one unit)",
+          "publisher": "CDW",
+          "url": "https://www.cdw.com/product/apc-by-schneider-electric-inrow-rc-600mm-chilled-water-200-240v-50-60hz/6340443",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "Two 60 kW units. The 9 kW allowance includes 2.4 kW above two ACRC600 inputs. The $80,000 budget falls between twice the CDW sale and list prices.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "airCool",
@@ -1045,11 +1064,17 @@
           ],
           "i18n": {
             "zh": {
-              "title": "120 kW 相当于约两台真实的列间空调；风机耗电和价格为估算"
+              "title": "按两台各 60 kW 计算。9 kW 比两台 ACRC600 的标示功耗之和多预留 2.4 kW。两台共 8 万美元的预算介于 CDW 双台折后价和标价之间。"
             }
           }
         }
-      ]
+      ],
+      "ranges": {
+        "cap": [
+          0.05636,
+          0.08755
+        ]
+      }
     },
     {
       "id": "rpp",
@@ -1059,11 +1084,11 @@
       "dist": 800,
       "cap": 0.25,
       "h": 2.1,
-      "note": "远程配电柜。传统 RPP 约 225–800 A，面向 AI 机房的高密度型号到 2,400 A（Hyper）；每台 800 kW 约相当于 415 V 下 1,200 A 的高密度配电柜或母线槽。价格为估算。",
+      "note": "远程配电柜。Hyper 高密度系列包含 1200 A 型号。按三相平衡、线电压 415 V、功率因数 0.95 估算约 819 kW，模型取 800 kW。预算涵盖简化的配电系统。",
       "i18n": {
         "en": {
           "name": "RPP power panel",
-          "note": "Remote power panel. Traditional RPPs are rated about 225–800 A and high-density models for AI halls reach 2,400 A (Hyper); 800 kW corresponds to a high-density panel or busway of about 1,200 A at 415 V. The price is an estimate."
+          "note": "Remote power panel. Hyper offers a 1,200 A high-density model. Assuming balanced three-phase power at 415 V line to line and a 0.95 power factor gives about 819 kW. The model uses 800 kW and budgets for the simplified distribution system."
         }
       },
       "sources": [
@@ -1071,15 +1096,15 @@
           "title": "Remote Power Panels (RPP)",
           "publisher": "Hyper",
           "url": "https://hyper.com/our-products/remote-power-panels-rpp/",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "dist"
           ]
         },
         {
-          "title": "800 kW is about 1,200 A at 415 V; price is an estimate",
-          "checked": "2026-09-18",
+          "title": "√3 × 415 V × 1,200 A × 0.95 ≈ 819 kW. The $250,000 budget includes an allowance for upstream equipment.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "dist",
@@ -1087,7 +1112,7 @@
           ],
           "i18n": {
             "zh": {
-              "title": "800 kW 约相当于 415 V 下 1,200 A；价格为估算"
+              "title": "√3 × 415 V × 1200 A × 0.95 ≈ 819 kW。25 万美元预算含上游配电设备。"
             }
           }
         }
