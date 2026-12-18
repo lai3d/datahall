@@ -8,6 +8,7 @@ import {createPortal} from 'react-dom';
 import {CABLES, CATALOG, CAT, CATALOG_VERSION} from './catalog.ts';
 import {cableLabel, fabricText, hallFabric, IN_RACK_M, OVERSUBSCRIPTION, RUN} from './fabric.ts';
 import type {FabricOptions, HallFabric} from './fabric.ts';
+import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
 import {DesignLinks, type LinkControls} from './fabric-links-panel.tsx';
 import {FabricDrillPanel} from './fabric-drill-panel.tsx';
 import {toItems} from './edit.ts';
@@ -855,6 +856,36 @@ function Compare({model}: {model: HallModel}){
   );
 }
 
+function FabricGrowth({model, asOf}: {model: HallModel; asOf: number}){
+  // Selection, phase viewing and failure drills do not change the deployment plan.
+  const key = JSON.stringify([state.fabric, model.all.map(i => [i.type, i.x, i.z, i.phase])]);
+  const plan = useMemo(() => fabricGrowth(model.all, CAT, state.fabric), [key]);
+  if (!plan.length) return null;
+  const {oversubscription, railOptimized} = state.fabric;
+  return (
+    <section id="growthFabric" aria-labelledby="growthFabricTitle">
+      <h3 id="growthFabricTitle">{tr('growthFabricTitle')}</h3>
+      <p className="sub">{tr('repFabricOptions', {r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
+      <ol>
+        {plan.map(p => {
+          const text = fabricPhaseText(p, CAT);
+          return (
+            <li key={p.phase} data-phase={p.phase} aria-current={p.phase === asOf ? 'step' : undefined}>
+              <div className="phaseSummary">
+                <strong>{text.phase}</strong>
+                <span>{text.racks}</span>
+                <span className={p.missing ? 'short' : p.needed ? 'fits' : ''}>{text.status}</span>
+              </div>
+              {text.gaps.map(gap => <div className="slotGap" key={gap}>{gap}</div>)}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="sub">{tr('growthFabricNote')}</p>
+    </section>
+  );
+}
+
 function Growth({model}: {model: HallModel}){
   const phases = phasesIn(model.all);
   const plan = growthPlan(model.all, CAT, state.utility);
@@ -889,6 +920,7 @@ function Growth({model}: {model: HallModel}){
         </tbody>
       </table>
       {fails.length > 0 && <ul className="issues">{fails.map(p => <li key={p.phase} className="bad">{tr('growthFail', {n: p.phase, reasons: p.reasons.map(reasonText).join(tr('listSep'))})}</li>)}</ul>}
+      {state.ui.mode === 'design' && <FabricGrowth model={model} asOf={asOf} />}
       <p className="room">
         <select id="headroomType" aria-label={tr('headroomType')} value={type} onChange={e => actions.setHeadroomType(e.target.value)}>
           {CATALOG.filter(t => t.gpus).map(t => <option key={t.id} value={t.id}>{catName(t)}</option>)}
