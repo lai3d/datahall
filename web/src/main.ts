@@ -22,7 +22,7 @@ import {frameFor} from './viz.ts';
 import {mountUI} from './ui.tsx';
 import {notify} from './store.ts';
 import {hallModel} from './model.ts';
-import {PRESETS, saveLayout, restoreLayout, parseSavedLayout} from './layout.ts';
+import {PRESETS, saveLayout, restoreLayout} from './layout.ts';
 import {buildUsda} from './usd-export.ts';
 import {buildReport} from './report.ts';
 import {importUsda, UsdImportError} from './usd-import.ts';
@@ -33,6 +33,8 @@ import {encodeLayout, decodeLayout} from './share-link.ts';
 import {DEFAULT_LANG, setLang, htmlLang, tr, catName, catSpec} from './i18n.ts';
 import {lineCells, freeCells, sameLayout, createHistory, toItem} from './edit.ts';
 import {canFail} from './redundancy.ts';
+import {clearPinned, pinDesign, pinFromLink, pinLayout, restorePinned, setPinned} from './pinned-design.ts';
+import {panelFailures} from './panel-analysis.ts';
 import {advance, LAST} from './tutorial.ts';
 import type {TutorialContext} from './tutorial.ts';
 import {hasShareLink, initAnalytics, reportScenarioDone, reportShare, reportTutorialDone, reportVisit} from './analytics.ts';
@@ -139,8 +141,7 @@ function refresh(){
   notify();
 }
 
-// ---------- tutorial ----------
-const TUTORIAL_SEEN = 'datahall.tutorial.seen';
+// ---------- panel preferences ----------
 // Energy estimate inputs persist per browser; stored values are untrusted and cleaned like form input
 const ENERGY_KEY = 'datahall.energy';
 function restoreEnergy(){ try { state.energy = cleanInputs(JSON.parse(localStorage.getItem(ENERGY_KEY) || '{}')); } catch (e) {} }
@@ -165,42 +166,20 @@ function setMode(mode: PanelMode){
   try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
   notify();
 }
-// Compare designs: the pinned layout persists per browser and is untrusted when read back, like the saved hall
-const PINNED_KEY = 'datahall.pinned';
-const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-function restorePinned(){
-  try {
-    const raw = JSON.parse(localStorage.getItem(PINNED_KEY) || 'null');
-    const layout = raw && parseSavedLayout(JSON.stringify(raw.layout), CAT, GRID);
-    if (layout) state.ui.pinned = {layout, at: typeof raw.at === 'string' ? raw.at.slice(0, 16) : '', from: raw.from === 'link' ? 'link' : 'pin'};
-  } catch (e) {}
-}
-function setPinned(p: PinnedDesign | null){
-  state.ui.pinned = p;
-  try { if (p) localStorage.setItem(PINNED_KEY, JSON.stringify(p)); else localStorage.removeItem(PINNED_KEY); } catch (e) {}
-}
-function pinDesign(){ setPinned({layout: snapshot(), at: stamp(), from: 'pin'}); state.ui.designs = {text: tr('designsPinned'), warnings: []}; notify(); }
-function clearPinned(){ setPinned(null); state.ui.designs = {text: null, warnings: []}; notify(); }
 // Open the pinned design for editing and pin the current hall in its place, as one undo entry
 function swapPinned(){
   const p = state.ui.pinned;
   if (!p) return;
   edit(current => {
     if (sameLayout(current, p.layout)) return;
-    setPinned({layout: current, at: stamp(), from: 'pin'});
+    pinLayout(current);
     state.ui.designs = {text: tr('designsSwapped'), warnings: []};
     switchHall(p.layout);
   });
 }
-// Pin a design from a share link pasted into the comparison
-function pinFromLink(text: string){
-  const hash = text.includes('#') ? text.slice(text.indexOf('#')) : '#' + text;
-  const d = decodeLayout(hash.trim(), CAT, GRID);
-  if (!d || !d.list.length){ state.ui.designs = {text: tr('designsLinkBad'), warnings: d?.warnings ?? []}; notify(); return; }
-  setPinned({layout: {u: d.u, list: d.list}, at: stamp(), from: 'link'});
-  state.ui.designs = {text: tr('designsLinkPinned', {n: d.list.length}), warnings: d.warnings};
-  notify();
-}
+
+// ---------- tutorial ----------
+const TUTORIAL_SEEN = 'datahall.tutorial.seen';
 function tutorialSeen(): boolean{ try { return localStorage.getItem(TUTORIAL_SEEN) === '1'; } catch (e) { return false; } }
 function markTutorialSeen(){ try { localStorage.setItem(TUTORIAL_SEEN, '1'); } catch (e) {} state.ui.tutorialOffer = false; }
 
@@ -234,7 +213,7 @@ function checkScenario(model: ReturnType<typeof hallModel>){
   const s = state.scenario;
   if (!s) return;
   // The conclusion and share action follow the current hall. Only analytics remembers past success.
-  s.done = isDone(s.id, scenarioContext(model.all, model.active, CAT, state.utility, state.powered), CAT, GRID);
+  s.done = isDone(s.id, scenarioContext(model.all, model.active, CAT, state.utility, state.powered, panelFailures), CAT, GRID);
   if (s.done && !s.reported){
     s.reported = true;
     reportScenarioDone(s.id);

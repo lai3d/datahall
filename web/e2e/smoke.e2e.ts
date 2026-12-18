@@ -12,6 +12,8 @@ test('loads in English with a passing capacity check and no errors', async ({pag
   await expect(page.locator('#issues')).toContainText('All checks pass');
   await expect(page.locator('#hGpu')).toHaveText('576');
   await expect(page.locator('#growth tbody tr')).toHaveCount(1);
+  await expect(page.locator('#n1')).toHaveCount(0);
+  await openMode(page, 'drill');
   await expect(page.locator('#n1')).toContainText('Not N+1 redundant');
   const canvas = await page.locator('#stage canvas').boundingBox();
   expect(canvas!.width).toBeGreaterThan(600);
@@ -293,7 +295,9 @@ test('start from a goal: generates a hall that passes, explains the limit, and c
   await page.locator('#goalGenerate').click();
   await expect(page.locator('#goalMsg')).toContainText('Placed 21 × Vera Rubin NVL72');
   await expect(page.locator('#goalMsg')).toContainText('with more racks the hall could not stay N+1 redundant');
+  await openMode(page, 'drill');
   await expect(page.locator('#n1')).toContainText('N+1 redundant:');
+  await openMode(page, 'design');
   expect((await layout(page)).utility).toBe(5);
 
   await page.locator('#undo').click();

@@ -10,16 +10,15 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (panel performance and maintenance)
+## Now (dynamic failure drills)
 
-Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after.
+Use the power and cooling models to show load transfers, overloads and cascading effects step by step. Let users restore equipment and compare the hall before and after failure.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Dynamic failure drills. Use the power and cooling models to show load transfers, overloads and cascading effects step by step. Let users restore equipment and compare the hall before and after failure.
 - Back-end fabric. Keep Quantum-X800 InfiniBand planning and port counts for the power-on check for now. Later work covers switch and link failure drills, N+1, leaf and spine links in 3D, and fabric data in `layout.json`, USD, share links and growth plans.
 - Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - Multi-cell footprints: AMD Helios is a 1.2 m wide Open Rack Wide but occupies one 0.6 m cell today; supporting 2-cell devices touches placement, drag, share links, USD and layout.json.
@@ -69,6 +68,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
 
 **Reach and craft**
+- ✅ Tab switches preserve drafts. Drill and design comparisons reuse results on demand, with separate modules for the two panels and pin storage. In the [first Learn render test](../web/tests/panel-render.test.ts) with the GB200 preset and Rubin pinned, failure sweeps fell from 3 to 0 and design summaries from 2 to 0 (2026-12-18).
 - ✅ Sharing metrics distinguish copies, opens and reloads. Older links still open, and restoring a draft or traversing browser history adds no new share opens (2026-12-18).
 - ✅ The editor waits for the first 3D frame before enabling edits or saving the layout. Language, theme and help remain available while loading. If loading or rendering fails at startup, retry reloads the current URL and preserves the local draft (2026-12-18).
 - ✅ First screen (review of 2026-11-16): a first visit lands on a row of racks that cannot power on, the 3D view carries the verdict, the reasons and the power button, powering on turns the hall lights down, devices are named on hover, a loaded hall is framed by the camera, and there is a dark theme switch. The web font is self-hosted, so the page loads nothing from another origin before it paints (2026-11-16).
