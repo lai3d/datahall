@@ -98,6 +98,16 @@ table.growth tbody tr{cursor:pointer}
 table.growth td button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;
   text-decoration:underline;text-underline-offset:2px;font-variant-numeric:tabular-nums}
 table.growth tbody tr.current{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+#growthFabric{margin:12px 0;font-size:13px;font-variant-numeric:tabular-nums}
+#growthFabric h3{font-size:14px;margin:0}
+#growthFabric .sub{margin:4px 0}
+#growthFabric ol{list-style:none;padding:0;margin:6px 0}
+#growthFabric li{padding:6px 4px 6px 8px;border-left:3px solid var(--line)}
+#growthFabric li[aria-current]{border-color:var(--net)}
+#growthFabric .phaseSummary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}
+#growthFabric .short{color:var(--warn);font-weight:600}
+#growthFabric .fits{color:var(--ok)}
+#growthFabric .slotGap{color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 #growth .room{margin:8px 0 2px;font-size:13px}
 #growth select{font:inherit;font-size:13px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:210px}
 .sub{color:var(--muted);font-size:13px;margin:0 0 12px}

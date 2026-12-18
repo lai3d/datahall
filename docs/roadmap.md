@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (back-end fabric in growth plans)
+## Now (two-cell racks)
 
-For each deployment phase, show how many IB racks the Quantum-X800 plan needs, how many are in place and where switch slots are missing. Use the design’s oversubscription and rail settings.
+Give the 1.2 m wide AMD Helios rack two adjacent 0.6 m cells. Prevent overlaps and out-of-bounds placement when adding or moving a rack. Keep the footprint consistent across saved layouts, share links, USD and `layout.json`, and handle older one-cell layouts explicitly.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -20,7 +20,6 @@ For each deployment phase, show how many IB racks the Quantum-X800 plan needs, h
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
 - Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
-- Multi-cell footprints: AMD Helios is a 1.2 m wide Open Rack Wide but occupies one 0.6 m cell today; supporting 2-cell devices touches placement, drag, share links, USD and layout.json.
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
@@ -45,6 +44,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Quantum-X800 in growth plans. The Design panel and HTML report show cumulative IB rack requirements, racks in place and unplaced switches by model, plane and role. Each phase uses the design’s rail and oversubscription settings. The power-on check still counts ports (2026-12-19).
 - ✅ Sharing network settings. Links preserve oversubscription and rail optimization. Versions 1–3 keep the default plan. Preview edits, undo, saved designs and pinned comparisons retain the settings (2026-12-19).
 - ✅ Quantum-X800 export. Both `layout.json` and USD record planes, switch slots, wiring and cable totals for all phases, including unplaced switches. Web USD import restores the options and recalculates the plan. USD conversion checks the snapshot before copying it to JSON (2026-12-19).
 - ✅ Rack power and price sensitivity. Compare sourced endpoints with catalog values for six racks. See how GPU count, hardware cost, three-year cost and the next constraint change under the same budget, utility and cell limits. Kyber and DGX B200 vary only in price (2026-12-18).

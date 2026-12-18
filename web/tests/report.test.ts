@@ -139,3 +139,16 @@ describe('buildReport', () => {
     expect(report([{type: 'ib', x: 0, z: 0}], CAT, 5)).not.toContain('id="fabric"');
   });
 });
+
+it('prints cumulative IB requirements and the missing switches with the selected fabric settings', () => {
+  const list = [{type: 'gb300', x: 0, z: 0}, {type: 'ib', x: 0, z: 1},
+    {type: 'ib', x: 1, z: 1}, {type: 'ib', x: 2, z: 1, phase: 3}];
+  const html = report(list);
+  expect(html).toContain('id="growthFabric"');
+  expect(html).toContain('Phase 1</th><td>3 needed, 2 placed</td><td>1 slot short<br>GB300 NVL72 · Plane 1 · Spine 1');
+  expect(html).toContain('Phase 3</th><td>3 needed, 3 placed</td><td>All switches fit');
+  const plain = report(list, CAT, 2, {...META, fabric: {oversubscription: 2, railOptimized: false}});
+  expect(plain).toContain('Phase 1</th><td>1 needed, 2 placed</td><td>All switches fit');
+  expect(plain).not.toContain('slot short');
+  expect(report(gb200)).not.toContain('id="growthFabric"');
+});

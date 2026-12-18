@@ -10,6 +10,7 @@ import {blockingReasons, singlePointsOfFailure} from './redundancy.ts';
 import type {Reason} from './redundancy.ts';
 import {annualEnergy, fmtEnergy, fmtMoney} from './energy.ts';
 import type {EnergyInputs} from './energy.ts';
+import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
 import {phasesIn} from './growth.ts';
 import {CABLES, CATALOG_VERSION} from './catalog.ts';
 import {cableLabel, DEFAULT_FABRIC, fabricText, hallFabric, IN_RACK_M, RUN} from './fabric.ts';
@@ -168,6 +169,18 @@ function energySection(s: Totals, energy: EnergyInputs): string{
     `<p class="sub">${esc(tr('repEnergyInputs', {rate: energy.price, pct: Math.round(energy.load * 100)}))}</p></section>`;
 }
 
+function fabricGrowthTable(list: Item[], cat: Catalog, opts: FabricOptions): string{
+  const plan = fabricGrowth(list, cat, opts);
+  if (!plan.length) return '';
+  const rows = plan.map(p => {
+    const text = fabricPhaseText(p, cat);
+    return `<tr><th scope="row">${esc(text.phase)}</th><td>${esc(text.racks)}</td>` +
+      `<td>${[text.status, ...text.gaps].map(esc).join('<br>')}</td></tr>`;
+  });
+  return `<h3>${esc(tr('growthFabricTitle'))}</h3><table id="growthFabric"><tbody>${rows.join('\n')}</tbody></table>` +
+    `<p class="sub">${esc(tr('growthFabricNote'))}</p>`;
+}
+
 // Back-end fabric, with the same rows as the panel; a hall without a modeled fabric only says which racks are left out
 function fabricSection(list: Item[], CAT: Catalog, opts: FabricOptions): string{
   const f = hallFabric(list, CAT, CABLES, opts);
@@ -184,6 +197,7 @@ function fabricSection(list: Item[], CAT: Catalog, opts: FabricOptions): string{
       table(text.rows.map(([k, v]) => row(k, v))) : '') +
     (items.length ? `<ul>\n${items.join('\n')}\n</ul>` : '') +
     (text.rows.length ? `<p class="sub">${esc(tr('fabricNote', {rise: RUN.riseM, slack: RUN.slackM, inRack: IN_RACK_M}))}</p>` : '') +
+    fabricGrowthTable(list, CAT, opts) +
     (cables.length ? `<ul class="devices">\n${cables.join('\n')}\n</ul>` : '') + '</section>';
 }
 
