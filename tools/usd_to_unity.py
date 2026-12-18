@@ -26,6 +26,7 @@ import sys
 from pxr import Gf, Usd, UsdGeom, UsdShade
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fabric_snapshot import read_fabric  # noqa: E402
 import validate_usd  # noqa: E402  (registers the dchall schema plugin)
 
 LAYOUT_FORMAT, LAYOUT_VERSION = "dchall.layout", 1
@@ -61,16 +62,6 @@ def number(v):
     return int(f) if f.is_integer() else round(f, 10)
 
 
-def catalog_id(prim):
-    listop = prim.GetMetadata("references")
-    items = listop.ApplyOperations([]) if listop else []
-    for ref in items:
-        m = re.match(r"^/DataHall/Catalog/(\w+)$", str(ref.primPath))
-        if not ref.assetPath and m:
-            return m.group(1)
-    return None
-
-
 # ---------- layout ----------
 
 # Provenance written by the web exporter into the layer's customLayerData; older files have none, and the fields stay out then
@@ -96,7 +87,7 @@ def build_layout(stage, date, warn):
     scope = stage.GetPrimAtPath("/DataHall/Equipment")
     for prim in (scope.GetChildren() if scope else []):
         name = prim.GetName()
-        type_id = catalog_id(prim)
+        type_id = validate_usd.catalog_id(prim)
         if not type_id or not stage.GetPrimAtPath(f"/DataHall/Catalog/{type_id}"):
             warn(f"{name}: no /DataHall/Catalog reference, skipped")
             continue
@@ -146,6 +137,12 @@ def build_layout(stage, date, warn):
             for p, t, c, r in equipment
         ],
     }
+    try:
+        fabric = read_fabric(hall, {p.GetName(): t for p, t, *_ in equipment})
+        if fabric is not None:
+            layout["fabric"] = fabric
+    except ValueError as exc:
+        warn(f"Fabric snapshot omitted: {exc}")
     return layout, first_instance, {e["id"]: e for e in catalog}
 
 

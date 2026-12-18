@@ -51,6 +51,61 @@ class "DataHallAPI" (
     double dchall:cellDepthM = 0 (
         doc = "Cell depth along Y in meters."
     )
+    int dchall:fabricOversubscription (
+        doc = "Planned ratio of endpoint bandwidth to uplink bandwidth. Present for a Quantum-X800 fabric."
+    )
+    bool dchall:fabricRailOptimized (
+        doc = "Whether the planner assigns separate leaf switches to each rail."
+    )
+    token[] dchall:fabricCableClasses (
+        doc = "Catalog cable class identifiers in the same order as fabricCableCounts."
+    )
+    int[] dchall:fabricCableCounts (
+        doc = "Cable counts for placed runs in each class, summed over all planes."
+    )
+    int dchall:fabricBeyond (
+        doc = "Number of placed cables beyond the reach of all matching classes."
+    )
+    int dchall:fabricUnplaced (
+        doc = "Number of cables with at least one endpoint lacking a switch rack."
+    )
+}
+
+class "DataHallFabricPlaneAPI" (
+    inherits = </APISchemaBase>
+    doc = "One independent Quantum-X800 plane under /DataHall/Fabric. Switch indices are zero-based and local to the plane."
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token dchall:rackType (
+        doc = "Catalog identifier of the GPU rack type served by this plane."
+    )
+    int dchall:planeNumber (
+        doc = "One-based plane number within the GPU rack type."
+    )
+    token[] dchall:switchRoles (
+        doc = "Role of each switch in index order, either leaf, spine or core."
+    )
+    int[] dchall:switchNumbers (
+        doc = "One-based switch numbers within each role, in switch index order."
+    )
+    token[] dchall:switchRacks (
+        doc = "Equipment names of IB racks in switch index order. An empty name marks a switch with no placement."
+    )
+    int[] dchall:switchSlots (
+        doc = "One-based positions in the IB racks, or zero for unplaced switches."
+    )
+    token[] dchall:accessRacks (
+        doc = "GPU equipment names in accessLinks order. A rack can feed multiple leaves."
+    )
+    int2[] dchall:accessLinks (
+        doc = "Leaf switch index and parallel NIC cable count per access run."
+    )
+    int3[] dchall:trunkLinks (
+        doc = "Lower switch index, upper switch index and parallel cable count per trunk."
+    )
 }
 
 class "DataHallEquipmentAPI" (

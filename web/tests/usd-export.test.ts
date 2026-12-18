@@ -95,15 +95,17 @@ describe('export matches the schema', () => {
   const everyType = CATALOG.map((t, i) => ({type: t.id, x: i, z: 0}));
   const prims = parseLayer(buildUsda(everyType, CAT, 5, GRID, META));
 
-  it('schema parses into three APIs', () => {
-    expect(Object.keys(schema).sort()).toEqual(['DataHallAPI', 'DataHallEquipmentAPI', 'LiquidCooledAPI']);
+  it('schema includes the optional fabric plane API', () => {
+    expect(Object.keys(schema).sort()).toEqual(['DataHallAPI', 'DataHallEquipmentAPI', 'DataHallFabricPlaneAPI', 'LiquidCooledAPI']);
     expect(schema.DataHallEquipmentAPI['dchall:powerKw']).toBe('double');
     expect(schema.LiquidCooledAPI['dchall:coolantSource']).toBe('rel');
   });
 
   it('every dchall: attribute is defined by an applied schema with a matching type and is not custom', () => {
     const checked = prims.filter(p => Object.keys(p.props).length);
-    expect(checked.length).toBe(1 + CATALOG.length * 2);
+    const planes = checked.filter(p => p.apis.includes('DataHallFabricPlaneAPI'));
+    expect(planes.map(p => p.path)).toEqual(['/DataHall/Fabric/gb300_1', '/DataHall/Fabric/vr200_1', '/DataHall/Fabric/vr200_2']);
+    expect(checked.length).toBe(1 + CATALOG.length * 2 + planes.length);
     for (const p of checked){
       const defined: Record<string, string> = Object.assign({}, ...p.allApis.map(a => schema[a] || {}));
       for (const [name, {type, custom}] of Object.entries(p.props)){
@@ -161,7 +163,8 @@ describe('SimReady conventions (docs/simready-audit.md)', () => {
     expect(prims.filter(p => ['Cube', 'Sphere', 'Cylinder', 'Cone', 'Capsule'].includes(p.type || ''))).toEqual([]);
     expect(gprims.length).toBe(1 + CATALOG.length * 2);
     for (const p of gprims){
-      const block = out.slice(out.indexOf(`"${p.name}"`, out.indexOf(`"${p.parent!.name}"`)));
+      const parent = p.parent!.name === 'DataHall' ? 'def Xform "DataHall"' : `class Xform "${p.parent!.name}"`;
+      const block = out.slice(out.indexOf(`def Mesh "${p.name}"`, out.indexOf(parent)));
       const target = block.match(/rel material:binding = <([^>]+)>/)?.[1] ?? '';
       expect(target, p.path).toBeDefined();
       expect(byPath[target]?.type, `${p.path} -> ${target}`).toBe('Material');

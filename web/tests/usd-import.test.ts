@@ -108,7 +108,7 @@ def "P" (
 describe('importUsda', () => {
   it('imports samples/datahall.usda as the sample layout with no warnings', () => {
     const r = imp(readSample());
-    expect(r).toEqual({u: 5, list: sampleList(), warnings: [], skipped: 0});
+    expect(r).toEqual({u: 5, list: sampleList(), fabric: {oversubscription: 1, railOptimized: true}, warnings: [], skipped: 0});
   });
 
   it.each([...Object.entries(PRESETS), ['every device type once', {u: 10, list: CATALOG.map((t, i): Entry => [t.id, i, 9])}] as [string, Layout]])(
@@ -129,7 +129,7 @@ describe('importUsda', () => {
   });
 
   it('a file re-saved by pxr (reordered fields, different number formatting) imports the same', () => {
-    expect(imp(fixture('pxr-resaved'))).toEqual({u: 5, list: sampleList(), warnings: [], skipped: 0});
+    expect(imp(fixture('pxr-resaved'))).toEqual({u: 5, list: sampleList(), fabric: {oversubscription: 1, railOptimized: true}, warnings: [], skipped: 0});
   });
 
   it('old schema 0.1 files (custom attributes, no apiSchemas) still import', () => {

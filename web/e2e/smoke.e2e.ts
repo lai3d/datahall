@@ -371,6 +371,33 @@ test('growth plan: moving a rack to phase 2 adds a phase row', async ({page}) =>
   await expect(page.locator('#issues')).toContainText('Showing the hall as of phase 1');
 });
 
+test('both exports use the complete network plan and USD restores the Design settings', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en#layout=3,2,gb300:3.3,ib:4.5-5.5-6.5,@2:6.5');
+  await openMode(page, 'design');
+  const ratio = page.locator('#fabricOversub button[data-r="2"]');
+  await ratio.click();
+  await page.locator('#viewPhase button[data-phase="1"]').click();
+  await expect(page.locator('#fabric3dCount')).toHaveText('0 bundles · 0 live links');
+
+  const [json] = await Promise.all([page.waitForEvent('download'), page.locator('#layoutExport').click()]);
+  const {fabric} = JSON.parse(readFileSync((await json.path())!, 'utf8'));
+  expect(fabric).toMatchObject({oversubscription: 2, railOptimized: true, unplaced: 0});
+  expect(fabric.planes[0].switches[4]).toMatchObject({role: 'spine', rack: 'R06_C07', slot: 1});
+  expect(fabric.planes[0].trunks[0]).toEqual({from: 0, to: 4, count: 9});
+
+  const [usd] = await Promise.all([page.waitForEvent('download'), page.locator('#usdExport').click()]);
+  const buffer = readFileSync((await usd.path())!);
+  expect(buffer.toString()).toContain('int3[] dchall:trunkLinks = [(0, 4, 9)');
+  await page.locator('#fabricRails').uncheck();
+  await page.locator('#fabricOversub button[data-r="1"]').click();
+  await page.locator('#usdFile').setInputFiles({name: 'plan.usda', mimeType: 'text/plain', buffer});
+  await expect(page.locator('#usdMsg')).toContainText('Imported 4 devices');
+  await expect(ratio).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#fabricRails')).toBeChecked();
+  await expect(page.locator('#fabric3dCount')).toHaveText('4 bundles · 36 live links');
+  expect(errors).toEqual([]);
+});
+
 test('imports the sample .usda and exports OpenUSD and layout.json', async ({page}) => {
   await openApp(page);
   await page.locator('#usdFile').setInputFiles(new URL('../../samples/datahall.usda', import.meta.url).pathname);

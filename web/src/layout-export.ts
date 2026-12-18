@@ -2,6 +2,7 @@
 // The same content is also generated from .usda by tools/usd_to_unity.py; both must match (tools/test_usd_to_unity.py compares them).
 // The structure is deliberately flat with no dictionaries, so Unity's JsonUtility can deserialize it directly.
 import {equipmentName, supplyLinks} from './grid.ts';
+import {exportFabric, type ExportFabric} from './fabric-export.ts';
 import type {ExportMeta} from './usd-export.ts';
 import type {Catalog, CatalogItem, Grid, Item} from './types.ts';
 import {CATALOG_VERSION} from './catalog.ts';
@@ -17,6 +18,7 @@ export interface LayoutEquipment {name: string; type: string; column: number; ro
 export interface LayoutJson {
   format: string; version: number; generator: string; generated: string; catalogVersion: string; modelVersion: string;
   grid: {columns: number; rows: number; cellWidthM: number; cellDepthM: number};
+  fabric?: ExportFabric;
   utilityMw: number; catalog: LayoutCatalogEntry[]; equipment: LayoutEquipment[];
 }
 
@@ -48,6 +50,7 @@ export function buildLayout(list: Item[], CAT: Catalog, utility: number, g: Grid
     modelVersion: MODEL_VERSION,
     grid: {columns: g.GW, rows: g.GD, cellWidthM: g.CX, cellDepthM: g.CZ},
     utilityMw: utility,
+    fabric: exportFabric(placed, CAT, meta.fabric),
     catalog: used.map(id => catalogEntry(id, CAT[id])),
     equipment: placed.map(it => {
       const {coolantSource, powerFeed} = links.get(it)!;

@@ -19,6 +19,36 @@ class "DataHallAPI" (
             string userDocBrief = "Cell width along X in meters."
         }
     )
+    int dchall:fabricBeyond (
+        customData = {
+            string userDocBrief = "Number of placed cables beyond the reach of all matching classes."
+        }
+    )
+    token[] dchall:fabricCableClasses (
+        customData = {
+            string userDocBrief = "Catalog cable class identifiers in the same order as fabricCableCounts."
+        }
+    )
+    int[] dchall:fabricCableCounts (
+        customData = {
+            string userDocBrief = "Cable counts for placed runs in each class, summed over all planes."
+        }
+    )
+    int dchall:fabricOversubscription (
+        customData = {
+            string userDocBrief = "Planned ratio of endpoint bandwidth to uplink bandwidth."
+        }
+    )
+    bool dchall:fabricRailOptimized (
+        customData = {
+            string userDocBrief = "Whether the planner assigns separate leaf switches to each rail."
+        }
+    )
+    int dchall:fabricUnplaced (
+        customData = {
+            string userDocBrief = "Number of cables with at least one endpoint lacking a switch rack."
+        }
+    )
     int dchall:gridColumns = 0 (
         customData = {
             string userDocBrief = "Number of grid columns along X."
@@ -32,6 +62,59 @@ class "DataHallAPI" (
     double dchall:utilityMw = 0 (
         customData = {
             string userDocBrief = "Utility feed capacity in MW."
+        }
+    )
+}
+
+class "DataHallFabricPlaneAPI" (
+    customData = {
+        string userDocBrief = "One independent Quantum-X800 plane under /DataHall/Fabric."
+    }
+)
+{
+    int2[] dchall:accessLinks (
+        customData = {
+            string userDocBrief = "Leaf switch index and parallel NIC cable count per access run."
+        }
+    )
+    token[] dchall:accessRacks (
+        customData = {
+            string userDocBrief = "GPU equipment names in accessLinks order."
+        }
+    )
+    int dchall:planeNumber (
+        customData = {
+            string userDocBrief = "One-based plane number within the GPU rack type."
+        }
+    )
+    token dchall:rackType (
+        customData = {
+            string userDocBrief = "Catalog identifier of the GPU rack type served by this plane."
+        }
+    )
+    int[] dchall:switchNumbers (
+        customData = {
+            string userDocBrief = "One-based switch numbers within each role, in switch index order."
+        }
+    )
+    token[] dchall:switchRacks (
+        customData = {
+            string userDocBrief = "Equipment names of IB racks in switch index order."
+        }
+    )
+    token[] dchall:switchRoles (
+        customData = {
+            string userDocBrief = "Role of each switch in index order, either leaf, spine or core."
+        }
+    )
+    int[] dchall:switchSlots (
+        customData = {
+            string userDocBrief = "One-based positions in the IB racks, or zero for unplaced switches."
+        }
+    )
+    int3[] dchall:trunkLinks (
+        customData = {
+            string userDocBrief = "Lower switch index, upper switch index and parallel cable count per trunk."
         }
     )
 }

@@ -496,6 +496,7 @@ const zh: typeof en = {
   usdOutside: ({where, loc}) => `${where} 的位置（${loc}）超出网格，未导入。`,
   usdOverlap: ({where, other, loc}) => `${where} 和 ${other} 占用同一格（${loc}），未导入。`,
   usdFeedInvalid: ({where, field, target}) => `${where} 的 dchall:${field} 指向 ${target}，它没有作为对应的供给设备导入，改为就近。`,
+  usdFabricInvalid: '文件中的网络参数无效，已保留当前网络设置。',
   usdCatalogVersion: ({v, cur}) => `文件导出时用的是 ${v} 版设备目录，当前页面是 ${cur} 版。设备参数按当前目录计算。`,
   usdPhase: ({where, v}) => `${where} 的 dchall:phase = ${v} 无效，按第 1 阶段导入。`,
   usdTranslate: ({where, loc}) => `${where} 的 xformOp:translate 和${loc}的位置不一致，按 dchall:gridColumn / gridRow 放置。`,

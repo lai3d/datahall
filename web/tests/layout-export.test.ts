@@ -61,3 +61,58 @@ describe('provenance', () => {
     expect(layout).toMatchObject({catalogVersion: CATALOG_VERSION, modelVersion: MODEL_VERSION, version: 1});
   });
 });
+
+describe('Quantum-X800 export', () => {
+  const items = toItems([['gb300', 2, 3], ['ib', 3, 5], ['ib', 4, 5], ['ib', 5, 5]]);
+  it('includes the entire plan, including a later-phase spine and all parallel cables', () => {
+    const placed = items.map((it, i) => ({...it, phase: i === 3 ? 2 : 1}));
+    const layout = buildLayout(placed, CAT, 2, GRID, META);
+    expect(validate(layout), JSON.stringify(validate.errors)).toBe(true);
+    const {planes, cables, beyond, unplaced} = layout.fabric!;
+    expect(planes).toHaveLength(1);
+    const [p] = planes;
+    expect(p).toMatchObject({type: 'gb300', number: 1});
+    expect(p.switches.map(s => [s.rack, s.slot])).toEqual([
+      ['R06_C04', 1], ['R06_C04', 2], ['R06_C05', 1], ['R06_C05', 2], ['R06_C06', 1],
+    ]);
+    expect(p.access).toEqual([0, 1, 2, 3].map(leaf => ({rack: 'R04_C03', leaf, count: 18})));
+    expect(p.trunks).toEqual([0, 1, 2, 3].map(from => ({from, to: 4, count: 18})));
+    expect([beyond, unplaced]).toEqual([0, 0]);
+    expect(cables.reduce((sum, c) => sum + c.count, 0)).toBe(144);
+  });
+
+  it('keeps unplaced endpoints addressable but excludes them from the cable bill', () => {
+    const layout = buildLayout(items.slice(0, 3), CAT, 2, GRID, META);
+    expect(validate(layout)).toBe(true);
+    const f = layout.fabric!;
+    const spine = f.planes[0].switches[4];
+    expect(spine).toEqual({role: 'spine', number: 1, rack: '', slot: 0});
+    expect(f.unplaced).toBe(72);
+    expect(f.cables.reduce((sum, c) => sum + c.count, 0)).toBe(72);
+    spine.slot = 1;
+    expect(validate(layout)).toBe(false);
+  });
+
+  it('round-trips non-default options and a single tier without trusting imported wiring', () => {
+    const fabric = {railOptimized: false, oversubscription: 3};
+    const usd = buildUsda(items, CAT, 2, GRID, {...META, fabric});
+    expect(usd).toContain('int3[] dchall:trunkLinks = []');
+    const result = importUsda(usd.replace('switchSlots = [1]', 'switchSlots = [99]'), CAT, GRID);
+    expect(result.fabric).toEqual(fabric);
+    const layout = buildLayout(toItems(result.list), CAT, 2, GRID, {...META, fabric: result.fabric});
+    expect(layout.fabric).toMatchObject({...fabric, planes: [{switches: [{slot: 1}], trunks: []}]});
+    expect(validate(layout)).toBe(true);
+    const bad = importUsda(usd.replace('fabricOversubscription = 3', 'fabricOversubscription = 99'), CAT, GRID);
+    expect(bad.fabric).toBeUndefined();
+    expect(bad.warnings).toHaveLength(1);
+  });
+
+  it('omits fabric for unsupported rack types and accepts older layouts', () => {
+    const legacy = toItems([['gb200', 0, 0]]);
+    expect(layoutToText(buildLayout(legacy, CAT, 2, GRID, META))).not.toContain('"fabric"');
+    expect(buildUsda(legacy, CAT, 2, GRID, META)).not.toContain('def Scope "Fabric"');
+    const layout = buildLayout(items, CAT, 2, GRID, META);
+    delete layout.fabric;
+    expect(validate(layout)).toBe(true);
+  });
+});

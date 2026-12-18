@@ -69,7 +69,7 @@ export interface AppState {
   scenario: {id: ScenarioId; done: boolean; reported: boolean} | null;   // the scenario being played (scenarios.ts)
   energy: EnergyInputs;      // annual energy estimate inputs; view state, kept in localStorage, not in the layout or share links
   ownership: OwnershipInputs;   // ownership estimate inputs (years, maintenance); view state like energy
-  fabric: FabricOptions;     // back-end fabric options; view state, not in the layout, share links or localStorage
+  fabric: FabricOptions;     // back-end options exported with USD and layout.json, omitted from share links and localStorage
   ui: UiState;
 }
 

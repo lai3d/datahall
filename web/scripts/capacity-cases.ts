@@ -31,9 +31,11 @@ function cases(){
   return inputs.map(([name, u, list]) => {
     const items = toItems(list);
     const s = compute(items, CAT, u);
+    // The Unity capacity model counts ports independently of the optional wiring plan.
+    const {fabric: _fabric, ...layout} = buildLayout(items, CAT, u, GRID, META);
     return {
       name,
-      layout: buildLayout(items, CAT, u, GRID, META),
+      layout,
       expected: {
         itKw: s.it, gpus: s.gpus, liquidHeatKw: s.liqHeat, airHeatKw: s.airHeat,
         liquidCapacityKw: s.liqCap, airCapacityKw: s.airCap, distributionKw: s.dist, fabricPorts: s.ports,

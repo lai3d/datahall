@@ -514,6 +514,7 @@ export default {
   usdOutside: ({where, loc}: {where: string; loc: string}) => `${where} at ${loc} is outside the grid. Not imported.`,
   usdOverlap: ({where, other, loc}: {where: string; other: string; loc: string}) => `${where} shares a cell with ${other} (${loc}). Not imported.`,
   usdFeedInvalid: ({where, field, target}: {where: string; field: string; target: string}) => `${where} has dchall:${field} pointing to ${target}, which was not imported as a matching supply. Using the nearest one.`,
+  usdFabricInvalid: 'Invalid fabric settings. The current network settings were kept.',
   usdCatalogVersion: ({v, cur}: {v: string; cur: string}) => `The file was exported with catalog version ${v}; this page uses ${cur}. Device parameters come from the current catalog.`,
   usdPhase: ({where, v}: {where: string; v: string | number}) => `${where} has an invalid dchall:phase ${v}. Using phase 1.`,
   usdTranslate: ({where, loc}: {where: string; loc: string}) => `${where} has an xformOp:translate that does not match ${loc}. Placed by dchall:gridColumn / gridRow.`,

@@ -1,6 +1,6 @@
 # Roadmap (December 2026 through Q1 2027)
 
-[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-18
+[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-19
 
 DataHall helps people understand how AI data halls work and explore early designs. The first priority is to make saving and sharing reliable. Then users can compare racks under the same budget, power and space constraints. The simulator provides educational estimates. Engineering designs need independent validation.
 
@@ -10,16 +10,16 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (back-end fabric export)
+## Now (sharing network settings)
 
-Include Quantum-X800 planes, switch slots and cable counts in `layout.json` and USD. Keep missing slots explicit.
+Preserve oversubscription and rail optimization in share links so the recipient sees the same Quantum-X800 plan. Keep older links readable.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Carry back-end fabric settings through share links and growth plans.
+- Include back-end fabric requirements in growth plans.
 - Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - Multi-cell footprints: AMD Helios is a 1.2 m wide Open Rack Wide but occupies one 0.6 m cell today; supporting 2-cell devices touches placement, drag, share links, USD and layout.json.
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
@@ -46,6 +46,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Quantum-X800 export. Both `layout.json` and USD record planes, switch slots, wiring and cable totals for all phases, including unplaced switches. Web USD import restores the options and recalculates the plan. USD conversion checks the snapshot before copying it to JSON (2026-12-19).
 - ✅ Rack power and price sensitivity. Compare sourced endpoints with catalog values for six racks. See how GPU count, hardware cost, three-year cost and the next constraint change under the same budget, utility and cell limits. Kyber and DGX B200 vary only in price (2026-12-18).
 - ✅ Budget planner. Compare GB300 and Vera Rubin layouts under the same hardware budget, utility feed and cell limit. See GPU counts, hardware spend, three-year costs and every shortfall for the next rack. Apply a checked layout with undo (2026-12-18).
 - ✅ Local design library. Name, save, rename and duplicate designs. Restore earlier versions with undo or compare two saved designs directly. Saving a shared preview to the library preserves the local draft (2026-12-18).
