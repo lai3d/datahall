@@ -77,6 +77,10 @@ export function runLength(a: {x: number; z: number}, b: {x: number; z: number}, 
   return Math.abs(a.x - b.x) * g.cellWidthM + Math.abs(a.z - b.z) * g.cellDepthM + 2 * g.riseM + g.slackM;
 }
 
+export function matchingCables(cables: CableClass[], gbps: number, ends: 'nic' | 'switch'): CableClass[]{
+  return cables.filter(c => c.gbps === gbps && (c.ends === ends || c.ends === 'any'));
+}
+
 export function classify(lengthM: number, classes: Reach[]): string | null{
   return classes.find(c => lengthM <= c.maxM + 1e-9)?.id ?? null;
 }
@@ -188,10 +192,9 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
     out.switchesNeeded += plan.switches * planes;
   }
   out.ibRacksNeeded = perRack ? Math.ceil(out.switchesNeeded / perRack) : 0;
-  const fits = (gbps: number, ends: 'nic' | 'switch') => cables.filter(c => c.gbps === gbps && (c.ends === ends || c.ends === 'any'));
   const gbps = sw?.portGbps ?? 0;
   for (const [kind, ends] of [['nic', 'nic'], ['sw', 'switch']] as const){
-    const t = tally(runs[kind], fits(gbps, ends));
+    const t = tally(runs[kind], matchingCables(cables, gbps, ends));
     for (const [id, n] of Object.entries(t.byClass)) out.byClass[id] += n;
     out.beyond += t.beyond; out.longestM = Math.max(out.longestM, t.longestM);
   }

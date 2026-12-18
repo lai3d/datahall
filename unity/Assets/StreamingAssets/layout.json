@@ -65,7 +65,7 @@
       "id": "ib",
       "name": "Quantum-X800 IB",
       "category": "net",
-      "powerKw": 24,
+      "powerKw": 14,
       "gpuCount": 0,
       "liquidFraction": 0,
       "liquidCoolingKw": 0,
@@ -73,7 +73,7 @@
       "overheadKw": 0,
       "distributionKw": 0,
       "fabricPorts": 288,
-      "capexMusd": 0.9,
+      "capexMusd": 0.68,
       "roadmap": false,
       "heightM": 2.2
     },

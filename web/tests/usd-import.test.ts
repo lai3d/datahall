@@ -136,6 +136,7 @@ describe('importUsda', () => {
     // The file keeps the catalog values of its time; later catalog corrections show up as parameter differences
     expect(imp(fixture('schema-0.1'))).toEqual({u: 5, list: sampleList(), skipped: 0, warnings: [
       'Vera Rubin NVL72 的参数和当前目录不同（powerKw 190 → 187，liquidFraction 0.95 → 0.96），按当前目录计算。',
+      'Quantum-X800 IB 的参数和当前目录不同（powerKw 24 → 14，capexMusd 0.9 → 0.68），按当前目录计算。',
       'Vera Rubin Ultra NVL144 (Kyber) 的参数和当前目录不同（capexMusd 9 → 8.8），按当前目录计算。',
     ]});
   });

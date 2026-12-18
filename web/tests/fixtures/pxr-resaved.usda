@@ -333,7 +333,7 @@ def Xform "DataHall" (
         )
         {
             double dchall:airCoolingKw = 0
-            double dchall:capexMusd = 0.9
+            double dchall:capexMusd = 0.68
             token dchall:category = "net"
             string dchall:displayName = "Quantum-X800 IB"
             double dchall:distributionKw = 0
@@ -342,7 +342,7 @@ def Xform "DataHall" (
             double dchall:heightM = 2.2
             double dchall:liquidCoolingKw = 0
             double dchall:overheadKw = 0
-            double dchall:powerKw = 24
+            double dchall:powerKw = 14
             bool dchall:roadmap = 0
 
             def Mesh "Body" (

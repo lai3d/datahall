@@ -128,7 +128,7 @@
           "title": "Key Components of the DGX SuperPOD — Reference Architecture Featuring DGX GB200",
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-gb200/latest/dgx-superpod-components.html",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "fabric"
@@ -504,7 +504,7 @@
           "title": "Key Components of the DGX SuperPOD — Reference Architecture Featuring DGX B200",
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-b200/latest/dgx-superpod-components.html",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "fabric"
@@ -612,15 +612,15 @@
           }
         },
         {
-          "title": "No NVIDIA source gives Kyber's scale-out NIC count; only the 2025 design mentions ConnectX-9, so its back-end fabric is not modeled",
-          "checked": "2026-09-21",
+          "title": "The Kyber overview describes NVLink. Without a verified scale-out NIC count, the model skips its back-end network.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "fabric"
           ],
           "i18n": {
             "zh": {
-              "title": "NVIDIA 没有公开 Kyber 的后端网卡数量，只有 2025 年的设计提到 ConnectX-9，所以不建模它的后端网络"
+              "title": "Kyber 架构介绍说明了 NVLink 互连。后端网卡数量尚未核实，模型暂不计算其后端网络。"
             }
           }
         }
@@ -670,7 +670,8 @@
             "kw",
             "liq",
             "gpus",
-            "parts"
+            "parts",
+            "fabric"
           ]
         },
         {
@@ -715,7 +716,7 @@
           "publisher": "AMD",
           "url": "https://www.amd.com/en/blogs/2026/amd-pensando-vulcano-800-ai-nic-scale-out-and-across.html",
           "date": "2026-07-23",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "fabric"
@@ -786,7 +787,8 @@
           "supports": [
             "kw",
             "gpus",
-            "parts"
+            "parts",
+            "fabric"
           ]
         },
         {
@@ -823,7 +825,7 @@
           "title": "OCI GPU Quick Starts: AMD MI355X Instinct GPUs",
           "publisher": "Oracle",
           "url": "https://docs.oracle.com/en-us/iaas/Content/Compute/gpu-quick-start/amd/MI355X/README-MI355X-Pollara.htm",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "fabric"
@@ -839,6 +841,19 @@
             "parts",
             "gpus"
           ]
+        },
+        {
+          "title": "GIGABYTE supports InfiniBand and Ethernet. The model uses Ethernet, following the OCI Pollara example.",
+          "checked": "2026-12-18",
+          "type": "estimate",
+          "supports": [
+            "fabric"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "GIGABYTE 支持 InfiniBand 和以太网，模型参照 OCI Pollara 示例选用以太网。"
+            }
+          }
         }
       ]
     },
@@ -943,7 +958,7 @@
           "publisher": "Huawei (arXiv)",
           "url": "https://arxiv.org/html/2506.12708v1",
           "date": "2025-06-15",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "fabric"
@@ -956,12 +971,12 @@
       "name": "Quantum-X800 IB",
       "group": "net",
       "c": "--net",
-      "kw": 24,
+      "kw": 14,
       "liq": 0,
       "ports": 288,
       "radix": 144,
       "portGbps": 800,
-      "cap": 0.9,
+      "cap": 0.68,
       "h": 2.2,
       "parts": [
         {
@@ -971,18 +986,18 @@
           "ports": 144
         }
       ],
-      "note": "800G InfiniBand 交换机柜。一台 Quantum-X800 Q3400 交换机有 144 个 800G 端口，典型功耗约 2.9 kW、最大 7 kW（NVIDIA）。这里每柜按两台交换机算：288 个端口、24 kW（含光模块等余量）。开机检查按每个 GPU 至少占一个端口计算；无阻塞的两层胖树每个 GPU 约占三个交换机端口（叶交换机上下行各一个、脊交换机一个），见“后端网络”一节。价格为估算。",
+      "note": "每柜两台风冷 Q3400-RA，各有 72 个 OSFP 插槽、144 个 800G 端口。单台使用无源线缆时典型功耗为 2.9 kW，使用有源线缆时最大功耗为 7 kW。模型按每柜 14 kW、288 个端口计算，预算含交换机端满配光模块。开机检查按每个 GPU 一个端口计算，无阻塞双层胖树每个网卡端口约需三个交换机端口。",
       "i18n": {
         "en": {
-          "note": "800G InfiniBand switch rack. One Quantum-X800 Q3400 switch has 144 ports at 800G and draws about 2.9 kW typical, 7 kW maximum (NVIDIA). Each rack is counted as two switches: 288 ports and 24 kW including optics and overhead. The power-on check counts at least one port per GPU; a non-blocking two-tier fat tree uses about three switch ports per GPU (one down and one up on a leaf, one on a spine), see Back-end fabric. The price is an estimate."
+          "note": "Two air-cooled Q3400-RA switches per rack. Each has 72 OSFP cages and 144 ports at 800G. One switch draws 2.9 kW typical with passive cables and up to 7 kW with active cables. The model uses 14 kW and 288 ports per rack and budgets for fully populated switch optics. The power-on check counts one port per GPU. A non-blocking two-tier fat tree uses about three switch ports per NIC port."
         }
       },
       "sources": [
         {
           "title": "Introduction | NVIDIA Q32xx and Q34xx XDR 800Gb/s InfiniBand Switch Systems User Manual",
           "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/xdrswitcheshw/introduction",
-          "checked": "2026-09-22",
+          "url": "https://networking-docs.nvidia.com/xdrswitcheshw/1.6/introduction",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "ports",
@@ -990,16 +1005,28 @@
             "portGbps",
             "parts"
           ],
-          "date": "2026-08-21"
+          "date": "2026-12-08"
         },
         {
           "title": "Specifications | NVIDIA Q32xx and Q34xx XDR 800Gb/s InfiniBand Switch Systems User Manual",
           "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/xdrswitcheshw/specifications",
-          "checked": "2026-09-18",
+          "url": "https://networking-docs.nvidia.com/xdrswitcheshw/1.6/specifications",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw"
+          ],
+          "date": "2026-12-08"
+        },
+        {
+          "title": "Accessory and Replacement Parts | Q3400 air-cooled switch fan 930-9SFAN-00RM-00B",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/xdrswitcheshw/1.6/accessory-and-replacement-parts",
+          "date": "2026-11-24",
+          "checked": "2026-12-18",
+          "type": "official",
+          "supports": [
+            "liq"
           ]
         },
         {
@@ -1007,13 +1034,33 @@
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/pdf/dgx-spod-gb300-ra.pdf",
           "date": "2025-11",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": []
         },
         {
-          "title": "288 ports and 24 kW model about two Q3400 switches plus optics and overhead; air cooling and price are estimates",
-          "checked": "2026-09-21",
+          "title": "Q3400-RA switch, 920-9B36F-00RX-8S0 ($119,450)",
+          "publisher": "Colfax Direct",
+          "url": "https://www.colfaxdirect.com/store/pc/viewPrd.asp?idcategory=7&idproduct=4321",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "MMS4A00-XM 1.6 Tb/s twin-port 2xDR4 transceiver ($3,067)",
+          "publisher": "SHI",
+          "url": "https://www.shi.com/product/50875684/TWINPORT-TRANSCVER-1600GBPSOSFP-2XDR4-2XMPO-APC-1310NM-SMF-500M-IHS",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "Two 7 kW switches with 72 twin-port optics each. The fixed budget rounds 2 × $119,450 + 144 × $3,067 to $680,000. It excludes fiber and NIC-side optics.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "kw",
@@ -1023,7 +1070,7 @@
           ],
           "i18n": {
             "zh": {
-              "title": "288 个端口和 24 kW 相当于约两台 Q3400 交换机加光模块等余量；风冷和价格为估算"
+              "title": "每柜两台 7 kW 交换机，各配 72 个双端口光模块。固定预算按 2 × 119,450 + 144 × 3,067 美元取整至 68 万美元，不含光纤及网卡端光模块。"
             }
           }
         }
@@ -1256,33 +1303,15 @@
       "maxM": 2,
       "sources": [
         {
-          "title": "MCA7K10 1600Gb/s to 2x800Gb/s, OSFP to 2xOSFP, IHS to RHS Active Copper Splitter Cable",
+          "title": "MCA7K10 active copper splitter cable, ordering information (980-9IAO5-00X002)",
           "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/9809iao500xxxxrhs2x800",
-          "date": "2026-08-31",
-          "checked": "2026-09-21",
+          "url": "https://networking-docs.nvidia.com/9809iao500xxxxrhs2x800/ordering-information",
+          "date": "2026-05-26",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "maxM"
           ]
-        },
-        {
-          "title": "NVIDIA Quantum-X800 (XDR) Clusters",
-          "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/nvidia-quantum-x800-xdr-clusters",
-          "checked": "2026-09-21",
-          "type": "official",
-          "supports": [
-            "maxM"
-          ]
-        },
-        {
-          "title": "Optical Transceivers and Cables for AI Networking | NVIDIA",
-          "publisher": "NVIDIA",
-          "url": "https://www.nvidia.com/en-us/networking/interconnect/",
-          "checked": "2026-09-21",
-          "type": "official",
-          "supports": []
         }
       ]
     },
@@ -1293,21 +1322,11 @@
       "maxM": 3,
       "sources": [
         {
-          "title": "NVIDIA MCA4K50 1600Gbps to 1600Gbps OSFP Active Copper Cable",
+          "title": "MCA4K50 1600Gbps to 1600Gbps OSFP Active Copper Cable, ordering information (p. 15)",
           "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/mca4k50osfp1600",
+          "url": "https://docs.nvidia.com/networking/display/mca4k50-1600gbps-to-1600gbps-osfp-active-copper-cable.pdf#page=15",
           "date": "2026-07-20",
-          "checked": "2026-09-21",
-          "type": "official",
-          "supports": [
-            "maxM"
-          ]
-        },
-        {
-          "title": "Optical Transceivers and Cables for AI Networking | NVIDIA",
-          "publisher": "NVIDIA",
-          "url": "https://www.nvidia.com/en-us/networking/interconnect/",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "maxM"
@@ -1324,9 +1343,9 @@
         {
           "title": "NVIDIA MMS4A00 1600Gbps, 2xDR4, Twin-port OSFP, 2xMPO, 1310nm Single Mode Transceiver (up to 500m)",
           "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/9iahx00xmosfptcvr1600",
-          "date": "2026-08-31",
-          "checked": "2026-09-21",
+          "url": "https://networking-docs.nvidia.com/9iahx00xmosfptcvr1600/",
+          "date": "2026-10-14",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "maxM"
@@ -1335,9 +1354,9 @@
         {
           "title": "NVIDIA MMS4A20 800Gbps, DR4 Single-port OSFP, MPO, 1310nm Single Mode, RHS (500m) Transceiver",
           "publisher": "NVIDIA",
-          "url": "https://networking-docs.nvidia.com/9iat0mosfp800sprhs",
-          "date": "2026-09-02",
-          "checked": "2026-09-21",
+          "url": "https://networking-docs.nvidia.com/9iat0mosfp800sprhs/",
+          "date": "2026-09-28",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "maxM"

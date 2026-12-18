@@ -17,22 +17,22 @@ describe('compute', () => {
   it('Vera Rubin MaxQ leaves a residual air load even with enough liquid cooling', () => {
     const hall = ['vr200', 'cdu', 'rpp', 'ib'].map((type, x) => ({type, x, z: 0}));
     const totals = compute(hall, CAT, 2);
-    expect(totals.it).toBe(187 + 24);
+    expect(totals.it).toBe(187 + 14);
     expect(totals.liqHeat).toBeCloseTo(179.52);
-    expect(totals.airHeat).toBeCloseTo(7.48 + 24);
+    expect(totals.airHeat).toBeCloseTo(7.48 + 14);
     expect(totals.blocking).toBe(true);
     expect(compute([...hall, {type: 'crah', x: 4, z: 0}], CAT, 2).blocking).toBe(false);
   });
 
   it('GB200 preset load and PUE', () => {
     const s = compute(toList(PRESETS.gb200), CAT, PRESETS.gb200.u);
-    expect(s.it).toBe(1048);
+    expect(s.it).toBe(1028);
     expect(s.gpus).toBe(576);
     expect(s.liqHeat).toBeCloseTo(850);
-    expect(s.airHeat).toBeCloseTo(198);
-    // 1048 + 42 + 850×0.08 + 198×0.30 + 1048×0.05
-    expect(s.facility).toBeCloseTo(1269.8);
-    expect(s.pue).toBeCloseTo(1269.8 / 1048);
+    expect(s.airHeat).toBeCloseTo(178);
+    // 1028 + 42 + 850×0.08 + 178×0.30 + 1028×0.05
+    expect(s.facility).toBeCloseTo(1242.8);
+    expect(s.pue).toBeCloseTo(1242.8 / 1028);
     expect(s.blocking).toBe(false);
   });
 

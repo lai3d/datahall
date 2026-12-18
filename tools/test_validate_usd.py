@@ -40,7 +40,7 @@ class ValidateUsdTest(unittest.TestCase):
     def test_sample_is_valid(self):
         errors, summary = validate_usd.validate(SAMPLE)
         self.assertEqual(errors, [])
-        self.assertEqual((summary["equipment"], summary["it_load_kw"], summary["gpus"]), (17, 2512, 864))
+        self.assertEqual((summary["equipment"], summary["it_load_kw"], summary["gpus"]), (17, 2502, 864))
 
     def test_missing_hall_api(self):
         errors = self.run_mutated('    prepend apiSchemas = ["DataHallAPI"]\n', "")
