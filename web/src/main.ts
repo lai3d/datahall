@@ -11,7 +11,7 @@ import type {Goal} from './goal.ts';
 import type {EnergyInputs} from './energy.ts';
 import type {OwnershipInputs} from './ownership.ts';
 import {setFeed, pruneFeeds, retargetFeeds} from './feeds.ts';
-import {state, itemList, snapshot, PANEL_MODES} from './state.ts';
+import {state, itemList, snapshot, PANEL_MODES, inView} from './state.ts';
 // The 3D scene and its controls pull in three.js, which is most of the bundle. They load after the panel is on screen
 // (see boot at the bottom), so first paint waits on the panel's own code instead. `view` is assigned before anything uses it
 type Scene = typeof import('./scene.ts');
@@ -33,6 +33,7 @@ import {encodeLayout, decodeLayout} from './share-link.ts';
 import {DEFAULT_LANG, setLang, htmlLang, tr, catName, catSpec} from './i18n.ts';
 import {lineCells, freeCells, sameLayout, createHistory, toItem} from './edit.ts';
 import {canFail} from './redundancy.ts';
+import {drillStep, type DrillAction} from './drill.ts';
 import {clearPinned, pinDesign, pinFromLink, pinLayout, restorePinned, setPinned} from './pinned-design.ts';
 import {panelFailures} from './panel-analysis.ts';
 import {advance, LAST} from './tutorial.ts';
@@ -83,6 +84,7 @@ function edit(fn: (before: Layout) => void){
   const after = snapshot();
   if (!sameLayout(before, after)){
     const swap = pin && state.ui.pinned && pin !== state.ui.pinned ? {before: pin, after: state.ui.pinned} : undefined;
+    state.drill = [];
     undoStack.record({before, after, swap});
     state.powered = false;
   }
@@ -95,7 +97,7 @@ const removeItem = (key: string) => edit(() => remove(key));
 // presets, imports and share links do
 function resetContext(keepScenario = false){
   state.rowAnchor = null;
-  state.failed.clear(); state.viewPhase = null; state.phase = 1; state.tutorial = null;
+  state.drill = []; state.failed.clear(); state.viewPhase = null; state.phase = 1; state.tutorial = null;
   if (!keepScenario) state.scenario = null;
 }
 function switchHall(p: Layout, keepScenario = false){
@@ -112,7 +114,7 @@ function frameHall(resetAngles: boolean){
   controls?.frame(frameFor(AUTO_FRAME ? [...state.items.values()] : [], GRID), resetAngles);
 }
 // Not recorded in undo history: loading at startup, and undo/redo themselves
-function showLayout(p: Layout){ replaceLayout(p); state.powered = false; state.rowAnchor = null; changed(); }
+function showLayout(p: Layout){ state.drill = []; replaceLayout(p); state.powered = false; state.rowAnchor = null; changed(); }
 function replay(direction: 'undo' | 'redo'){
   if (drag) return;
   const entry = undoStack[direction]();
@@ -285,6 +287,7 @@ const dragItem: DragHandlers = {
     it.x = c.x; it.z = c.z;
     state.items.set(to, it);
     if (state.assignFrom === drag.key) state.assignFrom = to;
+    state.drill = [];
     if (state.failed.delete(drag.key)) state.failed.add(to);
     view.moveMesh(it, to);
     Object.assign(drag, {key: to, moved: true});
@@ -310,13 +313,36 @@ const dragItem: DragHandlers = {
 
 // ---------- failure drill ----------
 // Marking failures does not change the layout: no undo entry, no power-off, just recompute links and capacity checks
+function applyFailures(next: Set<string>, action: DrillAction){
+  const step = drillStep(itemList().filter(inView), CAT, state.utility, state.failed, next, action);
+  if (step.changed.length){
+    state.drill.push(step);
+    if (state.drill.length > 100) state.drill.shift();
+  } else state.drill = []; // A failure outside this phase has no visible transfer.
+  state.failed = next;
+  view.rebuildLinks(); refresh();
+}
 function toggleFailed(key: string){
   const it = state.items.get(key);
   if (!it || !canFail(CAT[it.type])) return;
-  if (!state.failed.delete(key)) state.failed.add(key);
+  const next = new Set(state.failed);
+  if (next.delete(key)) applyFailures(next, 'restore');
+  else applyFailures(next.add(key), 'fail');
+}
+function cascade(){
+  const candidates = state.drill.at(-1)?.candidates;
+  if (!candidates?.length) return;
+  const next = new Set(state.failed);
+  for (const unit of candidates) next.add(unit.key);
+  applyFailures(next, 'cascade');
+}
+function backDrill(){
+  const step = state.drill.pop();
+  if (!step) return;
+  state.failed = new Set(step.previousFailures);
   view.rebuildLinks(); refresh();
 }
-function restoreAll(){ state.failed.clear(); view.rebuildLinks(); refresh(); }
+function restoreAll(){ if (state.failed.size) applyFailures(new Set(), 'restoreAll'); }
 
 // ---------- growth plan ----------
 // New devices go into the selected phase; if an earlier phase is being viewed, switch back to all so the placed device does not disappear
@@ -359,7 +385,12 @@ function setItemPhase(key: string, phase: number){
   edit(() => { if (p > 1) it.phase = p; else delete it.phase; });
 }
 // View state does not change the layout: no undo entry, just recompute
-function setView(fn: () => void){ fn(); view.rebuildLinks(); refresh(); }
+function setView(fn: () => void){
+  const phase = state.viewPhase;
+  fn();
+  if (phase !== state.viewPhase) state.drill = [];
+  view.rebuildLinks(); refresh();
+}
 
 // ---------- manual supply assignment ----------
 // Supply equipment type → field on the device
@@ -746,6 +777,8 @@ const actions: Actions = {
     return true;
   },
   toggleFailed,
+  cascade,
+  backDrill,
   setPlacePhase: n => setView(() => { n = Math.min(Math.max(n, 1), MAX_PHASE); state.phase = n; if (state.viewPhase !== null && n > state.viewPhase) state.viewPhase = null; }),
   setViewPhase: n => setView(() => { state.viewPhase = n; }),
   setHeadroomType: type => setView(() => { state.headroomType = type; }),

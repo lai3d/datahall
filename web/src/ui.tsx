@@ -58,6 +58,8 @@ export interface Actions {
   loadPreset(name: PresetName): void;
   openLayout(layout: Layout): boolean;
   toggleFailed(key: string): void;
+  cascade(): void;
+  backDrill(): void;
   setPlacePhase(n: number): void;
   setViewPhase(n: number | null): void;
   setHeadroomType(type: string): void;
@@ -176,7 +178,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <PinnedPanel actions={actions} />
       </ModePanel>
       <ModePanel mode="drill">
-        <DrillPanel model={model} onRestore={actions.restoreAll} />
+        <DrillPanel model={model} actions={actions} />
         <PowerChainPanel model={model} />
         <CoolingPanel model={model} />
       </ModePanel>
