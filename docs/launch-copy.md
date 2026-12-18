@@ -1,5 +1,7 @@
 # Launch copy
 
+> Historical draft. The [December NVIDIA review](nvidia-rack-review-2026-12-18.md) supersedes the Vera Rubin power and cooling figures below. Recalculate the example totals before publishing.
+
 Draft material for launching the web app (https://datahall.qfc.network, repo https://github.com/lai3d/datahall).
 Written 2026-09-20 against catalog version `2026-09-18` and model version `1.0`. Every number traces to the facts sheet at the
 bottom; if the catalog or the model changes, re-run the checks there before posting.

@@ -25,7 +25,8 @@ namespace DataHall.Tests
             Assert.AreEqual((16, 10), (layout.grid.columns, layout.grid.rows));
             var r = layout.equipment.Find(e => e.name == "R04_C04");
             Assert.AreEqual(("vr200", 3, 3, "R06_C07", "R06_C04"), (r.type, r.column, r.row, r.powerFeed, r.coolantSource));
-            Assert.AreEqual(190, layout.Find("vr200").powerKw);
+            Assert.AreEqual(187, layout.Find("vr200").powerKw);
+            Assert.AreEqual(0.96, layout.Find("vr200").liquidFraction, 1e-6);
         }
 
         static string Mutate(string from, string to)
@@ -123,7 +124,7 @@ namespace DataHall.Tests
         public void MatchesWebSimForEveryCase()
         {
             var file = JsonUtility.FromJson<CasesFile>(File.ReadAllText(Repo.Path("spec/capacity-cases.json")));
-            Assert.AreEqual(7, file.cases.Count);
+            Assert.AreEqual(8, file.cases.Count);
             foreach (var c in file.cases)
             {
                 var s = CapacityModel.Compute(LayoutData.Parse(JsonUtility.ToJson(c.layout)));

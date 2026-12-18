@@ -26,7 +26,7 @@ describe('supplyLoads', () => {
     expect(cdu.consumers).toHaveLength(3);          // IB is air-cooled and not connected to a CDU
     expect(loadOf(loads, 15, 5).loadKw).toBe(0);
     const rpp = loadOf(loads, 1, 5);
-    expect(rpp.loadKw).toBe(3 * 190 + 24);
+    expect(rpp.loadKw).toBe(3 * 187 + 24);
     expect(rpp.consumers).toHaveLength(4);
     expect(rpp.overloaded).toBe(false);
     expect(loads.unconnected).toEqual([]);
@@ -40,7 +40,7 @@ describe('supplyLoads', () => {
 
 describe('supplyIssues', () => {
   it('reports an issue when totals suffice but one unit is overloaded', () => {
-    // All 902.5 kW of liquid heat from 5 racks goes to the nearest left CDU; the right CDU is idle
+    // All 897.6 kW of liquid heat from 5 racks goes to the nearest left CDU; the right CDU is idle
     const list = [...racks(3, [0, 1, 2, 3, 4]), at('cdu', 0, 5), at('cdu', 15, 5), at('rpp', 2, 5), at('rpp', 3, 5)];
     const {loads, issues} = check(list);
     expect(loadOf(loads, 0, 5).overloaded).toBe(true);

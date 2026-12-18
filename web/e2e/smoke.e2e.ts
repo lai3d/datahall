@@ -171,7 +171,7 @@ test('rack comparison follows the utility feed, and the HUD shows a scale refere
 test('load meters on CDUs and RPPs follow the load, and power flows along the links when powered on', async ({page}) => {
   const errors = await openApp(page, '/?lang=en#layout=1,5,vr200:3.3-4.3,cdu:3.5,rpp:4.5,ib:5.5,crah:6.5');
   const meters = () => page.evaluate(() => window.__datahall!.meters());
-  // Two Vera Rubin racks and an IB rack: 361 kW of liquid heat on an 800 kW CDU, 404 kW on an 800 kW RPP
+  // Two Vera Rubin racks and an IB rack: 359.04 kW of liquid heat on an 800 kW CDU, 398 kW on an 800 kW RPP
   expect(await meters()).toMatchObject({'3,5': {lit: 3, level: 'ok'}, '4,5': {lit: 3, level: 'ok'}});
   expect(await page.evaluate(() => window.__datahall!.flowDots())).toBe(0);
   await page.locator('#power').click();
@@ -231,7 +231,7 @@ test('methodology dialog opens from the header and from section links, and close
   await expect(dialog.locator('#m-devices li[data-t="vr200"] .sources a')).toHaveCount(5);
   // Cable classes of the back-end fabric carry their sources too
   await expect(dialog.locator('#m-fabric li[data-cable="dr4"] .sources a')).toHaveCount(2);
-  await expect(dialog.locator('#m-devices li[data-t="vr200"] .sources')).toContainText('range in sources: power 190–230 kW, estimated price $5–7M');
+  await expect(dialog.locator('#m-devices li[data-t="vr200"] .sources')).toContainText('range in sources: power 187–227 kW, estimated price $5–7M');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.locator('button[data-method="planning"]').click();
@@ -288,7 +288,8 @@ test('start from a goal: generates a hall that passes, explains the limit, and c
   await page.locator('#goalUtility').selectOption('5');
   await page.locator('#goalN1').check();
   await page.locator('#goalGenerate').click();
-  await expect(page.locator('#goalMsg')).toContainText('but a 5 MW feed runs at most 21 of these racks');
+  await expect(page.locator('#goalMsg')).toContainText('Placed 21 × Vera Rubin NVL72');
+  await expect(page.locator('#goalMsg')).toContainText('with more racks the hall could not stay N+1 redundant');
   await expect(page.locator('#n1')).toContainText('N+1 redundant:');
   expect((await layout(page)).utility).toBe(5);
 

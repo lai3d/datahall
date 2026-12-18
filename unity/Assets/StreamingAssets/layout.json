@@ -3,6 +3,8 @@
   "version": 1,
   "generator": "GPU Data Hall Builder tools/usd_to_unity.py",
   "generated": "2026-09-17",
+  "catalogVersion": "2026-12-18",
+  "modelVersion": "1.1",
   "grid": {
     "columns": 16,
     "rows": 10,
@@ -15,9 +17,9 @@
       "id": "vr200",
       "name": "Vera Rubin NVL72",
       "category": "gpu",
-      "powerKw": 190,
+      "powerKw": 187,
       "gpuCount": 72,
-      "liquidFraction": 0.95,
+      "liquidFraction": 0.96,
       "liquidCoolingKw": 0,
       "airCoolingKw": 0,
       "overheadKw": 0,
@@ -93,7 +95,7 @@
     },
     {
       "id": "kyber",
-      "name": "Rubin Ultra Kyber",
+      "name": "Vera Rubin Ultra NVL144 (Kyber)",
       "category": "gpu",
       "powerKw": 600,
       "gpuCount": 144,
@@ -103,7 +105,7 @@
       "overheadKw": 0,
       "distributionKw": 0,
       "fabricPorts": 0,
-      "capexMusd": 9,
+      "capexMusd": 8.8,
       "roadmap": true,
       "heightM": 2.6
     },
@@ -130,6 +132,7 @@
       "type": "vr200",
       "column": 3,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C04"
     },
@@ -138,6 +141,7 @@
       "type": "vr200",
       "column": 4,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -146,6 +150,7 @@
       "type": "vr200",
       "column": 5,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -154,6 +159,7 @@
       "type": "vr200",
       "column": 6,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -162,6 +168,7 @@
       "type": "vr200",
       "column": 7,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -170,6 +177,7 @@
       "type": "vr200",
       "column": 8,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -178,6 +186,7 @@
       "type": "vr200",
       "column": 9,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -186,6 +195,7 @@
       "type": "vr200",
       "column": 10,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -194,6 +204,7 @@
       "type": "vr200",
       "column": 11,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -202,6 +213,7 @@
       "type": "vr200",
       "column": 12,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -210,6 +222,7 @@
       "type": "cdu",
       "column": 3,
       "row": 5,
+      "phase": 1,
       "powerFeed": "",
       "coolantSource": ""
     },
@@ -218,6 +231,7 @@
       "type": "cdu",
       "column": 4,
       "row": 5,
+      "phase": 1,
       "powerFeed": "",
       "coolantSource": ""
     },
@@ -226,6 +240,7 @@
       "type": "rpp",
       "column": 6,
       "row": 5,
+      "phase": 1,
       "powerFeed": "",
       "coolantSource": ""
     },
@@ -234,6 +249,7 @@
       "type": "ib",
       "column": 9,
       "row": 5,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": ""
     },
@@ -242,6 +258,7 @@
       "type": "crah",
       "column": 12,
       "row": 5,
+      "phase": 1,
       "powerFeed": "",
       "coolantSource": ""
     },
@@ -250,6 +267,7 @@
       "type": "kyber",
       "column": 14,
       "row": 7,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": "R06_C05"
     },
@@ -258,6 +276,7 @@
       "type": "stor",
       "column": 2,
       "row": 3,
+      "phase": 1,
       "powerFeed": "R06_C07",
       "coolantSource": ""
     }

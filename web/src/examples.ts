@@ -48,7 +48,7 @@ export function examples(CAT: Catalog, grid: Grid): Example[]{
   return [
     {id: 'teaching', title: 'Small teaching hall', blurb: 'Eight GB200 racks with just enough power, cooling and network to run on a 2 MW feed. The hall the tutorial builds.', layout: teaching, claims: {powers: true}},
     {id: 'gb200-2mw', title: 'The most GB200 a 2 MW feed can run', blurb: 'The densest GB200 hall a 2 MW utility feed carries, support units included.', layout: gb200Hall, claims: {powers: true, gpus: 864}},
-    {id: 'rubin-5mw', title: 'A 5 MW Vera Rubin hall', blurb: 'The same exercise one generation later: fewer racks, far more power per rack.', layout: rubinHall, claims: {powers: true, gpus: 1512}},
+    {id: 'rubin-5mw', title: 'A 5 MW Vera Rubin hall', blurb: 'A 5 MW feed runs 22 MaxQ racks with both liquid and air cooling.', layout: rubinHall, claims: {powers: true, gpus: 1584}},
     {id: 'n1', title: 'N+1 design', blurb: 'Three of every facility, so no single CDU, power panel, cooler or switch rack failure stops the hall. Try the failure drill.', layout: n1Hall, claims: {powers: true, n1: true}},
     {id: 'growth', title: 'Two-phase growth plan', blurb: 'Phase 1 runs; phase 2 doubles the racks and brings the support it needs. Both phases pass.', layout: growth, claims: {powers: true, phases: 2, gpus: 576}},
     {id: 'broken', title: 'A hall that cannot power on', blurb: 'Eight racks on the floor and nothing else. The panel says what is short and offers to fix it.', layout: broken, claims: {powers: false}},

@@ -80,7 +80,7 @@ def Xform "DataHall" (
             int dchall:gpuCount = 72
             double dchall:heightM = 2.3
             double dchall:liquidCoolingKw = 0
-            double dchall:liquidFraction = 1
+            double dchall:liquidFraction = 0.96
             double dchall:overheadKw = 0
             double dchall:powerKw = 230
             bool dchall:roadmap = 0

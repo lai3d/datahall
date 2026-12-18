@@ -165,7 +165,7 @@ class UsdToUnityTest(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(os.path.join(out, "assets"))),
                          sorted(f"{c['id']}.glb" for c in layout["catalog"]))
         vr = next(c for c in layout["catalog"] if c["id"] == "vr200")
-        self.assertEqual((vr["powerKw"], vr["liquidFraction"], vr["heightM"], vr["roadmap"]), (190, 1.0, 2.3, False))
+        self.assertEqual((vr["powerKw"], vr["liquidFraction"], vr["heightM"], vr["roadmap"]), (187, 0.96, 2.3, False))
         r = next(e for e in layout["equipment"] if e["name"] == "R04_C04")
         self.assertEqual((r["type"], r["column"], r["row"], r["coolantSource"], r["powerFeed"]), ("vr200", 3, 3, "R06_C04", "R06_C07"))
         self.assertEqual(self.warnings, [])
@@ -221,7 +221,7 @@ class UsdToUnityTest(unittest.TestCase):
         _, out = self.convert(SAMPLE)
         g = read_glb(os.path.join(out, "assets", "vr200.glb"))
         self.assertEqual(node_names(g), ["vr200", "Body", "Front"])
-        self.assertEqual(g["nodes"][0]["extras"]["dchall"]["powerKw"], 190)
+        self.assertEqual(g["nodes"][0]["extras"]["dchall"]["powerKw"], 187)
         lo, hi = world_bounds(g, {"Body"})
         for got, want in zip(lo + hi, [-0.276, 0.0, -0.564, 0.276, 2.3, 0.564]):     # 0.6×0.92 wide, 2.3 tall, 1.2×0.94 deep
             self.assertAlmostEqual(got, want, places=4)

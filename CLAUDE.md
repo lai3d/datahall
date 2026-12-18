@@ -265,13 +265,12 @@ Figures in `spec/catalog.json` are public estimates for teaching, **not engineer
 
 [Support equipment review, 2026-12-18](docs/catalog-review-2026-12-18.md) covers the CDU, pair of in-row coolers, RPP and storage rack. Keep the pair as one placement and distinguish measured or nominal inputs from the model’s overhead allowances and budgets.
 
-Last full check 2026-09-18. Choices made then:
-- GB300 NVL72: 140 kW within 132–142 kW (NVIDIA up to 142 kW, Supermicro 132 kW), 90% liquid (Lenovo), about $4.3M (Wolfe Research, 2026-01); GB200 about $3M from the same report
-- Vera Rubin NVL72: NVIDIA publishes no rack power; 190 kW is Max-Q from Ming-Chi Kuo (Max-P about 230 kW, 2026-01); 100% liquid per NVIDIA; $5–7M (Tom's Hardware, 2026-03)
+[NVIDIA rack review, 2026-12-18](docs/nvidia-rack-review-2026-12-18.md) retains GB200 at 125 kW and 85% liquid and GB300 at 140 kW and 90% liquid. Vera Rubin uses Lenovo’s MaxQ rack figure of 187 kW and 96% liquid, so allow 7.48 kW per rack for air cooling. The `dgx` id still means four air-cooled DGX B200 systems, now budgeted at $2.2M.
+
+Other assumptions from the full check on 2026-09-18
 - Kyber is named Vera Rubin Ultra NVL144 (Kyber): 144 GPUs by package; 600 kW is the GTC 2025 design figure, not restated for the 2026 design; reported slip to 2028; $7–8.8M reported
 - AMD Helios: 225–245 kW (StorageReview, 2026-07), $5–5.5M (Futurum via CNBC, 2026-07); MI355X rack up to 120 kW (GIGABYTE), liquid share and price are estimates
 - Huawei CloudMatrix 384 (`cm384`, the Atlas 900 A3 SuperPoD compute rack): 32 Ascend 910C NPUs counted as GPUs; the 4 air-cooled UnifiedBus switch racks are not modeled separately, so the whole system's about 559 kW (Tom's Hardware, 2025-04) and about $8M (TrendForce citing FT, 2025-07) are spread over the 12 compute racks: 47 kW, 70% liquid and $0.67M per rack are estimates. It is not an air-cooled dense rack, so the `dgx` density warning did not need to become a catalog flag yet
-- DGX B200 stays (14.3 kW per system, NVIDIA) rather than switching to B300: changing what the `dgx` id means would silently change old share links
 - Support units: CDU 800 kW within Vertiv's 600–2300 kW range; the 120 kW in-row cooler stands in for about two real units (58–70 kW each); the 800 kW RPP is a high-density panel; IB rack of 288 ports is about two Q3400 switches; all their prices are estimates
 - PUE context in the methodology dialog: weighted average annual PUE 1.54 in 2025, 1.44 for facilities of 20 MW and above (Uptime Institute Global Data Center Survey 2025)
 - Default electricity price (`energy.ts`): 8.62 ¢/kWh, the 2025 US industrial average (US EIA, Electric Power Monthly, table 5.3), excluding taxes, demand charges and fixed fees. The 80% average load is an assumption

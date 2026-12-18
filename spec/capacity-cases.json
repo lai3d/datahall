@@ -620,9 +620,9 @@
             "id": "vr200",
             "name": "Vera Rubin NVL72",
             "category": "gpu",
-            "powerKw": 190,
+            "powerKw": 187,
             "gpuCount": 72,
-            "liquidFraction": 1,
+            "liquidFraction": 0.96,
             "liquidCoolingKw": 0,
             "airCoolingKw": 0,
             "overheadKw": 0,
@@ -915,18 +915,18 @@
         ]
       },
       "expected": {
-        "itKw": 1990,
+        "itKw": 1960,
         "gpus": 720,
-        "liquidHeatKw": 1900,
-        "airHeatKw": 90,
+        "liquidHeatKw": 1795.1999999999998,
+        "airHeatKw": 164.80000000000007,
         "liquidCapacityKw": 2400,
         "airCapacityKw": 240,
         "distributionKw": 2400,
         "fabricPorts": 864,
         "overheadKw": 54,
         "capexMusd": 65.25999999999999,
-        "facilityKw": 2322.5,
-        "pue": 1.1670854271356783,
+        "facilityKw": 2305.056,
+        "pue": 1.1760489795918367,
         "blocking": false,
         "issues": []
       }
@@ -984,9 +984,9 @@
             "id": "vr200",
             "name": "Vera Rubin NVL72",
             "category": "gpu",
-            "powerKw": 190,
+            "powerKw": 187,
             "gpuCount": 72,
-            "liquidFraction": 1,
+            "liquidFraction": 0.96,
             "liquidCoolingKw": 0,
             "airCoolingKw": 0,
             "overheadKw": 0,
@@ -1008,7 +1008,7 @@
             "overheadKw": 0,
             "distributionKw": 0,
             "fabricPorts": 0,
-            "capexMusd": 2,
+            "capexMusd": 2.2,
             "roadmap": false,
             "heightM": 2.2
           },
@@ -1278,31 +1278,31 @@
         ]
       },
       "expected": {
-        "itKw": 1556,
+        "itKw": 1553,
         "gpus": 560,
-        "liquidHeatKw": 1386.15,
-        "airHeatKw": 169.85,
+        "liquidHeatKw": 1375.67,
+        "airHeatKw": 177.32999999999998,
         "liquidCapacityKw": 800,
         "airCapacityKw": 120,
         "distributionKw": 800,
         "fabricPorts": 288,
         "overheadKw": 21,
-        "capexMusd": 34.6,
-        "facilityKw": 1816.647,
-        "pue": 1.1675109254498715,
+        "capexMusd": 34.8,
+        "facilityKw": 1814.9026000000001,
+        "pue": 1.1686430135222152,
         "blocking": true,
         "issues": [
           {
             "level": "bad",
-            "text": "配电不足：机柜需要 1.56 MW，配电柜只能分配 800 kW。加 RPP。"
+            "text": "配电不足：机柜需要 1.55 MW，配电柜只能分配 800 kW。加 RPP。"
           },
           {
             "level": "bad",
-            "text": "液冷不足：1.39 MW 热量，CDU 只能带走 800 kW。加 CDU。"
+            "text": "液冷不足：1.38 MW 热量，CDU 只能带走 800 kW。加 CDU。"
           },
           {
             "level": "bad",
-            "text": "风冷不足：170 kW 热量，空调只能带走 120 kW。加列间空调。"
+            "text": "风冷不足：177 kW 热量，空调只能带走 120 kW。加列间空调。"
           },
           {
             "level": "bad",
@@ -1539,7 +1539,7 @@
             "overheadKw": 0,
             "distributionKw": 0,
             "fabricPorts": 0,
-            "capexMusd": 2,
+            "capexMusd": 2.2,
             "roadmap": false,
             "heightM": 2.2
           },
@@ -1641,7 +1641,7 @@
         "distributionKw": 800,
         "fabricPorts": 288,
         "overheadKw": 9,
-        "capexMusd": 3.23,
+        "capexMusd": 3.43,
         "facilityKw": 118.35,
         "pue": 1.461111111111111,
         "blocking": false,
