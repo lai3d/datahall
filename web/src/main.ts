@@ -622,6 +622,7 @@ function showNotice(section: 'share' | 'usd', text: string | null, warnings: str
 async function importUsdFile(file: File){
   try {
     const result = importUsda(await file.text(), CAT, GRID);
+    if (result.fabric) state.fabric = result.fabric;
     loadLayout(result);
     showNotice('usd',
       tr('importDone', {file: file.name, n: result.list.length, u: result.u}) + (result.skipped ? tr('importSkipped', {n: result.skipped}) : ''),
@@ -644,7 +645,7 @@ async function initExport(){
 async function exportWith(filename: string, build: (meta: ExportMeta) => string, done: () => string){
   if (!saver || state.ui.exporting) return;
   if (!state.items.size){ showNotice('usd', tr('exportEmpty')); return; }
-  const text = build({date: today()});
+  const text = build({date: today(), fabric: state.fabric});
   state.ui.exporting = true;
   showNotice('usd', state.ui.usd.text);
   try {
@@ -666,7 +667,7 @@ const exportLayout = () => exportWith('layout.json', meta => layoutToText(buildL
 // The screenshot has to be taken in the same task as the render, which is why it is read inside the build callback
 const exportReport = () => exportWith('datahall-report.html',
   meta => buildReport(itemList(), CAT, state.utility, GRID, state.energy,
-    {...meta, fabric: state.fabric, link: location.href, shot: view.snapshotDataUrl()}),
+    {...meta, link: location.href, shot: view.snapshotDataUrl()}),
   () => tr('exportReportDone', {n: state.items.size}));
 
 // One-click screenshot of the 3D view; the message goes to the share section, where the button is

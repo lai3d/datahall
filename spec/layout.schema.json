@@ -70,6 +70,89 @@
       "type": "number",
       "exclusiveMinimum": 0
     },
+    "fabric": {
+      "description": "Optional Quantum-X800 plan for all phases. Switch indices are zero-based within each plane. Equipment names refer to the equipment array.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["oversubscription", "railOptimized", "cables", "beyond", "unplaced", "planes"],
+      "properties": {
+        "oversubscription": {"enum": [1, 2, 3]},
+        "railOptimized": {"type": "boolean"},
+        "cables": {
+          "description": "Placed cables by catalog class, across all planes.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "count"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "count": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "beyond": {"description": "Placed cables exceeding available reach.", "type": "integer", "minimum": 0},
+        "unplaced": {"description": "Cables with at least one unplaced endpoint.", "type": "integer", "minimum": 0},
+        "planes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "number", "switches", "access", "trunks"],
+            "properties": {
+              "type": {"description": "GPU rack catalog id.", "type": "string", "minLength": 1},
+              "number": {"type": "integer", "minimum": 1},
+              "switches": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["role", "number", "rack", "slot"],
+                  "properties": {
+                    "role": {"enum": ["leaf", "spine", "core"]},
+                    "number": {"description": "One-based number within the role.", "type": "integer", "minimum": 1},
+                    "rack": {"type": "string", "pattern": "^(R[0-9]{2}_C[0-9]{2})?$"},
+                    "slot": {"description": "Slot within an IB rack, or zero for an unplaced switch.", "enum": [0, 1, 2]}
+                  },
+                  "if": {"properties": {"rack": {"const": ""}}},
+                  "then": {"properties": {"slot": {"const": 0}}},
+                  "else": {"properties": {"slot": {"enum": [1, 2]}}}
+                }
+              },
+              "access": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["rack", "leaf", "count"],
+                  "properties": {
+                    "rack": {"type": "string", "pattern": "^R[0-9]{2}_C[0-9]{2}$"},
+                    "leaf": {"type": "integer", "minimum": 0},
+                    "count": {"type": "integer", "minimum": 1}
+                  }
+                }
+              },
+              "trunks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["from", "to", "count"],
+                  "properties": {
+                    "from": {"type": "integer", "minimum": 0},
+                    "to": {"type": "integer", "minimum": 0},
+                    "count": {"type": "integer", "minimum": 1}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "catalog": {
       "description": "Parameters in effect for each equipment type used in the hall, in first-use order.",
       "type": "array",

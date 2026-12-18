@@ -42,6 +42,24 @@ class ValidateUsdTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual((summary["equipment"], summary["it_load_kw"], summary["gpus"]), (17, 2502, 864))
 
+    def test_fabric_rejects_invalid_slots_and_switch_indices(self):
+        self.assertError(self.run_mutated("switchSlots = [1, 2, 0", "switchSlots = [1, 1, 0"),
+                         "duplicate IB slot")
+        self.assertError(self.run_mutated("switchSlots = [1, 2, 0", "switchSlots = [1, 2, 1"),
+                         "unplaced switch must have slot zero")
+        self.assertError(self.run_mutated("int dchall:planeNumber = 1", "int dchall:planeNumber = 2"),
+                         "duplicate plane")
+        # Both planes can have identical trunk arrays. Target the first by its scope.
+        block = self.sample[self.sample.index('def Scope "vr200_1"'):self.sample.index('def Scope "vr200_2"')]
+        self.assertError(self.run_mutated(block, block.replace("trunkLinks = [(0,", "trunkLinks = [(-1,")),
+                         "invalid switch index")
+
+    def test_fabric_rejects_misaligned_arrays_and_bad_totals(self):
+        self.assertError(self.run_mutated("fabricCableCounts = [0, 0, 120]", "fabricCableCounts = [120]"),
+                         "mismatched array lengths")
+        self.assertError(self.run_mutated("fabricUnplaced = 2760", "fabricUnplaced = 2759"),
+                         "cable counts disagree")
+
     def test_missing_hall_api(self):
         errors = self.run_mutated('    prepend apiSchemas = ["DataHallAPI"]\n', "")
         self.assertError(errors, "/DataHall: missing DataHallAPI")

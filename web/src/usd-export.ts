@@ -1,14 +1,44 @@
 // OpenUSD export: pure functions, no DOM or three dependency, testable directly in node
 // Coordinate conversion: (x, y, z)_three → (x, -z, y)_usd, Z up, meters
-// Attributes are defined by DataHallAPI, DataHallEquipmentAPI and LiquidCooledAPI in schema/schema.usda;
+// Attributes are defined by DataHallAPI, DataHallEquipmentAPI, DataHallFabricPlaneAPI and LiquidCooledAPI in schema/schema.usda;
 // when changing attributes, change the schema first; web tests check that both sides agree
 import {equipmentName, supplyLinks} from './grid.ts';
 import type {Catalog, Grid, Item} from './types.ts';
 import {CATALOG_VERSION} from './catalog.ts';
 import {MODEL_VERSION} from './sim.ts';
+import {exportFabric, type ExportFabric} from './fabric-export.ts';
+import type {FabricOptions} from './fabric.ts';
 
-export interface ExportMeta {date: string}
+export interface ExportMeta {date: string; fabric?: FabricOptions}
 type Vec3 = [number, number, number];
+
+// Use typed USD arrays so even a large plane needs only one prim. Repeated
+// equipment names and unplaced switches must retain their array positions.
+function fabricUsda(f: ExportFabric, str: (s: string) => string): string[]{
+  const lines = [
+    `    int dchall:fabricOversubscription = ${f.oversubscription}`,
+    `    bool dchall:fabricRailOptimized = ${f.railOptimized}`,
+    `    token[] dchall:fabricCableClasses = [${f.cables.map(c => str(c.id)).join(', ')}]`,
+    `    int[] dchall:fabricCableCounts = [${f.cables.map(c => c.count).join(', ')}]`,
+    `    int dchall:fabricBeyond = ${f.beyond}`,
+    `    int dchall:fabricUnplaced = ${f.unplaced}`, '',
+    '    def Scope "Fabric"', '    {',
+  ];
+  for (const {type, number, switches, access, trunks} of f.planes){
+    lines.push(`        def Scope "${type}_${number}" (`, '            prepend apiSchemas = ["DataHallFabricPlaneAPI"]', '        )', '        {',
+      `            token dchall:rackType = ${str(type)}`,
+      `            int dchall:planeNumber = ${number}`,
+      `            token[] dchall:switchRoles = [${switches.map(s => str(s.role)).join(', ')}]`,
+      `            int[] dchall:switchNumbers = [${switches.map(s => s.number).join(', ')}]`,
+      `            token[] dchall:switchRacks = [${switches.map(s => str(s.rack)).join(', ')}]`,
+      `            int[] dchall:switchSlots = [${switches.map(s => s.slot).join(', ')}]`,
+      `            token[] dchall:accessRacks = [${access.map(a => str(a.rack)).join(', ')}]`,
+      `            int2[] dchall:accessLinks = [${access.map(a => `(${a.leaf}, ${a.count})`).join(', ')}]`,
+      `            int3[] dchall:trunkLinks = [${trunks.map(t => `(${t.from}, ${t.to}, ${t.count})`).join(', ')}]`,
+      '        }');
+  }
+  return [...lines, '    }', ''];
+}
 
 // meta.date: generation date YYYY-MM-DD, passed in by the caller to keep the function pure (usd_date_generated for SimReady SR.001)
 export function buildUsda(list: Item[], CAT: Catalog, utility: number, g: Grid, meta: ExportMeta): string{
@@ -65,7 +95,7 @@ export function buildUsda(list: Item[], CAT: Catalog, utility: number, g: Grid, 
     '    customLayerData = {',
     '        string asset_name = "datahall"',
     '        string asset_type = "data_hall_layout"',
-    '        string "dchall:schemaVersion" = "0.2"',
+    '        string "dchall:schemaVersion" = "0.3"',
     `        string "dchall:catalogVersion" = "${CATALOG_VERSION}"`,
     `        string "dchall:modelVersion" = "${MODEL_VERSION}"`,
     '        string generator = "GPU Data Hall Builder"',
@@ -79,6 +109,8 @@ export function buildUsda(list: Item[], CAT: Catalog, utility: number, g: Grid, 
   L.push(`    double dchall:utilityMw = ${f(utility)}`,
     `    int dchall:gridColumns = ${g.GW}`, `    int dchall:gridRows = ${g.GD}`,
     `    double dchall:cellWidthM = ${f(g.CX)}`, `    double dchall:cellDepthM = ${f(g.CZ)}`, '');
+  const fabric = exportFabric(list.filter(i => CAT[i.type]), CAT, meta.fabric);
+  if (fabric) L.push(...fabricUsda(fabric, str));
   L.push(cube('    ', 'Floor', PALETTE.floor, [0, 0, -0.01], [g.GW * g.CX + 0.6, g.GD * g.CZ + 0.6, 0.02], '/DataHall/Looks/floor'), '');
   L.push('    def Scope "Looks"', '    {', material('        ', '/DataHall/Looks/floor', PALETTE.floor, 0.95, 0), '    }', '');
 
@@ -139,6 +171,7 @@ datahall.usda is an OpenUSD text layer, Z up, in meters.
 /DataHall                   kind=assembly, hall-level attributes (utility MW, grid size)
 /DataHall/Floor             floor, bound to /DataHall/Looks/floor
 /DataHall/Catalog/<id>      class prototype with device parameters, simplified geometry (Mesh) and its own Looks materials
+/DataHall/Fabric/<type>_<n> one optional Quantum-X800 plane per GPU type and plane number
 /DataHall/Equipment         kind=group
 /DataHall/Equipment/Rxx_Cyy placed device, kind=component, instanceable, references a Catalog prototype
 
@@ -150,9 +183,10 @@ equipment catalog and dchall:modelVersion the version of the capacity and PUE mo
 in this file after the app's own figures change.
 Device origin is at the bottom center, front facing -Y.
 
-## Attribute schema (dchall: namespace, schema 0.2)
-Attributes are defined by three codeless applied API schemas:
+## Attribute schema (dchall: namespace, schema 0.3)
+The four codeless applied API schemas define the following attributes.
 DataHallAPI           on /DataHall: utilityMw, gridColumns, gridRows, cellWidthM, cellDepthM
+DataHallFabricPlaneAPI on each plane under /DataHall/Fabric, as described below
 DataHallEquipmentAPI  on Catalog prototypes: displayName, category, powerKw, gpuCount, liquidCoolingKw,
                       airCoolingKw, overheadKw, distributionKw, fabricPorts, capexMusd, roadmap, heightM;
                       on instances: gridColumn, gridRow, phase (deployment phase, written only when greater than 1), powerFeed
@@ -164,6 +198,19 @@ To make usdview or Omniverse recognize the schema, add the schema/ directory of 
 ## Topology
 dchall:coolantSource → the CDU supplying coolant to this rack (LiquidCooledAPI)
 dchall:powerFeed     → the RPP supplying power to this device (DataHallEquipmentAPI)
+
+## Quantum-X800 plan
+The optional plan covers every deployment phase and excludes temporary failures. /DataHall records
+fabricOversubscription and fabricRailOptimized. Pair fabricCableClasses with fabricCableCounts by index.
+These counts exclude cables beyond available reach (fabricBeyond) and cables missing a switch slot
+(fabricUnplaced). Counts represent individual 800G links.
+
+Each rackType has one or more independent planes numbered from 1. Within a plane, switchRoles,
+switchNumbers, switchRacks and switchSlots share the same zero-based index. A missing switch has an
+empty rack name and slot zero. Installed switches use an Equipment name and a one-based slot.
+Each accessRacks entry pairs a GPU rack with an accessLinks tuple (leaf index, cable count).
+Each trunkLinks tuple gives the lower switch index, upper switch index and parallel cable count.
+On import the web planner restores the options and recalculates wiring from accepted devices.
 
 ## Replacing with high-fidelity models
 Write an over on /DataHall/Catalog/<id> in a stronger layer; all placed instances follow automatically, and parameters and topology are unaffected.

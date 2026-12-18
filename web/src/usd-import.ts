@@ -1,8 +1,9 @@
 // Imports OpenUSD layouts exported by this project (the inverse of usd-export.ts). Pure functions, no DOM dependency.
 // Reads the root layer only, without expanding sublayers or external references; device parameters always come from catalog.json, and parameters in the file only produce difference warnings.
-// Supports schema 0.1 (custom attributes) and 0.2 (applied API schemas), as well as files re-saved by usdview, usdcat or Omniverse.
+// Supports schema 0.1 (custom attributes) and 0.2–0.3 (applied API schemas), as well as files re-saved by usdview, usdcat or Omniverse.
 import {parseUsda, UsdaSyntaxError} from './usda-parser.ts';
 import {keyOf, FEEDS, supplyLinks} from './grid.ts';
+import {OVERSUBSCRIPTION, type FabricOptions} from './fabric.ts';
 import {MAX_PHASE} from './growth.ts';
 import {CATALOG_VERSION} from './catalog.ts';
 import {setFeed} from './feeds.ts';
@@ -10,7 +11,7 @@ import {tr, loc, catName} from './i18n.ts';
 import type {UsdPrim} from './usda-parser.ts';
 import type {Catalog, CatalogItem, Entry, EntryProps, FeedField, Grid} from './types.ts';
 
-export interface ImportResult {u: number; list: Entry[]; warnings: string[]; skipped: number}
+export interface ImportResult {fabric?: FabricOptions; u: number; list: Entry[]; warnings: string[]; skipped: number}
 
 export class UsdImportError extends Error {}
 
@@ -145,5 +146,15 @@ export function importUsda(text: string, CAT: Catalog, GRID: Grid): ImportResult
     }
   });
 
-  return {u: utility, list, warnings, skipped};
+  // Replan from the accepted equipment and current catalog. An edited layer
+  // can have stale switch indices and equipment names in its snapshot.
+  const oversubscription = valueOf(hall, 'dchall:fabricOversubscription');
+  const rail = valueOf(hall, 'dchall:fabricRailOptimized');
+  const result: ImportResult = {u: utility, list, warnings, skipped};
+  if (OVERSUBSCRIPTION.includes(oversubscription) && (typeof rail === 'boolean' || rail === 0 || rail === 1)){
+    result.fabric = {oversubscription, railOptimized: !!rail};
+  } else if (oversubscription !== undefined || rail !== undefined){
+    warn(tr('usdFabricInvalid'));
+  }
+  return result;
 }

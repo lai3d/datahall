@@ -16,11 +16,13 @@ import sys
 
 from pxr import Plug, Sdf, Usd, UsdGeom
 
+from fabric_snapshot import PLANE_API, read_fabric
+
 SCHEMA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "schema")
 HALL_API = "DataHallAPI"
 EQUIPMENT_API = "DataHallEquipmentAPI"
 LIQUID_API = "LiquidCooledAPI"
-OUR_APIS = (HALL_API, EQUIPMENT_API, LIQUID_API)
+OUR_APIS = (HALL_API, EQUIPMENT_API, LIQUID_API, PLANE_API)
 NAMESPACE = "dchall:"
 
 # Attributes that must be authored explicitly: the schema defaults are meaningless for them
@@ -46,6 +48,16 @@ def register_schemas():
     missing = [n for n in OUR_APIS if not reg.FindAppliedAPIPrimDefinition(n)]
     if missing:
         raise RuntimeError(f"schema plugin in {SCHEMA_DIR} did not register {', '.join(missing)}")
+
+
+def catalog_id(prim):
+    listop = prim.GetMetadata("references")
+    items = listop.ApplyOperations([]) if listop else []
+    for ref in items:
+        m = re.match(r"^/DataHall/Catalog/(\w+)$", str(ref.primPath))
+        if not ref.assetPath and m:
+            return m.group(1)
+    return None
 
 
 def validate(path):
@@ -80,6 +92,14 @@ def validate(path):
         check_equipment(p, grid, occupied, errors)
 
     placed = [p for p in kids if p.HasAPI(EQUIPMENT_API)]
+    fabric = hall.GetChild("Fabric")
+    if fabric:
+        for plane in fabric.GetChildren():
+            check_schema_conformance(plane, errors)
+    try:
+        read_fabric(hall, {p.GetName(): catalog_id(p) for p in placed})
+    except ValueError as exc:
+        errors.append(f"/DataHall/Fabric: {exc}")
     total = lambda n: sum(p.GetAttribute(n).Get() or 0 for p in placed)
     summary = {
         "equipment": len(kids),

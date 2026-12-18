@@ -209,6 +209,27 @@ class UsdToUnityTest(unittest.TestCase):
         self.assertEqual(self.warnings, [])
 
     @unittest.skipUnless(HAS_WEB, "web/node_modules not installed")
+    def test_multiple_rack_types_keep_independent_switch_indices(self):
+        path = os.path.join(self.tmp, "mixed.usda")
+        subprocess.run(["node", "scripts/all-types-usda.ts", path], cwd=WEB, check=True)
+        layout, _ = self.convert(path)
+        web = json.loads(subprocess.run(["node", "scripts/layout-from-usda.ts", path], cwd=WEB,
+                                        check=True, capture_output=True, text=True).stdout)
+        self.assertEqual(layout["fabric"], web["fabric"])
+        self.assertEqual([(p["type"], p["number"]) for p in layout["fabric"]["planes"]],
+                         [("gb300", 1), ("vr200", 1), ("vr200", 2)])
+        self.assertEqual(self.warnings, [])
+
+    def test_stale_fabric_is_omitted_with_a_warning(self):
+        path = os.path.join(self.tmp, "stale.usda")
+        with open(SAMPLE, encoding="utf-8") as f:
+            write(path, f.read().replace("fabricUnplaced = 2760", "fabricUnplaced = 0"))
+        layout, _ = self.convert(path)
+        self.assertNotIn("fabric", layout)
+        self.assertEqual(len(layout["equipment"]), 17)
+        self.assertTrue(any("cable counts disagree" in w for w in self.warnings))
+
+    @unittest.skipUnless(HAS_WEB, "web/node_modules not installed")
     def test_gltf_validator(self):
         _, out = self.convert(SAMPLE)
         files = [os.path.join(out, "assets", f) for f in sorted(os.listdir(os.path.join(out, "assets")))]
