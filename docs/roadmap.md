@@ -14,9 +14,9 @@ DataHall helps people understand how AI data halls work and explore early design
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| High | Recheck GPU racks | Verify power, liquid share and price for all eight GPU rack types and the seven overdue GPU counts. Keep sources, ranges and labels for official figures, reports and estimates. |
+| High | Finish the GPU rack review | Verify power, liquid share and price for Kyber, Helios, MI355X and CloudMatrix 384. Recheck GPU counts for the first three. Keep sources, ranges and labels for official figures, reports and estimates. |
 
-**Review progress** — The 2026-12-18 review reduced the overdue count from 42 fields across 12 device types to 31 across eight GPU rack types. Each remaining field was last checked on 2026-09-18.
+**Review progress** — On 2026-12-18, the support equipment and NVIDIA reviews cut the overdue count from 42 fields across 12 device types to 15 across four GPU rack types. Each remaining field was last checked on 2026-09-18.
 
 ## Next (Q1 2027 candidates)
 
@@ -69,6 +69,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Load visualization: load meters on CDUs and RPPs, and flow along the links while powered on (2026-09-17).
 
 **Credibility**
+- ✅ [Reviewed 16 fields for GB200, GB300, Vera Rubin and DGX B200](nvidia-rack-review-2026-12-18.md). Vera Rubin uses 187 kW at MaxQ with 96% liquid cooling. Four DGX B200 systems cost an estimated $2.2M (2026-12-18).
 - ✅ [Reviewed 11 fields for CDUs, in-row coolers, power panels and storage](catalog-review-2026-12-18.md). Documented calculations and budget assumptions. Capacity and cost results are unchanged (2026-12-18).
 - ✅ [Weekly catalog check](../.github/workflows/catalog-freshness.yml) lists each field last checked over 90 days ago. Updating rack contents leaves the power check date unchanged (2026-12-18).
 - ✅ Sources for every catalog figure (official / reported / estimate, with ranges and checked dates), shown in the app; all values re-checked (2026-09-18).

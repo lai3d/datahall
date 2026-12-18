@@ -14,6 +14,16 @@ setLang('zh');
 const toList = (p: Layout) => toItems(p.list);
 
 describe('compute', () => {
+  it('Vera Rubin MaxQ leaves a residual air load even with enough liquid cooling', () => {
+    const hall = ['vr200', 'cdu', 'rpp', 'ib'].map((type, x) => ({type, x, z: 0}));
+    const totals = compute(hall, CAT, 2);
+    expect(totals.it).toBe(187 + 24);
+    expect(totals.liqHeat).toBeCloseTo(179.52);
+    expect(totals.airHeat).toBeCloseTo(7.48 + 24);
+    expect(totals.blocking).toBe(true);
+    expect(compute([...hall, {type: 'crah', x: 4, z: 0}], CAT, 2).blocking).toBe(false);
+  });
+
   it('GB200 preset load and PUE', () => {
     const s = compute(toList(PRESETS.gb200), CAT, PRESETS.gb200.u);
     expect(s.it).toBe(1048);

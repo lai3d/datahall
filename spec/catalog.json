@@ -38,10 +38,10 @@
         }
       ],
       "fabric": "quantum2",
-      "note": "72 颗 Blackwell GPU + 36 颗 Grace CPU，Oberon 机柜，NVLink 72 卡全互联。计算和交换托盘液冷，其余部分仍需风冷。NVIDIA 给出整柜约 120 kW 的冷却需求，Vertiv 参考设计按每柜最高 132 kW 设计；QCT 资料中液冷约 115 kW、风冷约 17 kW，液冷比例按 85% 取整。价格约 $3M（Wolfe Research，2026-01）。",
+      "note": "每柜 72 颗 Blackwell GPU、36 颗 Grace CPU。NVIDIA 给出的冷却需求为 120 kW，HPE 的 132 kW 机柜中液冷带走 115 kW，风冷带走 17 kW。模型按 125 kW、液冷 85% 估算。训练配置报道价格为 280 万至 340 万美元，取 300 万美元。",
       "i18n": {
         "en": {
-          "note": "72 Blackwell GPUs + 36 Grace CPUs in an Oberon rack, all 72 GPUs connected by NVLink. Compute and switch trays are liquid-cooled; the rest still needs air cooling. NVIDIA gives about 120 kW of cooling per rack, and Vertiv's reference design supports up to 132 kW; QCT lists about 115 kW to liquid and 17 kW to air, rounded here to 85% liquid. About $3M per rack (Wolfe Research, 2026-01)."
+          "note": "72 Blackwell GPUs and 36 Grace CPUs. NVIDIA specifies 120 kW of cooling. HPE splits 132 kW into 115 kW liquid and 17 kW air. The model assumes 125 kW and 85% liquid cooling. It uses $3M within the reported $2.8–3.4M training rack range."
         }
       },
       "sources": [
@@ -49,7 +49,7 @@
           "title": "GB200 NVL72",
           "publisher": "NVIDIA",
           "url": "https://www.nvidia.com/en-us/data-center/gb200-nvl72/",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "gpus"
@@ -60,7 +60,7 @@
           "publisher": "NVIDIA Technical Blog",
           "url": "https://developer.nvidia.com/blog/nvidia-contributes-nvidia-gb200-nvl72-designs-to-open-compute-project/",
           "date": "2024-10-15",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw"
@@ -71,33 +71,58 @@
           "publisher": "Vertiv",
           "url": "https://www.vertiv.com/en-emea/about/news-and-events/news-releases/vertiv-codevelops-with-nvidia-complete-power-and-cooling-blueprint-for--nvidia-gb200-nvl72-platform/",
           "date": "2024-10-17",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw"
           ]
         },
         {
-          "title": "QCT QoolRack Stand-alone: Advanced Liquid Cooling for NVIDIA GB200 NVL72 Systems",
-          "publisher": "QCT",
-          "url": "https://blog.qct.io/wp-content/uploads/2025/04/QCT-Qoolrack-Stand-Alone_Advanced-Liquid-Cooling-for-NVIDIA-GB200-NVL72-Systems.pdf",
-          "date": "2025-04",
-          "checked": "2026-09-18",
+          "title": "NVIDIA GB200 NVL72 by HPE, rack power and heat split",
+          "publisher": "HPE",
+          "url": "https://buy.hpe.com/us/en/compute/rack-scale-system/nvidia-nvl-system/nvidia-gb200-nvl72-by-hpe/p/1014890104",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
+            "kw",
             "liq"
           ]
         },
         {
           "title": "Wolfe lifts Nvidia target by $25 on rack-scale growth",
-          "publisher": "Investing.com via Yahoo Finance",
-          "url": "https://ca.finance.yahoo.com/news/wolfe-lifts-nvidia-target-25-145211458.html",
+          "publisher": "Investing.com",
+          "url": "https://ca.investing.com/news/stock-market-news/wolfe-lifts-nvidia-target-by-25-on-rackscale-growth-4429468",
           "date": "2026-01-30",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "cap"
           ]
+        },
+        {
+          "title": "Reported NVL72 rack prices by configuration",
+          "publisher": "Tom's Hardware",
+          "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/price-of-nvidias-vera-rubin-nvl72-racks-skyrockets-to-as-much-as-usd8-8-million-apiece-but-server-makers-margins-will-be-tight-nvidia-is-moving-closer-to-shipping-entire-full-scale-systems",
+          "date": "2026-03-24",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "125 kW is a planning estimate. Liquid cooling takes 85% after rounding the HPE share to the nearest five percentage points.",
+          "checked": "2026-12-18",
+          "type": "estimate",
+          "supports": [
+            "kw",
+            "liq"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "模型按每柜 125 kW 估算。将 HPE 的液冷占比按最接近的 5 个百分点取整，得 85%。"
+            }
+          }
         },
         {
           "title": "Key Components of the DGX SuperPOD — Reference Architecture Featuring DGX GB200",
@@ -125,6 +150,10 @@
         "kw": [
           120,
           132
+        ],
+        "cap": [
+          2.8,
+          3.4
         ]
       }
     },
@@ -160,29 +189,29 @@
       "nics": 72,
       "rails": 4,
       "nicGbps": 800,
-      "note": "Blackwell Ultra 版本，机柜形态与 GB200 相同。NVIDIA 参考架构写整柜最高 142 kW，Supermicro 配置为 132 kW，Lenovo 标 135 kW TDP（峰值约 155 kW），约 90% 热量走液冷。价格约 $4.3M（Wolfe Research，2026-01）。",
+      "note": "每柜 72 颗 Blackwell Ultra GPU、36 颗 Grace CPU。Supermicro 配置为 132 kW，NVIDIA 标示最高 142 kW，模型取 140 kW。联想给出液冷约 90%、热设计功率 135 kW，瞬时峰值可达 155 kW。预算取 Wolfe 估算的 430 万美元，另有推理配置报价 600 万至 650 万美元。",
       "i18n": {
         "en": {
-          "note": "Blackwell Ultra version in the same rack form factor as GB200. NVIDIA's reference architecture gives up to 142 kW per rack, Supermicro configures 132 kW, and Lenovo lists 135 kW TDP (about 155 kW peak) with about 90% of the heat going to liquid. About $4.3M per rack (Wolfe Research, 2026-01)."
+          "note": "72 Blackwell Ultra GPUs and 36 Grace CPUs. The model uses 140 kW between Supermicro’s 132 kW and NVIDIA’s 142 kW maximum. Lenovo specifies 90% liquid cooling and 135 kW TDP with peaks up to 155 kW. The budget uses Wolfe’s $4.3M estimate. Inference configurations have been quoted at $6–6.5M."
         }
       },
       "sources": [
         {
-          "title": "System Hardware & Components — NVIDIA NVL72 AI Factory",
+          "title": "System Hardware & Components, NVIDIA NVL72 AI Factory",
           "publisher": "NVIDIA",
-          "url": "https://docs.nvidia.com/enterprise-reference-architectures/nvl72-ai-factory/latest/components.html",
-          "date": "2026-09-15",
-          "checked": "2026-09-18",
+          "url": "https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/components",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
-            "kw"
+            "kw",
+            "gpus"
           ]
         },
         {
           "title": "SRS-GB300-NVL72",
           "publisher": "Supermicro",
           "url": "https://www.supermicro.com/en/products/system/gpu/48u/srs-gb300-nvl72",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw",
@@ -194,7 +223,7 @@
           "publisher": "Lenovo Press",
           "url": "https://lenovopress.lenovo.com/lp2357-lenovo-nvidia-gb300-nvl72-rack-scale-ai",
           "date": "2026-08-30",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw",
@@ -203,14 +232,39 @@
         },
         {
           "title": "Wolfe lifts Nvidia target by $25 on rack-scale growth",
-          "publisher": "Investing.com via Yahoo Finance",
-          "url": "https://ca.finance.yahoo.com/news/wolfe-lifts-nvidia-target-25-145211458.html",
+          "publisher": "Investing.com",
+          "url": "https://ca.investing.com/news/stock-market-news/wolfe-lifts-nvidia-target-by-25-on-rackscale-growth-4429468",
           "date": "2026-01-30",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "cap"
           ]
+        },
+        {
+          "title": "Reported NVL72 rack prices by configuration",
+          "publisher": "Tom's Hardware",
+          "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/price-of-nvidias-vera-rubin-nvl72-racks-skyrockets-to-as-much-as-usd8-8-million-apiece-but-server-makers-margins-will-be-tight-nvidia-is-moving-closer-to-shipping-entire-full-scale-systems",
+          "date": "2026-03-24",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "140 kW is a planning value within the 132–142 kW range. The $4.3M budget uses the Wolfe estimate.",
+          "checked": "2026-12-18",
+          "type": "estimate",
+          "supports": [
+            "kw",
+            "cap"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "在 132–142 kW 范围内取 140 kW，预算采用 Wolfe 的 430 万美元估算。"
+            }
+          }
         },
         {
           "title": "Hardware — NVIDIA DGX GB Rack Scale Systems User Guide",
@@ -243,6 +297,10 @@
         "kw": [
           132,
           142
+        ],
+        "cap": [
+          4.3,
+          6.5
         ]
       }
     },
@@ -252,8 +310,8 @@
       "group": "gpu",
       "c": "--gpu",
       "gpus": 72,
-      "kw": 190,
-      "liq": 1,
+      "kw": 187,
+      "liq": 0.96,
       "cap": 6,
       "h": 2.3,
       "parts": [
@@ -279,10 +337,10 @@
       "rails": 8,
       "planes": 2,
       "nicGbps": 800,
-      "note": "72 颗 Rubin GPU + 36 颗 Vera CPU，HBM4 与 NVLink 6，2026 下半年出货。计算托盘无风扇，NVIDIA 称可 100% 液冷。NVIDIA 未公布整柜功率：郭明錤供应链调查称 Max-Q 约 190 kW、Max-P 约 230 kW（2026-01），这里用 Max-Q。报价约 $5–7M，含约 $1M 存储（Tom's Hardware，2026-03）。",
+      "note": "每柜 72 颗 Rubin GPU、36 颗 Vera CPU。联想给出的整柜热设计功率上限为 MaxQ 187 kW、MaxP 227 kW。模型采用 MaxQ，液冷带走 96% 的热量，其余 4% 需风冷。报道报价 500 万至 700 万美元，含约 100 万美元存储，预算取 600 万美元。",
       "i18n": {
         "en": {
-          "note": "72 Rubin GPUs + 36 Vera CPUs with HBM4 and NVLink 6, shipping in the second half of 2026. Compute trays are fanless and NVIDIA says the racks can be 100% liquid-cooled. NVIDIA has not published rack power: Ming-Chi Kuo's supply chain checks put Max-Q at about 190 kW and Max-P at about 230 kW (2026-01); this uses Max-Q. Quoted at about $5–7M per rack, including about $1M of storage (Tom's Hardware, 2026-03)."
+          "note": "72 Rubin GPUs and 36 Vera CPUs. Lenovo lists rack TDP up to 187 kW at MaxQ and 227 kW at MaxP. The model uses MaxQ with 96% of heat going to liquid and 4% to air. The $6M budget is the midpoint of reported $5–7M quotes that include about $1M of storage."
         }
       },
       "sources": [
@@ -290,7 +348,7 @@
           "title": "NVIDIA Vera Rubin NVL72",
           "publisher": "NVIDIA",
           "url": "https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "gpus"
@@ -301,29 +359,28 @@
           "publisher": "NVIDIA Technical Blog",
           "url": "https://developer.nvidia.com/blog/nvidia-vera-rubin-pod-seven-chips-five-rack-scale-systems-one-ai-supercomputer/",
           "date": "2026-03-16",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
+          "type": "official",
+          "supports": []
+        },
+        {
+          "title": "Lenovo NVIDIA Vera Rubin NVL72 Product Guide, Power and cooling",
+          "publisher": "Lenovo Press",
+          "url": "https://lenovopress.lenovo.com/lp2527-lenovo-nvidia-vera-rubin-nvl72",
+          "date": "2026-12-10",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
+            "kw",
             "liq"
           ]
         },
         {
-          "title": "Nvidia's VR200 NVL72 AI server brings major power upgrades - Kuo",
-          "publisher": "Investing.com",
-          "url": "https://www.investing.com/news/stock-market-news/nvidias-vr200-nvl72-ai-server-brings-major-power-upgrades--kuo-93CH-4432521",
-          "date": "2026-01-06",
-          "checked": "2026-09-18",
-          "type": "reported",
-          "supports": [
-            "kw"
-          ]
-        },
-        {
-          "title": "Price of Nvidia's Vera Rubin NVL72 racks skyrockets to as much as $8.8 million apiece, but server makers' margins will be tight — Nvidia is moving closer to shipping entire full-scale systems",
+          "title": "Vera Rubin NVL72 quotes including storage",
           "publisher": "Tom's Hardware",
           "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/price-of-nvidias-vera-rubin-nvl72-racks-skyrockets-to-as-much-as-usd8-8-million-apiece-but-server-makers-margins-will-be-tight-nvidia-is-moving-closer-to-shipping-entire-full-scale-systems",
           "date": "2026-03-24",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "cap"
@@ -348,8 +405,8 @@
       ],
       "ranges": {
         "kw": [
-          190,
-          230
+          187,
+          227
         ],
         "cap": [
           5,
@@ -365,7 +422,7 @@
       "gpus": 32,
       "kw": 57,
       "liq": 0,
-      "cap": 2,
+      "cap": 2.2,
       "h": 2.2,
       "parts": [
         {
@@ -377,10 +434,10 @@
       ],
       "fabric": "quantum2",
       "airDense": true,
-      "note": "一柜 4 台 10U DGX B200，每台 8 GPU、最大约 14.3 kW（NVIDIA）。纯风冷，单柜接近 60 kW；NVIDIA 给后续 DGX B300 的 4 台一柜方案（平均约 58 kW）配的是主动式背门换热器。每柜价格为估算。",
+      "note": "按 NVIDIA 高密度方案，每个 52U 机柜装 4 台风冷 DGX B200。每台 10U、8 颗 GPU、最高 14.3 kW。整柜 32 颗 GPU，按 57 kW 估算。四台合计挂牌价约 220 万至 224 万美元，预算取 220 万美元。",
       "i18n": {
         "en": {
-          "note": "Four 10U DGX B200 systems per rack, each with 8 GPUs and about 14.3 kW maximum (NVIDIA). Air-cooled only and close to 60 kW per rack; for four of the newer DGX B300 per rack (about 58 kW average), NVIDIA specifies an active rear-door heat exchanger. The price per rack is an estimate."
+          "note": "NVIDIA’s high-density layout places four air-cooled DGX B200 systems in a 52U rack. Each 10U system has 8 GPUs and draws up to 14.3 kW. The model uses 32 GPUs and 57 kW per rack. Four systems list for about $2.20–2.24M. The budget uses $2.2M."
         }
       },
       "sources": [
@@ -388,8 +445,8 @@
           "title": "Introduction to NVIDIA DGX B200 Systems — NVIDIA DGX B200 User Guide",
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/dgx/dgxb200-user-guide/introduction-to-dgxb200.html",
-          "date": "2026-09-08",
-          "checked": "2026-09-18",
+          "date": "2026-10-17",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw",
@@ -397,27 +454,49 @@
           ]
         },
         {
-          "title": "Data Center Best Practices with DGX B300",
+          "title": "Data Center Best Practices with DGX B200, high-density deployment",
           "publisher": "NVIDIA",
-          "url": "https://docs.nvidia.com/dgx-pdf/data-center-best-practices-with-dgx-b300-v1.pdf",
-          "date": "2026-02-27",
-          "checked": "2026-09-18",
+          "url": "https://docs.nvidia.com/dgx-pdf/nvidia-dgx-superpod-data-center-best-practices-with-dgx-b200.pdf",
+          "checked": "2026-12-18",
           "type": "official",
-          "supports": []
+          "supports": [
+            "gpus",
+            "kw",
+            "liq"
+          ]
         },
         {
-          "title": "Four systems per rack, air cooling only, and the price of about $500K per system are estimates",
-          "checked": "2026-09-18",
+          "title": "DGX B200, 920-24387-2561-000 (one system)",
+          "publisher": "Gatewell USA",
+          "url": "https://gatewellusa.com/ai-compute/p/nvidia-dgx-b200",
+          "date": "2026-12-13",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "DGX B200, 920-24387-2561-000 (one system)",
+          "publisher": "GPU World",
+          "url": "https://gpuworld.ai/intl/hardware-part/nvidia-dgx-b200",
+          "checked": "2026-12-18",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "Four systems draw up to 57.2 kW, rounded to 57 kW. The budget uses about $550,000 each. Support and installation terms vary.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "kw",
-            "gpus",
-            "liq",
             "cap"
           ],
           "i18n": {
             "zh": {
-              "title": "一柜 4 台、纯风冷，以及每台约 $500K 的价格，都是估算"
+              "title": "四台合计最高 57.2 kW，取整为 57 kW。预算按每台约 55 万美元估算，支持和安装条款需另核。"
             }
           }
         },
@@ -441,7 +520,13 @@
             "parts"
           ]
         }
-      ]
+      ],
+      "ranges": {
+        "cap": [
+          2.1984,
+          2.2398
+        ]
+      }
     },
     {
       "id": "kyber",

@@ -40,7 +40,7 @@ class ValidateUsdTest(unittest.TestCase):
     def test_sample_is_valid(self):
         errors, summary = validate_usd.validate(SAMPLE)
         self.assertEqual(errors, [])
-        self.assertEqual((summary["equipment"], summary["it_load_kw"], summary["gpus"]), (17, 2542, 864))
+        self.assertEqual((summary["equipment"], summary["it_load_kw"], summary["gpus"]), (17, 2512, 864))
 
     def test_missing_hall_api(self):
         errors = self.run_mutated('    prepend apiSchemas = ["DataHallAPI"]\n', "")
@@ -51,12 +51,12 @@ class ValidateUsdTest(unittest.TestCase):
         self.assertError(errors, "dchall:bogusKw is not defined by any applied schema")
 
     def test_wrong_type(self):
-        errors = self.run_mutated("int dchall:gpuCount = 72\n            double dchall:liquidFraction = 1.0",
-                                  "double dchall:gpuCount = 72\n            double dchall:liquidFraction = 1.0")
+        errors = self.run_mutated("int dchall:gpuCount = 72\n            double dchall:liquidFraction = 0.96",
+                                  "double dchall:gpuCount = 72\n            double dchall:liquidFraction = 0.96")
         self.assertError(errors, "dchall:gpuCount authored as double, schema says int")
 
     def test_custom_schema_property(self):
-        errors = self.run_mutated("double dchall:powerKw = 190.0", "custom double dchall:powerKw = 190.0")
+        errors = self.run_mutated("double dchall:powerKw = 187.0", "custom double dchall:powerKw = 187.0")
         self.assertError(errors, "dchall:powerKw is a schema property and must not be authored custom")
 
     def test_disallowed_token(self):
@@ -74,7 +74,7 @@ class ValidateUsdTest(unittest.TestCase):
         self.assertError(errors, "DataHallEquipmentAPI requires an authored dchall:heightM")
 
     def test_liquid_fraction_range(self):
-        errors = self.run_mutated("int dchall:gpuCount = 72\n            double dchall:liquidFraction = 1.0",
+        errors = self.run_mutated("int dchall:gpuCount = 72\n            double dchall:liquidFraction = 0.96",
                                   "int dchall:gpuCount = 72\n            double dchall:liquidFraction = 1.5")
         self.assertError(errors, "dchall:liquidFraction must be in (0, 1], got 1.5")
 

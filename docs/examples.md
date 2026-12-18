@@ -24,11 +24,11 @@ Powers on · 864 GPUs · 1.57 MW IT load · PUE 1.20 · 12 GPU racks and 11 supp
 
 ## A 5 MW Vera Rubin hall
 
-The same exercise one generation later: fewer racks, far more power per rack.
+A 5 MW feed runs 22 MaxQ racks with both liquid and air cooling.
 
-[Open this hall](https://datahall.qfc.network/#layout=1,5,vr200:0.2-1.2-2.2-3.2-4.2-5.2-6.2-7.2-8.2-9.2-10.2-11.2-12.2-13.2-14.2-15.2-5.6-6.6-7.6-8.6-9.6,rpp:1.1-8.5-13.1-7.1-4.1-10.1-9.5,cdu:2.1-10.6-14.1-9.1-5.1-6.5,ib:1.3-13.3-7.5-6.1-9.3-11.6,crah:5.3-10.5)
+[Open this hall](https://datahall.qfc.network/#layout=1,5,vr200:0.2-1.2-2.2-3.2-4.2-5.2-6.2-7.2-8.2-9.2-10.2-11.2-12.2-13.2-14.2-15.2-5.6-6.6-7.6-8.6-9.6-10.6,rpp:1.1-11.6-13.1-7.1-4.1-10.1-8.5,cdu:2.1-10.5-14.1-9.1-5.1-6.5,ib:1.3-13.3-7.5-6.1-9.3-9.7,crah:3.1-8.7-11.3)
 
-Powers on · 1512 GPUs · 4.13 MW IT load · PUE 1.16 · 21 GPU racks and 21 support units · 5 MW feed · 1 phase · not N+1
+Powers on · 1584 GPUs · 4.26 MW IT load · PUE 1.17 · 22 GPU racks and 22 support units · 5 MW feed · 1 phase · not N+1
 
 ## N+1 design
 

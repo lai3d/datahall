@@ -135,7 +135,7 @@ describe('importUsda', () => {
   it('old schema 0.1 files (custom attributes, no apiSchemas) still import', () => {
     // The file keeps the catalog values of its time; later catalog corrections show up as parameter differences
     expect(imp(fixture('schema-0.1'))).toEqual({u: 5, list: sampleList(), skipped: 0, warnings: [
-      'Vera Rubin NVL72 的参数和当前目录不同（liquidFraction 0.95 → 1），按当前目录计算。',
+      'Vera Rubin NVL72 的参数和当前目录不同（powerKw 190 → 187，liquidFraction 0.95 → 0.96），按当前目录计算。',
       'Vera Rubin Ultra NVL144 (Kyber) 的参数和当前目录不同（capexMusd 9 → 8.8），按当前目录计算。',
     ]});
   });
@@ -148,7 +148,7 @@ describe('importUsda', () => {
     expect(r.list).toEqual([...expected, ['crah', 15, 9]]);
     expect(r.skipped).toBe(5);
     expect(r.warnings).toEqual([
-      'Vera Rubin NVL72 的参数和当前目录不同（powerKw 230 → 190），按当前目录计算。',
+      'Vera Rubin NVL72 的参数和当前目录不同（powerKw 230 → 187），按当前目录计算。',
       'R04_C04 的 xformOp:translate 和第 1 列第 4 排的位置不一致，按 dchall:gridColumn / gridRow 放置。',
       'R04_C05 的 xformOp:translate 和第 5 列第 4 排的位置不一致，按 dchall:gridColumn / gridRow 放置。',
       'R06_C04 已停用（active = false），未导入。',
