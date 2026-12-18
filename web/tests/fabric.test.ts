@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {planFabric, hallFabric, DEFAULT_FABRIC, IN_RACK_M, CABLE_LABEL} from '../src/fabric.ts';
+import {planFabric, hallFabric, fabricText, DEFAULT_FABRIC, IN_RACK_M, CABLE_LABEL} from '../src/fabric.ts';
 import {CABLES, CAT} from '../src/catalog.ts';
 import type {Item} from '../src/types.ts';
 
@@ -53,6 +53,69 @@ describe('fat-tree arithmetic', () => {
     expect(plan(600).leaves).toBe(9);
     // Rails always need spines, even when one switch would hold everything
     expect(plan(100, 144, 1, 4)).toMatchObject({tiers: 2, leaves: 4});
+  });
+});
+
+describe('Spectrum-X Ethernet', () => {
+  const eth = {...DEFAULT_FABRIC, network: 'spectrumx' as const};
+  const row = (type: string, z: number, n: number, x0 = 0): Item[] => Array.from({length: n}, (_, i) => ({type, x: x0 + i, z}));
+  const hall = (racks: number, sx: number) => hallFabric([...row('gb300', 2, racks), ...row('sx', 4, sx)], CAT, CABLES, eth);
+
+  // Table 6 of NVIDIA's Enterprise Reference Architecture for GB300 NVL72 counts both planes together
+  it.each([[2, 8, 4, 18], [4, 16, 8, 9], [8, 32, 12, 6]])('matches the reference design at %i racks: %i leaves, %i spines, %i links per leaf and spine', (racks, leaves, spines, perPair) => {
+    const f = hall(racks, 11);
+    expect(f.network).toBe('spectrumx');
+    expect(f.switchType).toBe('sx');
+    expect([f.radix, f.perRack]).toEqual([128, 4]);
+    const [m] = f.modeled;
+    expect(m).toMatchObject({type: 'gb300', planes: 2, rails: 4, endpoints: racks * 144});
+    expect([m!.plan.leaves * 2, m!.plan.spines * 2]).toEqual([leaves, spines]);
+    // Each leaf serves two racks of its rail and keeps as many uplinks
+    expect(m!.plan).toMatchObject({downPerLeaf: 36, upPerLeaf: 36, tiers: 2});
+    expect(f.planes).toHaveLength(2);
+    for (const p of f.planes) for (const t of p.trunks) expect(t.count).toBe(perPair);
+    expect(f.ibRacksNeeded).toBe(Math.ceil((leaves + spines) / 4));
+    expect(f.unplaced).toBe(0);
+    expect(f.nicRuns).toBe(racks * 144);
+    expect(f.switchRuns).toBe(racks * 144);
+  });
+
+  it('uses passive copper only inside a rack and multimode optics between racks', () => {
+    const f = hall(2, 3);
+    expect(f.beyond).toBe(0);
+    expect(f.byClass.sr4! + f.byClass.dac!).toBe(f.nicRuns + f.switchRuns);
+    expect(f.byClass.dac).toBeGreaterThan(0);
+    expect(Object.keys(f.byClass)).toEqual(['dac', 'sr4']);
+    // Runs between racks start at 2.9 m, past the 2 m copper
+    expect(f.byClass.sr4).toBeGreaterThanOrEqual(f.nicRuns);
+  });
+
+  it('fills leaves to the switch limit once the reference options are changed', () => {
+    const plain = hallFabric([...row('gb300', 2, 8), ...row('sx', 4, 11)], CAT, CABLES, {...eth, railOptimized: false});
+    expect(plain.modeled[0]!.plan.downPerLeaf).toBe(64);
+    const over = hallFabric([...row('gb300', 2, 8), ...row('sx', 4, 11)], CAT, CABLES, {...eth, oversubscription: 2});
+    expect(over.modeled[0]!.plan.downPerLeaf).toBeGreaterThan(36);
+  });
+
+  it('keeps the two networks apart: each uses its own switch racks and rack designs', () => {
+    const items = [...row('gb300', 2, 2), ...row('vr200', 3, 1), ...row('gb200', 6, 1), ...row('helios', 7, 1), ...row('sx', 4, 3), ...row('ib', 5, 2)];
+    const e = hallFabric(items, CAT, CABLES, eth), ib = hallFabric(items, CAT, CABLES, DEFAULT_FABRIC);
+    expect(e.modeled.map(m => m.type)).toEqual(['gb300']);
+    expect(e.skipped.map(s => [s.type, s.reason])).toEqual([['gb200', 'noSpectrumx'], ['vr200', 'noSpectrumx'], ['helios', 'noSpectrumx']]);
+    expect(e.ibRacks).toBe(3);
+    expect(e.planes.every(p => p.switches.every(s => !s.rack || s.rack.z === 4))).toBe(true);
+    expect(ib.network).toBe('x800');
+    expect(ib.modeled.map(m => m.type)).toEqual(['gb300', 'vr200']);
+    expect(ib.ibRacks).toBe(2);
+    // The power-on check counts ports of both kinds of switch rack
+    expect(e.gpuPorts).toBe(ib.gpuPorts);
+  });
+
+  it('says in both languages why a rack is left out', () => {
+    const f = hallFabric([...row('vr200', 2, 1), ...row('sx', 4, 1)], CAT, CABLES, eth);
+    const text = fabricText(f, CAT, CABLES);
+    expect(text.rows).toEqual([]);
+    expect(text.skipped[0]).toMatch(/Vera Rubin.*Spectrum-X/);
   });
 });
 

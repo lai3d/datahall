@@ -7,7 +7,7 @@
         string asset_name = "datahall"
         string asset_type = "data_hall_layout"
         string "dchall:schemaVersion" = "0.3"
-        string "dchall:catalogVersion" = "2026-12-18"
+        string "dchall:catalogVersion" = "2026-12-19"
         string "dchall:modelVersion" = "1.1"
         string generator = "GPU Data Hall Builder"
         dictionary SimReady_Metadata = {
@@ -28,6 +28,7 @@ def Xform "DataHall" (
     double dchall:cellWidthM = 0.6
     double dchall:cellDepthM = 1.2
 
+    token dchall:fabricNetwork = "x800"
     int dchall:fabricOversubscription = 1
     bool dchall:fabricRailOptimized = true
     token[] dchall:fabricCableClasses = ["acc", "aec", "dr4"]

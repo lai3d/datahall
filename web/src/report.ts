@@ -13,7 +13,7 @@ import type {EnergyInputs} from './energy.ts';
 import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
 import {phasesIn} from './growth.ts';
 import {CABLES, CATALOG_VERSION} from './catalog.ts';
-import {cableLabel, DEFAULT_FABRIC, fabricText, hallFabric, IN_RACK_M, RUN} from './fabric.ts';
+import {cableLabel, DEFAULT_FABRIC, fabricText, hallFabric, IN_RACK_M, netLabel, networkOf, RUN} from './fabric.ts';
 import type {FabricOptions} from './fabric.ts';
 import {tr, loc, catName, catNote, srcTitle, htmlLang} from './i18n.ts';
 import type {Catalog, CatalogItem, Grid, Item, Source} from './types.ts';
@@ -169,6 +169,7 @@ function energySection(s: Totals, energy: EnergyInputs): string{
     `<p class="sub">${esc(tr('repEnergyInputs', {rate: energy.price, pct: Math.round(energy.load * 100)}))}</p></section>`;
 }
 
+const growthNames = (o: FabricOptions) => ({name: tr(networkOf(o) === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800'), net: netLabel(networkOf(o))});
 function fabricGrowthTable(list: Item[], cat: Catalog, opts: FabricOptions): string{
   const plan = fabricGrowth(list, cat, opts);
   if (!plan.length) return '';
@@ -177,8 +178,8 @@ function fabricGrowthTable(list: Item[], cat: Catalog, opts: FabricOptions): str
     return `<tr><th scope="row">${esc(text.phase)}</th><td>${esc(text.racks)}</td>` +
       `<td>${[text.status, ...text.gaps].map(esc).join('<br>')}</td></tr>`;
   });
-  return `<h3>${esc(tr('growthFabricTitle'))}</h3><table id="growthFabric"><tbody>${rows.join('\n')}</tbody></table>` +
-    `<p class="sub">${esc(tr('growthFabricNote'))}</p>`;
+  return `<h3>${esc(tr('growthFabricTitle', growthNames(opts)))}</h3><table id="growthFabric"><tbody>${rows.join('\n')}</tbody></table>` +
+    `<p class="sub">${esc(tr('growthFabricNote', growthNames(opts)))}</p>`;
 }
 
 // Back-end fabric, with the same rows as the panel; a hall without a modeled fabric only says which racks are left out
@@ -193,10 +194,10 @@ function fabricSection(list: Item[], CAT: Catalog, opts: FabricOptions): string{
   const cables = CABLES.filter(c => text.rows.length && f.switchType && c.gbps === CAT[f.switchType]!.portGbps)
     .map(c => `<li><strong>${esc(cableLabel(c))}</strong>${sourceLine(c)}</li>`);
   return `<section id="fabric"><h2>${esc(tr('repHFabric'))}</h2>` +
-    (text.rows.length ? `<p class="sub">${esc(tr('repFabricOptions', {r: opts.oversubscription, rails: tr(opts.railOptimized ? 'repRailsOn' : 'repRailsOff')}))}</p>` +
+    (text.rows.length ? `<p class="sub">${esc(tr('repFabricOptions', {net: tr(networkOf(opts) === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800'), r: opts.oversubscription, rails: tr(opts.railOptimized ? 'repRailsOn' : 'repRailsOff')}))}</p>` +
       table(text.rows.map(([k, v]) => row(k, v))) : '') +
     (items.length ? `<ul>\n${items.join('\n')}\n</ul>` : '') +
-    (text.rows.length ? `<p class="sub">${esc(tr('fabricNote', {rise: RUN.riseM, slack: RUN.slackM, inRack: IN_RACK_M}))}</p>` : '') +
+    (text.rows.length ? `<p class="sub">${esc(tr(networkOf(opts) === 'spectrumx' ? 'fabricNoteSpectrumx' : 'fabricNote', {rise: RUN.riseM, slack: RUN.slackM, inRack: IN_RACK_M}))}</p>` : '') +
     fabricGrowthTable(list, CAT, opts) +
     (cables.length ? `<ul class="devices">\n${cables.join('\n')}\n</ul>` : '') + '</section>';
 }

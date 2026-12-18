@@ -16,6 +16,7 @@ type Vec3 = [number, number, number];
 // equipment names and unplaced switches must retain their array positions.
 function fabricUsda(f: ExportFabric, str: (s: string) => string): string[]{
   const lines = [
+    `    token dchall:fabricNetwork = ${str(f.network)}`,
     `    int dchall:fabricOversubscription = ${f.oversubscription}`,
     `    bool dchall:fabricRailOptimized = ${f.railOptimized}`,
     `    token[] dchall:fabricCableClasses = [${f.cables.map(c => str(c.id)).join(', ')}]`,
@@ -171,7 +172,7 @@ datahall.usda is an OpenUSD text layer, Z up, in meters.
 /DataHall                   kind=assembly, hall-level attributes (utility MW, grid size)
 /DataHall/Floor             floor, bound to /DataHall/Looks/floor
 /DataHall/Catalog/<id>      class prototype with device parameters, simplified geometry (Mesh) and its own Looks materials
-/DataHall/Fabric/<type>_<n> one optional Quantum-X800 plane per GPU type and plane number
+/DataHall/Fabric/<type>_<n> one optional back-end fabric plane per GPU type and plane number
 /DataHall/Equipment         kind=group
 /DataHall/Equipment/Rxx_Cyy placed device, kind=component, instanceable, references a Catalog prototype
 
@@ -199,11 +200,11 @@ To make usdview or Omniverse recognize the schema, add the schema/ directory of 
 dchall:coolantSource → the CDU supplying coolant to this rack (LiquidCooledAPI)
 dchall:powerFeed     → the RPP supplying power to this device (DataHallEquipmentAPI)
 
-## Quantum-X800 plan
+## Back-end fabric plan
 The optional plan covers every deployment phase and excludes temporary failures. /DataHall records
-fabricOversubscription and fabricRailOptimized. Pair fabricCableClasses with fabricCableCounts by index.
+fabricNetwork (x800 or spectrumx), fabricOversubscription and fabricRailOptimized. Pair fabricCableClasses with fabricCableCounts by index.
 These counts exclude cables beyond available reach (fabricBeyond) and cables missing a switch slot
-(fabricUnplaced). Counts represent individual 800G links.
+(fabricUnplaced). Counts represent individual links at the switch port speed.
 
 Each rackType has one or more independent planes numbered from 1. Within a plane, switchRoles,
 switchNumbers, switchRacks and switchSlots share the same zero-based index. A missing switch has an

@@ -140,11 +140,47 @@
         "fabric": {
           "enum": [
             "x800",
+            "spectrumx",
             "quantum2",
             "ethernet",
             "unsourced"
           ],
-          "description": "Back-end (scale-out) fabric: x800 = modeled on Quantum-X800 InfiniBand; the others say why it is not modeled"
+          "description": "GPU rack: back-end (scale-out) fabric of its reference design; x800 = modeled on Quantum-X800 InfiniBand, quantum2, ethernet and unsourced say why it is not modeled. Switch rack: spectrumx marks Spectrum-X Ethernet switches (InfiniBand when omitted)"
+        },
+        "spectrumx": {
+          "type": "object",
+          "description": "GPU rack: its documented back-end on Spectrum-X Ethernet. Same meaning as the top-level nics, rails, planes, nicGbps and referenceSpines; leafNics is the NIC ports one leaf serves in the reference design when that leaves switch ports free",
+          "required": [
+            "nics",
+            "rails",
+            "nicGbps"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "nics": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "rails": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "planes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "nicGbps": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "leafNics": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "referenceSpines": {
+              "$ref": "#/$defs/referenceSpines"
+            }
+          }
         },
         "nics": {
           "type": "integer",
@@ -213,30 +249,7 @@
           }
         },
         "referenceSpines": {
-          "type": "object",
-          "description": "Spines per plane for published rail-optimized, non-blocking configurations at the indicated switch radix, keyed by compute rack count.",
-          "required": [
-            "radix",
-            "perPlaneByRacks"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "radix": {
-              "type": "integer",
-              "minimum": 2
-            },
-            "perPlaneByRacks": {
-              "type": "object",
-              "minProperties": 1,
-              "propertyNames": {
-                "pattern": "^[1-9][0-9]*$"
-              },
-              "additionalProperties": {
-                "type": "integer",
-                "minimum": 1
-              }
-            }
-          }
+          "$ref": "#/$defs/referenceSpines"
         }
       },
       "additionalProperties": false
@@ -261,7 +274,8 @@
         "nicGbps",
         "maxM",
         "parts",
-        "referenceSpines"
+        "referenceSpines",
+        "spectrumx"
       ]
     },
     "source": {
@@ -401,9 +415,10 @@
             "system",
             "npunode",
             "ibswitch",
+            "ethswitch",
             "tor"
           ],
-          "description": "compute: compute tray; nvswitch: NVLink switch tray; scaleup: scale-up switch tray; power: power shelf; system: a whole server; npunode: an NPU server node; ibswitch: InfiniBand switch, tor: top-of-rack management switch"
+          "description": "compute: compute tray; nvswitch: NVLink switch tray; scaleup: scale-up switch tray; power: power shelf; system: a whole server; npunode: an NPU server node; ibswitch: InfiniBand switch; ethswitch: Ethernet switch; tor: top-of-rack management switch"
         },
         "n": {
           "type": "integer",
@@ -433,6 +448,32 @@
         "ports": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "referenceSpines": {
+      "type": "object",
+      "description": "Spines per plane for published rail-optimized, non-blocking configurations at the indicated switch radix, keyed by compute rack count.",
+      "required": [
+        "radix",
+        "perPlaneByRacks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "radix": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "perPlaneByRacks": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
     }

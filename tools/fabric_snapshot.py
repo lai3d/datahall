@@ -1,6 +1,9 @@
-"""Decode and check the optional Quantum-X800 plan shared by USD validation and Unity conversion."""
+"""Decode and check the optional back-end fabric plan shared by USD validation and Unity conversion."""
 
 PLANE_API = "DataHallFabricPlaneAPI"
+# Catalog id of each network's switch rack and the switches it holds. Files written before
+# Spectrum-X existed carry no network and mean Quantum-X800 InfiniBand.
+SWITCH_RACKS = {"x800": ("ib", 2), "spectrumx": ("sx", 4)}
 
 
 def _get(prim, field):
@@ -29,6 +32,11 @@ def read_fabric(hall, equipment):
         return None
     if not scope or not scope.GetChildren():
         raise ValueError("missing Fabric planes")
+    attr = hall.GetAttribute("dchall:fabricNetwork")
+    network = attr.Get() if attr and attr.HasAuthoredValue() else "x800"
+    if network not in SWITCH_RACKS:
+        raise ValueError("invalid fabric network")
+    switch_rack, per_rack = SWITCH_RACKS[network]
     ratio = _get(hall, "fabricOversubscription")
     rails = _get(hall, "fabricRailOptimized")
     beyond, unplaced = _get(hall, "fabricBeyond"), _get(hall, "fabricUnplaced")
@@ -56,8 +64,8 @@ def read_fabric(hall, equipment):
                 raise ValueError(f"{p.GetPath()}: invalid switch role or number")
             roles[role] = n
             if rack:
-                if equipment.get(rack) != "ib" or slot not in (1, 2) or (rack, slot) in occupied:
-                    raise ValueError(f"{p.GetPath()}: invalid or duplicate IB slot {rack}/{slot}")
+                if equipment.get(rack) != switch_rack or not 1 <= slot <= per_rack or (rack, slot) in occupied:
+                    raise ValueError(f"{p.GetPath()}: invalid or duplicate switch slot {rack}/{slot}")
                 occupied.add((rack, slot))
             elif slot != 0:
                 raise ValueError(f"{p.GetPath()}: unplaced switch must have slot zero")
@@ -90,5 +98,5 @@ def read_fabric(hall, equipment):
 
     if missing != unplaced or total - missing != beyond + sum(c["count"] for c in cables):
         raise ValueError("fabric cable counts disagree with the planned links")
-    return {"oversubscription": ratio, "railOptimized": rails, "cables": cables,
+    return {"network": network, "oversubscription": ratio, "railOptimized": rails, "cables": cables,
             "beyond": beyond, "unplaced": unplaced, "planes": planes}

@@ -1,6 +1,6 @@
 // Deployment planning uses all equipment installed by each phase, including
 // racks temporarily offline in a drill. The independent port check stays in growth.ts.
-import {placeFabric, type FabricOptions, type FabricSwitch} from './fabric.ts';
+import {networkOf, placeFabric, rackFabric, type FabricOptions, type FabricSwitch} from './fabric.ts';
 import {phaseOf, phasesIn} from './growth.ts';
 import {catName, tr} from './i18n.ts';
 import type {Catalog, Item} from './types.ts';
@@ -15,7 +15,8 @@ export interface FabricPhase {
 }
 
 export function fabricGrowth(items: Item[], cat: Catalog, options: FabricOptions): FabricPhase[]{
-  if (!items.some(i => cat[i.type].fabric === 'x800')) return [];
+  const network = networkOf(options);
+  if (!items.some(i => rackFabric(cat[i.type], network))) return [];
   const plan = phasesIn(items).map(phase => {
     const f = placeFabric(items.filter(i => phaseOf(i) <= phase), cat, options);
     const gaps: FabricPhase['gaps'] = [];

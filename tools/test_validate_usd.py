@@ -44,7 +44,7 @@ class ValidateUsdTest(unittest.TestCase):
 
     def test_fabric_rejects_invalid_slots_and_switch_indices(self):
         self.assertError(self.run_mutated("switchSlots = [1, 2, 0", "switchSlots = [1, 1, 0"),
-                         "duplicate IB slot")
+                         "duplicate switch slot")
         self.assertError(self.run_mutated("switchSlots = [1, 2, 0", "switchSlots = [1, 2, 1"),
                          "unplaced switch must have slot zero")
         self.assertError(self.run_mutated("int dchall:planeNumber = 1", "int dchall:planeNumber = 2"),

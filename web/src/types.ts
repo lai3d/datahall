@@ -23,7 +23,8 @@ export interface CatalogItem {
   parts?: Part[];         // What the rack holds, as the maker documents it (drawn by rack-faces.ts)
   future?: boolean;       // Roadmap product
   airDense?: boolean;     // Air-cooled and dense enough that the capacity check warns about it
-  fabric?: FabricKind;    // Back-end fabric of a GPU rack: modeled (x800) or why not
+  fabric?: FabricKind;    // GPU rack: back-end fabric of its reference design, modeled (x800) or why not. Switch rack: the network it builds
+  spectrumx?: RackFabric; // GPU rack: its back-end on Spectrum-X Ethernet, when a design is documented
   nics?: number;          // Back-end NIC ports per rack, across all planes
   rails?: number;         // Rails across all planes
   planes?: number;        // Independent fabrics, 1 when omitted
@@ -39,13 +40,17 @@ export type SourceType = 'official' | 'reported' | 'estimate';
 // Figures a source can back. RangeField: the capacity and price figures, which may carry a source range;
 // ItemField adds the back-end fabric fields; maxM is a cable class's reach (catalog `cables`)
 export type RangeField = 'kw' | 'gpus' | 'liq' | 'liqCool' | 'airCool' | 'dist' | 'ports' | 'ovh' | 'cap';
-export type ItemField = RangeField | 'radix' | 'portGbps' | 'fabric' | 'nics' | 'rails' | 'planes' | 'nicGbps' | 'parts' | 'referenceSpines';
+export type ItemField = RangeField | 'radix' | 'portGbps' | 'fabric' | 'nics' | 'rails' | 'planes' | 'nicGbps' | 'parts' | 'referenceSpines' | 'spectrumx';
 // One kind of unit in a rack: compute tray, NVLink or other scale-up switch tray, power shelf, whole server, NPU node, InfiniBand or management switch
-export type PartKind = 'compute' | 'nvswitch' | 'scaleup' | 'power' | 'system' | 'npunode' | 'ibswitch' | 'tor';
+export type PartKind = 'compute' | 'nvswitch' | 'scaleup' | 'power' | 'system' | 'npunode' | 'ibswitch' | 'ethswitch' | 'tor';
 export interface Part {kind: PartKind; n: number; u?: number; gpus?: number; cpus?: number; psus?: number; kw?: number; ports?: number}
 export type SourcedField = ItemField | 'maxM';
-// x800: back-end fabric modeled on Quantum-X800 InfiniBand; the others say why it is not
-export type FabricKind = 'x800' | 'quantum2' | 'ethernet' | 'unsourced';
+// x800: back-end fabric modeled on Quantum-X800 InfiniBand; spectrumx: a Spectrum-X Ethernet switch rack; the others say why a rack is not modeled
+export type FabricKind = 'x800' | 'spectrumx' | 'quantum2' | 'ethernet' | 'unsourced';
+// The switch families the planner can build a fabric from
+export type Network = 'x800' | 'spectrumx';
+// leafNics: NIC ports one leaf serves in the reference design, when that leaves switch ports free
+export interface RackFabric {nics: number; rails: number; planes?: number; nicGbps: number; leafNics?: number; referenceSpines?: {radix: number; perPlaneByRacks: Record<number, number>}}
 // A cable or optics class of the back-end fabric (catalog `cables`). ends: which runs it may serve
 export interface CableClass {id: string; gbps: number; ends: 'nic' | 'switch' | 'any'; maxM: number; sources: Source[]}
 export interface Source {title: string; publisher?: string; url?: string; date?: string; checked: string; type: SourceType; supports: SourcedField[]; i18n?: Record<string, {title?: string}>}

@@ -6,11 +6,12 @@ import type {CSSProperties, ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {CABLES, CATALOG, CAT, CATALOG_VERSION} from './catalog.ts';
-import {cableLabel, fabricText, hallFabric, IN_RACK_M, OVERSUBSCRIPTION, RUN} from './fabric.ts';
+import {cableLabel, fabricText, hallFabric, IN_RACK_M, netLabel, networkOf, NETWORKS, OVERSUBSCRIPTION, RUN, switchRack} from './fabric.ts';
 import type {FabricOptions, HallFabric} from './fabric.ts';
 import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
 import {DesignLinks, type LinkControls} from './fabric-links-panel.tsx';
 import {FabricDrillPanel} from './fabric-drill-panel.tsx';
+import {LabPanel} from './lab-panel.tsx';
 import {toItems} from './edit.ts';
 import {fmt, MODEL_VERSION, PUE_FACTORS, UTILITY_OPTIONS} from './sim.ts';
 import {compareRacks} from './compare.ts';
@@ -75,6 +76,7 @@ export interface Actions {
   pinFromLink(text: string): void;
   setFabricLinks: LinkControls['draw'];
   setFabric(change: Partial<FabricOptions>): void;
+  saveLab(text: string): Promise<boolean>;
   applyRepair(index: number): void;
   generateGoal(goal: Goal): void;
   startScenario(id: ScenarioId): void;
@@ -189,6 +191,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <Energy model={model} />
         <Fabric fabric={fabric}>
           {state.ui.mode === 'design' && fabric.planes.length > 0 && <DesignLinks key={drillKey} planes={fabric.planes} controls={controls} />}
+          {fabric.planes.length > 0 && <LabPanel key={wiring} fabric={fabric} onSave={actions.saveLab} />}
         </Fabric>
         <PinnedPanel actions={actions} />
       </ModePanel>
@@ -399,7 +402,7 @@ function Method(){
             <li>{tr('mDist', {cap: CAT.rpp.dist ?? 0})}</li>
             <li>{tr('mLiquid', {cap: CAT.cdu.liqCool ?? 0, ovh: CAT.cdu.ovh ?? 0})}</li>
             <li>{tr('mAir', {cap: CAT.crah.airCool ?? 0, ovh: CAT.crah.ovh ?? 0})}</li>
-            <li>{tr('mNetwork', {ports: CAT.ib.ports ?? 0})}</li>
+            <li>{tr('mNetwork', {ports: CAT.ib.ports ?? 0, eth: CAT.sx.ports ?? 0})}</li>
             <li>{tr('mUtility')}</li>
           </ul>
           <p>{tr('mPerDevice')}</p>
@@ -425,6 +428,7 @@ function Method(){
         <section id="m-fabric">
           <h3>{tr('mHFabric')}</h3>
           <p>{tr('mFabric', {types: CATALOG.filter(t => t.fabric === 'x800').map(catName).join(tr('listSep')), k: CAT.ib.radix ?? 0, max: ((CAT.ib.radix ?? 0) ** 2 / 2).toLocaleString()})}</p>
+          <p>{tr('mFabricSpectrumx', {types: CATALOG.filter(t => t.spectrumx).map(catName).join(tr('listSep')), k: CAT.sx.radix ?? 0, gbps: CAT.sx.portGbps ?? 0, per: (CAT.sx.ports ?? 0) / (CAT.sx.radix ?? 1)})}</p>
           <p>{tr('mFabricCables', {classes: CABLES.map(cableLabel).join(tr('listSep'))})}</p>
           <p>{tr('mFabricLeaves')}</p>
           <ul className="devices">
@@ -613,6 +617,7 @@ function partText(p: Part): string{
     case 'system': return tr('partSystem', {n: p.n, u, gpus});
     case 'npunode': return tr('partNpunode', {n: p.n, gpus, cpus});
     case 'ibswitch': return tr('partIbswitch', {n: p.n, u, ports: p.ports ?? 0});
+    case 'ethswitch': return tr('partEthswitch', {n: p.n, u, ports: p.ports ?? 0});
   }
 }
 function Parts({t}: {t: CatalogItem}){
@@ -792,13 +797,21 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
 // the power-on check keeps counting one IB port per GPU. Options travel with the layout.
 function Fabric({fabric: f, children}: {fabric: HallFabric; children: ReactNode}){
   const {oversubscription, railOptimized} = state.fabric;
+  const network = networkOf(state.fabric), sw = switchRack(CAT, network);
   const text = fabricText(f, CAT, CABLES);
   const hasGpus = f.gpuPorts > 0;
   return (
     <>
       <h2>{tr('hFabric')}</h2>
-      <p className="sub">{tr('fabricIntro', {k: f.radix, gbps: CAT.ib.portGbps ?? 0})}</p>
-      <div className="energy" id="fabric" data-switches={f.switchesNeeded} data-ib-needed={f.ibRacksNeeded}>
+      <p className="sub">{tr(network === 'spectrumx' ? 'fabricIntroSpectrumx' : 'fabricIntro', {k: f.radix, gbps: sw?.portGbps ?? 0})}</p>
+      <div className="energy" id="fabric" data-network={network} data-switches={f.switchesNeeded} data-ib-needed={f.ibRacksNeeded}>
+        <div className="field">
+          <span>{tr('fabricNetwork')}</span>
+          <span className="row seg" id="fabricNetwork" role="group" aria-label={tr('fabricNetwork')}>
+            {NETWORKS.map(n => <button key={n} type="button" data-n={n} aria-pressed={n === network}
+              onClick={() => actions.setFabric({network: n})}>{tr(n === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800')}</button>)}
+          </span>
+        </div>
         <div className="field">
           <span>{tr('fabricOversub')}</span>
           <span className="row seg" id="fabricOversub" role="group" aria-label={tr('fabricOversub')}>
@@ -818,7 +831,7 @@ function Fabric({fabric: f, children}: {fabric: HallFabric; children: ReactNode}
         {text.status && <p className={`sub fabric-${text.status.lvl}`} id="fabricStatus">{text.status.txt}</p>}
         {text.skipped.length > 0 && <ul className="sub" id="fabricSkipped">{text.skipped.map((s, i) => <li key={i}>{s}</li>)}</ul>}
       </div>
-      <p className="sub" style={{marginTop: 6}}>{tr('fabricNote', {rise: RUN.riseM, slack: RUN.slackM, inRack: IN_RACK_M})} <MethodLink section="fabric" /></p>
+      <p className="sub" style={{marginTop: 6}}>{tr(network === 'spectrumx' ? 'fabricNoteSpectrumx' : 'fabricNote', {rise: RUN.riseM, slack: RUN.slackM, inRack: IN_RACK_M})} <MethodLink section="fabric" /></p>
     </>
   );
 }
@@ -861,11 +874,12 @@ function FabricGrowth({model, asOf}: {model: HallModel; asOf: number}){
   const key = JSON.stringify([state.fabric, model.all.map(i => [i.type, i.x, i.z, i.phase])]);
   const plan = useMemo(() => fabricGrowth(model.all, CAT, state.fabric), [key]);
   if (!plan.length) return null;
-  const {oversubscription, railOptimized} = state.fabric;
+  const {oversubscription, railOptimized} = state.fabric, network = networkOf(state.fabric);
+  const names = {name: tr(network === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800'), net: netLabel(network)};
   return (
-    <section id="growthFabric" aria-labelledby="growthFabricTitle">
-      <h3 id="growthFabricTitle">{tr('growthFabricTitle')}</h3>
-      <p className="sub">{tr('repFabricOptions', {r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
+    <section id="growthFabric" data-network={network} aria-labelledby="growthFabricTitle">
+      <h3 id="growthFabricTitle">{tr('growthFabricTitle', names)}</h3>
+      <p className="sub">{tr('repFabricOptions', {net: names.name, r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
       <ol>
         {plan.map(p => {
           const text = fabricPhaseText(p, CAT);
@@ -881,7 +895,7 @@ function FabricGrowth({model, asOf}: {model: HallModel; asOf: number}){
           );
         })}
       </ol>
-      <p className="sub">{tr('growthFabricNote')}</p>
+      <p className="sub">{tr('growthFabricNote', names)}</p>
     </section>
   );
 }

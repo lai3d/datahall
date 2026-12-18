@@ -178,8 +178,9 @@ export function removeMesh(it: PlacedItem): void{
 // below the supply lines and stagger overhead bundles above both supply layers.
 export function fabricTube({leaf, spine, count}: FabricBundle): THREE.TubeGeometry{
   const anchor = ({x, z, slot}: SwitchAnchor) => {
-    const offset = slot === 1 ? -1 : 1;
-    return cellPos(x, z).add(new THREE.Vector3(.13 * offset, CAT.ib.h, .2 * offset));
+    // Slots 1 and 2 keep the two InfiniBand roof entries; a four-switch Ethernet rack adds the other two corners
+    const offset = slot % 2 === 1 ? -1 : 1, side = slot > 2 ? -1 : 1;
+    return cellPos(x, z).add(new THREE.Vector3(.13 * offset * side, CAT.ib.h, .2 * offset));
   };
   const a = anchor(leaf), b = anchor(spine);
   const local = leaf.x === spine.x && leaf.z === spine.z;

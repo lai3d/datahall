@@ -680,6 +680,11 @@ async function exportWith(filename: string, build: (meta: ExportMeta) => string,
     notify();
   }
 }
+// Lab topology from the fabric panel: saved as it is, with the result shown next to the button that asked for it
+async function saveLab(text: string): Promise<boolean>{
+  if (!saver) return false;
+  try { await saver.save('datahall-air.json', text); return true; } catch (e) { return false; }
+}
 const exportUsd = () => exportWith('datahall.usda', meta => buildUsda(itemList(), CAT, state.utility, GRID, meta),
   () => tr('exportUsdDone', {n: state.items.size}));
 const exportLayout = () => exportWith('layout.json', meta => layoutToText(buildLayout(itemList(), CAT, state.utility, GRID, meta)),
@@ -812,6 +817,7 @@ const actions: Actions = {
   swapPinned,
   pinFromLink,
   setFabricLinks: bundles => view.setFabricLinks(bundles),
+  saveLab,
   setFabric,
   applyRepair,
   generateGoal,

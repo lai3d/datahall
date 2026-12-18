@@ -51,8 +51,12 @@ class "DataHallAPI" (
     double dchall:cellDepthM = 0 (
         doc = "Cell depth along Y in meters."
     )
+    token dchall:fabricNetwork (
+        allowedTokens = ["x800", "spectrumx"]
+        doc = "Switch family of the planned fabric: Quantum-X800 InfiniBand or Spectrum-X Ethernet. Quantum-X800 when absent."
+    )
     int dchall:fabricOversubscription (
-        doc = "Planned ratio of endpoint bandwidth to uplink bandwidth. Present for a Quantum-X800 fabric."
+        doc = "Planned ratio of endpoint bandwidth to uplink bandwidth. Present for a planned fabric."
     )
     bool dchall:fabricRailOptimized (
         doc = "Whether the planner assigns separate leaf switches to each rail."
@@ -73,7 +77,7 @@ class "DataHallAPI" (
 
 class "DataHallFabricPlaneAPI" (
     inherits = </APISchemaBase>
-    doc = "One independent Quantum-X800 plane under /DataHall/Fabric. Switch indices are zero-based and local to the plane."
+    doc = "One independent back-end fabric plane under /DataHall/Fabric. Switch indices are zero-based and local to the plane."
     customData = {
         token apiSchemaType = "singleApply"
     }

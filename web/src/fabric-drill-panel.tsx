@@ -55,7 +55,7 @@ export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; contro
   return (
     <section id="ibDrill" aria-labelledby="ibTitle">
       <h2 id="ibTitle">{tr('ibTitle')}</h2>
-      <p className="sub">{tr('repFabricOptions', {r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
+      <p className="sub">{tr('repFabricOptions', {net: tr(state.fabric.network === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800'), r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
       <PlaneSelect id="ibPlane" planes={fabric.planes} index={choice.plane} onChange={plane => set({...initial, plane})} />
       {unavailable.size > 0 && <div id="ibUnavailable">
         {tr('ibUnavailable', {need: missing, n: unavailable.size - missing})}

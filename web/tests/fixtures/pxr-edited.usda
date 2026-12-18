@@ -6,7 +6,7 @@
         }
         string asset_name = "datahall"
         string asset_type = "data_hall_layout"
-        string "dchall:catalogVersion" = "2026-12-18"
+        string "dchall:catalogVersion" = "2026-12-19"
         string "dchall:modelVersion" = "1.1"
         string "dchall:schemaVersion" = "0.3"
         string generator = "GPU Data Hall Builder"
@@ -28,6 +28,7 @@ def Xform "DataHall" (
     int dchall:fabricBeyond = 0
     token[] dchall:fabricCableClasses = ["acc", "aec", "dr4"]
     int[] dchall:fabricCableCounts = [0, 0, 120]
+    token dchall:fabricNetwork = "x800"
     int dchall:fabricOversubscription = 1
     bool dchall:fabricRailOptimized = 1
     int dchall:fabricUnplaced = 2760
