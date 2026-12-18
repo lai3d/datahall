@@ -1,9 +1,9 @@
 import {useMemo, useState} from 'react';
-import {CAT} from './catalog.ts';
+import {FabricLinks, PlaneSelect, type LinkControls} from './fabric-links-panel.tsx';
 import type {FabricPlane, HallFabric} from './fabric.ts';
 import {connectivity, unavailableSwitches, type FabricFault} from './fabric-drill.ts';
 import {equipmentName} from './grid.ts';
-import {catName, getLang, tr} from './i18n.ts';
+import {getLang, tr} from './i18n.ts';
 import {state} from './state.ts';
 
 const ROLES = {leaf: 'ibLeaf', spine: 'ibSpine', core: 'ibCore'} as const;
@@ -28,7 +28,7 @@ function targets(plane: FabricPlane, index: number){
 
 const initial = {plane: 0, index: 0, target: 0, simulate: false, assume: false};
 
-export function FabricDrillPanel({fabric}: {fabric: HallFabric}){
+export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; controls: LinkControls}){
   const [choice, set] = useState(initial);
   const visible = state.ui.mode === 'drill';
   const plane = visible ? fabric.planes[choice.plane] : undefined;
@@ -56,11 +56,7 @@ export function FabricDrillPanel({fabric}: {fabric: HallFabric}){
     <section id="ibDrill" aria-labelledby="ibTitle">
       <h2 id="ibTitle">{tr('ibTitle')}</h2>
       <p className="sub">{tr('repFabricOptions', {r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
-      <label>{tr('ibPlane')}
-        <select id="ibPlane" value={choice.plane} onChange={e => set({...initial, plane: +e.target.value})}>
-          {fabric.planes.map((p, i) => <option key={i} value={i}>{catName(CAT[p.type])} · {tr('ibPlane')} {p.number}</option>)}
-        </select>
-      </label>
+      <PlaneSelect id="ibPlane" planes={fabric.planes} index={choice.plane} onChange={plane => set({...initial, plane})} />
       {unavailable.size > 0 && <div id="ibUnavailable">
         {tr('ibUnavailable', {need: missing, n: unavailable.size - missing})}
         <label><input id="ibAssume" type="checkbox" checked={choice.assume}
@@ -82,6 +78,8 @@ export function FabricDrillPanel({fabric}: {fabric: HallFabric}){
           {tr(choice.simulate ? 'ibRestore' : 'ibFail')}
         </button>
       </>}
+      <FabricLinks key={choice.plane} controls={controls} plane={plane} unavailable={unavailable}
+        focus={offline.size ? undefined : choice.index} fault={choice.simulate ? options[choice.target].fault : undefined} />
       <div id="ibStatus" role="status" data-connected={now.connected}>
         <b>{tr(choice.assume ? 'ibPlanned' : 'ibInstalled')} · {tr(now.connected ? 'ibConnected' : 'ibSplit')}</b>
         <div>{tr('ibReach', {n: now.largest, total: now.endpoints})}</div>

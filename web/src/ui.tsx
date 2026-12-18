@@ -8,6 +8,7 @@ import {createPortal} from 'react-dom';
 import {CABLES, CATALOG, CAT, CATALOG_VERSION} from './catalog.ts';
 import {cableLabel, fabricText, hallFabric, IN_RACK_M, OVERSUBSCRIPTION, RUN} from './fabric.ts';
 import type {FabricOptions, HallFabric} from './fabric.ts';
+import {DesignLinks, type LinkControls} from './fabric-links-panel.tsx';
 import {FabricDrillPanel} from './fabric-drill-panel.tsx';
 import {toItems} from './edit.ts';
 import {fmt, MODEL_VERSION, PUE_FACTORS, UTILITY_OPTIONS} from './sim.ts';
@@ -71,6 +72,7 @@ export interface Actions {
   clearPinned(): void;
   swapPinned(): void;
   pinFromLink(text: string): void;
+  setFabricLinks: LinkControls['draw'];
   setFabric(change: Partial<FabricOptions>): void;
   applyRepair(index: number): void;
   generateGoal(goal: Goal): void;
@@ -159,6 +161,8 @@ function Editor({model, version}: {model: HallModel; version: number}){
   const wiring = JSON.stringify([state.fabric, network.map(i => [i.type, i.x, i.z])]);
   const fabric = useMemo(() => hallFabric(network, CAT, CABLES, state.fabric), [wiring]);
   const offline = network.filter(i => CAT[i.type].radix && state.failed.has(keyOf(i.x, i.z))).map(i => keyOf(i.x, i.z));
+  const [enabled, onToggle] = useState(true);
+  const controls = {enabled, onToggle, draw: actions.setFabricLinks};
   const drillKey = JSON.stringify([wiring, state.viewPhase, offline]);
   return (
     <>
@@ -182,14 +186,16 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <GoalForm />
         <Growth model={model} />
         <Energy model={model} />
-        <Fabric fabric={fabric} />
+        <Fabric fabric={fabric}>
+          {state.ui.mode === 'design' && fabric.planes.length > 0 && <DesignLinks key={drillKey} planes={fabric.planes} controls={controls} />}
+        </Fabric>
         <PinnedPanel actions={actions} />
       </ModePanel>
       <ModePanel mode="drill">
         <DrillPanel model={model} actions={actions} />
         <PowerChainPanel model={model} />
         <CoolingPanel model={model} />
-        <FabricDrillPanel key={drillKey} fabric={fabric} />
+        <FabricDrillPanel key={drillKey} fabric={fabric} controls={controls} />
       </ModePanel>
       <Share notice={state.ui.share} />
       <Usd notice={state.ui.usd} />
@@ -783,7 +789,7 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
 
 // Back-end fabric (fabric.ts): leaf and spine switches and cables for the GPU racks within the viewed phase. Informational;
 // the power-on check keeps counting one IB port per GPU. Options are view state
-function Fabric({fabric: f}: {fabric: HallFabric}){
+function Fabric({fabric: f, children}: {fabric: HallFabric; children: ReactNode}){
   const {oversubscription, railOptimized} = state.fabric;
   const text = fabricText(f, CAT, CABLES);
   const hasGpus = f.gpuPorts > 0;
@@ -804,6 +810,7 @@ function Fabric({fabric: f}: {fabric: HallFabric}){
           <span>{tr('fabricRails')}</span>
         </label>
         <p className="sub" style={{margin: '-4px 0 8px'}}>{tr('fabricRailsHint')}</p>
+        {children}
         {text.rows.length
           ? <table><tbody>{text.rows.map(([k, v], i) => <tr key={i}><td>{k}</td><td>{v}</td></tr>)}</tbody></table>
           : !hasGpus && <p className="sub">{tr('fabricEmpty')}</p>}

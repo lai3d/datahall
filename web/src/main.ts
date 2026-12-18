@@ -789,6 +789,7 @@ const actions: Actions = {
   clearPinned,
   swapPinned,
   pinFromLink,
+  setFabricLinks: bundles => view.setFabricLinks(bundles),
   setFabric: change => { state.fabric = {...state.fabric, ...change}; notify(); },
   applyRepair,
   generateGoal,
