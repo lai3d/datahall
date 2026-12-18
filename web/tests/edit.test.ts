@@ -27,26 +27,28 @@ it('sameLayout ignores order, compares utility power and equipment', () => {
 });
 
 describe('createHistory', () => {
-  it('undo, redo, and a new edit clears redo', () => {
-    const h = createHistory<string>();
+  it('keeps each edit intact through undo and redo, and clears redo on a new edit', () => {
+    const swap = {before: 'A', after: 'B', pin: {before: 'B', after: 'A'}};
+    const h = createHistory<{before: string; after: string; pin?: typeof swap.pin}>();
     expect(h.canUndo).toBe(false);
-    h.record('A');                        // A → B
-    h.record('B');                        // B → C
-    expect(h.undo('C')).toBe('B');
-    expect(h.undo('B')).toBe('A');
-    expect(h.undo('A')).toBe(null);
+    h.record(swap);
+    h.record({before: 'B', after: 'C'});
+    expect(h.undo()).toEqual({before: 'B', after: 'C'});
+    expect(h.undo()).toBe(swap);
+    expect(h.undo()).toBeNull();
     expect(h.canRedo).toBe(true);
-    expect(h.redo('A')).toBe('B');
-    h.record('B');                        // B → D
+    expect(h.redo()).toBe(swap);
+    h.record({before: 'B', after: 'D'});
     expect(h.canRedo).toBe(false);
-    expect(h.undo('D')).toBe('B');
-    expect(h.undo('B')).toBe('A');
+    expect(h.redo()).toBeNull();
+    expect(h.undo()?.before).toBe('B');
+    expect(h.undo()).toBe(swap);
   });
   it('drops the oldest entries past the limit', () => {
     const h = createHistory<string>(2);
     ['A', 'B', 'C'].forEach(s => h.record(s));
-    expect(h.undo('D')).toBe('C');
-    expect(h.undo('C')).toBe('B');
-    expect(h.undo('B')).toBe(null);
+    expect(h.undo()).toBe('C');
+    expect(h.undo()).toBe('B');
+    expect(h.undo()).toBeNull();
   });
 });

@@ -43,20 +43,26 @@ export const freeCells = (cells: Pos[], occupied: {has(key: string): boolean}): 
 const canonical = (p: Layout): string => JSON.stringify([p.u, p.list.map(e => JSON.stringify(toEntry(toItem(e)))).sort()]);
 export const sameLayout = (a: Layout, b: Layout): boolean => canonical(a) === canonical(b);
 
-// Undo history: stores layout snapshots taken before each edit. record clears the redo stack; beyond limit the oldest is dropped
+// Move the same edit between stacks so undo and redo restore exactly the fields that edit changed.
 export interface History<T>{
-  record(before: T): void;
-  undo(current: T): T | null;
-  redo(current: T): T | null;
+  record(edit: T): void;
+  undo(): T | null;
+  redo(): T | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
 }
-export function createHistory<T = Layout>(limit = 100): History<T>{
-  let past: T[] = [], future: T[] = [];
+export function createHistory<T>(limit = 100): History<T>{
+  const past: T[] = [], future: T[] = [];
+  function move(from: T[], to: T[]): T | null{
+    if (!from.length) return null;
+    const edit = from.pop()!;
+    to.push(edit);
+    return edit;
+  }
   return {
-    record(before){ past.push(before); if (past.length > limit) past.shift(); future = []; },
-    undo(current){ if (!past.length) return null; future.push(current); return past.pop()!; },
-    redo(current){ if (!future.length) return null; past.push(current); return future.pop()!; },
+    record(edit){ past.push(edit); if (past.length > limit) past.shift(); future.length = 0; },
+    undo: () => move(past, future),
+    redo: () => move(future, past),
     get canUndo(){ return past.length > 0; },
     get canRedo(){ return future.length > 0; },
   };
