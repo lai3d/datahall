@@ -1,22 +1,21 @@
-// Reports where spec/catalog.json has gone stale: devices nobody has re-checked lately, and old sources still backing figures the app shows.
-// Nothing here reads the sources themselves, only their dates. Run by hand or in CI: npm run catalog-check (exit code 1 when a device is past the re-check threshold)
-import {CATALOG, CATALOG_VERSION} from '../src/catalog.ts';
-import type {CatalogItem, ItemField, Source, SourcedField} from '../src/types.ts';
+// Reports where spec/catalog.json has gone stale: fields due for review, and old sources still backing figures the app shows.
+// Nothing here reads the sources themselves, only their dates. Run by hand or in CI: npm run catalog-check (exit code 1 when any field is past the re-check threshold)
+import {CABLES, CATALOG, CATALOG_VERSION} from '../src/catalog.ts';
+import type {CableClass, CatalogItem, Source, SourcedField} from '../src/types.ts';
 
-// Devices are due for a re-check a quarter after their newest `checked` date: rack power, liquid share and price move
+// Each field is due for a re-check a quarter after its newest `checked` date: rack power, liquid share and price move
 // with each vendor announcement, and a quarter is about how long this project has gone between full passes (see CLAUDE.md, Data reliability)
 export const CHECK_DAYS = 90;
 // A source turns into background after 18 months: long enough that superseded product pages and repriced analyst notes stand out,
 // short enough that a whole product generation (GB200 → GB300 → Vera Rubin, roughly a year apart) cannot pass unnoticed
 export const SOURCE_MONTHS = 18;
 
-// Fields the capacity model and price estimate read; the same list tests/catalog.test.ts requires a source for
-const FIELDS: ItemField[] = ['kw', 'gpus', 'liq', 'liqCool', 'airCool', 'dist', 'ports', 'ovh', 'cap', 'radix', 'portGbps', 'fabric', 'nics', 'rails', 'planes', 'nicGbps', 'parts'];
+type Entry = CatalogItem | CableClass;
 
-export interface StaleDevice {id: string; name: string; checked: string; days: number}
+export interface StaleField {id: string; name: string; field: SourcedField; checked: string; days: number}
 export interface AgingSource {id: string; title: string; publisher?: string; date: string; months: number; supports: SourcedField[]}
 export interface HostCount {host: string; count: number}
-export interface Freshness {stale: StaleDevice[]; aging: AgingSource[]; hosts: HostCount[]}
+export interface Freshness {stale: StaleField[]; aging: AgingSource[]; hosts: HostCount[]}
 
 // Source dates may be month-only (spec/catalog.schema.json allows YYYY-MM), which counts as the first of that month
 const full = (d: string) => d.length === 7 ? `${d}-01` : d;
@@ -38,7 +37,9 @@ function months(from: string, now: number): number {
 }
 
 // The figures a source still backs: a field it lists that the device actually has. A source backing nothing current is context, not evidence
-const backing = (t: CatalogItem, s: Source) => s.supports.filter((f): f is ItemField => (FIELDS as SourcedField[]).includes(f) && t[f as ItemField] !== undefined);
+function backing(t: Entry, s: Source): SourcedField[] {
+  return s.supports.filter(f => f === 'maxM' ? 'maxM' in t : 'name' in t && t[f] !== undefined);
+}
 
 // URL host without www., so the same publication counts once however it links
 function host(url: string): string | undefined {
@@ -46,36 +47,40 @@ function host(url: string): string | undefined {
 }
 
 // Pure: takes the catalog and the day to measure against, so the result never depends on when it runs
-export function freshness(items: CatalogItem[], today: Date): Freshness {
+export function freshness(items: Entry[], today: Date): Freshness {
   const now = midnight(today);
   const cutoff = monthsBefore(now, SOURCE_MONTHS);
-  const stale: StaleDevice[] = [];
+  const stale: StaleField[] = [];
   const aging: AgingSource[] = [];
   const hosts = new Map<string, number>();
   for (const t of items){
-    const checked = t.sources.map(s => s.checked).sort().at(-1);
-    if (checked !== undefined){
-      const age = days(checked, now);
-      if (age > CHECK_DAYS) stale.push({id: t.id, name: t.name, checked, days: age});
-    }
+    const latest = new Map<SourcedField, string>();
     for (const s of t.sources){
       const supports = backing(t, s);
+      // Only a source that covers this field can advance its ISO check date.
+      for (const field of supports){
+        if (s.checked > (latest.get(field) ?? '')) latest.set(field, s.checked);
+      }
       if (s.date !== undefined && supports.length > 0 && day(s.date) < cutoff)
         aging.push({id: t.id, title: s.title, publisher: s.publisher, date: s.date, months: months(s.date, now), supports});
       const h = s.url === undefined ? undefined : host(s.url);
       if (h !== undefined) hosts.set(h, (hosts.get(h) ?? 0) + 1);
     }
+    for (const [field, checked] of latest){
+      const age = days(checked, now);
+      if (age > CHECK_DAYS) stale.push({id: t.id, name: 'name' in t ? t.name : 'cable', field, checked, days: age});
+    }
   }
-  // Oldest first, then by id, so the order never depends on catalog order
-  stale.sort((a, b) => a.checked.localeCompare(b.checked) || a.id.localeCompare(b.id));
+  // Oldest first, then by id and field, so the order never depends on catalog order
+  stale.sort((a, b) => a.checked.localeCompare(b.checked) || a.id.localeCompare(b.id) || a.field.localeCompare(b.field));
   aging.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id) || a.title.localeCompare(b.title));
   return {stale, aging, hosts: [...hosts].map(([h, count]) => ({host: h, count})).sort((a, b) => b.count - a.count || a.host.localeCompare(b.host))};
 }
 
-function report(f: Freshness, today: Date): string {
+export function report(f: Freshness, today: Date): string {
   const lines = [`catalog ${CATALOG_VERSION}, checked against ${today.toISOString().slice(0, 10)}`, ''];
-  lines.push(`Devices unchecked for more than ${CHECK_DAYS} days: ${f.stale.length}`);
-  for (const d of f.stale) lines.push(`  ${d.id} (${d.name}): checked ${d.checked}, ${d.days} days ago`);
+  lines.push(`Fields unchecked for more than ${CHECK_DAYS} days: ${f.stale.length}`);
+  for (const d of f.stale) lines.push(`  ${d.id}.${d.field} (${d.name}): checked ${d.checked}, ${d.days} days ago`);
   lines.push('', `Sources older than ${SOURCE_MONTHS} months still backing a figure: ${f.aging.length}`);
   for (const s of f.aging) lines.push(`  ${s.id}: ${s.date} (${s.months}+ months) ${s.publisher ?? '?'} — ${s.title} [${s.supports.join(', ')}]`);
   lines.push('', 'Evidence by host (information only, nothing here fails):');
@@ -85,7 +90,7 @@ function report(f: Freshness, today: Date): string {
 
 if (import.meta.url === `file://${process.argv[1]}`){
   const today = new Date();
-  const f = freshness(CATALOG, today);
+  const f = freshness([...CATALOG, ...CABLES], today);
   console.log(report(f, today));
-  process.exit(f.stale.length > 0 ? 1 : 0);
+  process.exitCode = f.stale.length > 0 ? 1 : 0;
 }

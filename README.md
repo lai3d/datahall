@@ -127,6 +127,8 @@ GitHub Actions runs on pushes to `main` and on pull requests:
 - **web job:** type check, vitest and the production build
 - **usd-tools job:** schema freshness, sample validation and the Python tests
 
+The separate [Catalog freshness workflow](.github/workflows/catalog-freshness.yml) runs every Monday at 02:17 UTC or manually from Actions. Its summary lists each device field and cable reach overdue for review. To reproduce it, run `npm run catalog-check` in `web/`. The check exits 1 if any field was last checked over 90 days ago. For each field it uses the newest `checked` date among sources that list the field in `supports`. Older publications and source host counts are informational.
+
 Unity isn't built in CI.
 
 ## License
