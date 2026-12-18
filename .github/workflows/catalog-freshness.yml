@@ -1,0 +1,29 @@
+name: Catalog freshness
+
+on:
+  schedule:
+    - cron: '17 2 * * 1' # Mondays at 02:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The checker uses only Node and the checked-in catalog. Keep the report even on exit 1.
+      - name: Report overdue fields
+        working-directory: web
+        shell: bash
+        run: |
+          echo '### Catalog freshness' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          npm run --silent catalog-check | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

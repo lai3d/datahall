@@ -10,16 +10,13 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (fixes and catalog review)
-
-The remaining items from the 2026-12-18 review cover data freshness and catalog verification.
+## Now (catalog review)
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| High | Track freshness per field | Use each source's `supports` and `checked` to track power, liquid share, price and other fields separately. Updating rack contents leaves the power check date unchanged. Run `npm run catalog-check` weekly and list fields overdue by the 90-day rule. |
 | High | Recheck the catalog | Start with CDUs, in-row coolers, RPPs and storage racks, then verify power, liquid share and price for all eight GPU rack types. Keep sources, ranges and labels for official figures, reports and estimates. |
 
-**Review baseline** — On 2026-12-18 the device-level check flagged four overdue types. For all eight GPU rack types, the latest check for each of the three fields above was 2026-09-18. These figures need review. Whether any values have changed remains to be verified.
+**Review baseline** — On 2026-12-18 the field check flagged 42 fields across 12 device types. All eight GPU rack types were overdue for power, liquid share and price, last checked on 2026-09-18. The previous device check flagged only four types. The figures may still be accurate and need verification.
 
 ## Next (Q1 2027 candidates)
 
@@ -72,6 +69,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Load visualization: load meters on CDUs and RPPs, and flow along the links while powered on (2026-09-17).
 
 **Credibility**
+- ✅ [Weekly catalog check](../.github/workflows/catalog-freshness.yml) lists each field last checked over 90 days ago. Updating rack contents leaves the power check date unchanged (2026-12-18).
 - ✅ Sources for every catalog figure (official / reported / estimate, with ranges and checked dates), shown in the app; all values re-checked (2026-09-18).
 - ✅ Huawei CloudMatrix 384 as a compute rack, the contrast to NVL72 (2026-09-18).
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
