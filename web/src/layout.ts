@@ -24,8 +24,8 @@ export type PresetName = keyof typeof PRESETS;
 
 const KEY = 'dchall.v1';
 
-export function saveLayout(p: Layout): void{
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
+export function saveLayout(p: Layout): boolean{
+  try { localStorage.setItem(KEY, JSON.stringify(p)); return true; } catch { return false; }
 }
 // The saved layout, cleaned up by parseSavedLayout; null when nothing usable is saved
 export function restoreLayout(CAT: Catalog, grid: Grid): Layout | null{

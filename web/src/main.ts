@@ -46,7 +46,7 @@ import type {EntryProps, FeedField, Layout, Pos} from './types.ts';
 
 // ---------- mutations ----------
 // Low-level operations only touch state and models; user edits are wrapped in edit(), and recorded in undo history only if the layout actually changed
-const undoStack = createHistory();   // Not named history, to avoid shadowing window.history
+let undoStack = createHistory();   // Not named history, to avoid shadowing window.history
 // extra: {feeds?, phase?}, from the snapshot entry
 function place(type: string, x: number, z: number, extra: EntryProps = {}){
   const key = keyOf(x, z);
@@ -81,9 +81,13 @@ const removeItem = (key: string) => edit(() => remove(key));
 // They also end a running tutorial
 // keepScenario: the goal generator is a tool a scenario may ask for, so generating does not leave the scenario;
 // presets, imports and share links do
-const loadLayout = (p: Layout, keepScenario = false) => edit(() => {
+function resetContext(keepScenario = false){
+  state.rowAnchor = null;
   state.failed.clear(); state.viewPhase = null; state.phase = 1; state.tutorial = null;
   if (!keepScenario) state.scenario = null;
+}
+const loadLayout = (p: Layout, keepScenario = false) => edit(() => {
+  resetContext(keepScenario);
   replaceLayout(p);
   frameHall(false);
 });
@@ -225,7 +229,8 @@ function changed(){
   state.phase = Math.min(state.phase, maxPhase + 1, MAX_PHASE);
   if (state.viewPhase !== null && state.viewPhase >= maxPhase) state.viewPhase = null;
   view.rebuildLinks(); view.setOutline(); updateGhost();
-  saveLayout(snapshot()); updateShareLink();
+  if (!state.ui.preview) saveLayout(snapshot());
+  updateShareLink();
   state.ui.goal = null;
   state.ui.canUndo = undoStack.canUndo;
   state.ui.canRedo = undoStack.canRedo;
@@ -443,19 +448,65 @@ function initKeyboard(view3d: HTMLElement){
 // Also reset the share section's message to the default hint; later load or copy results overwrite it
 function updateShareLink(){
   state.ui.share = {text: null, warnings: []};
-  const hash = encodeLayout(snapshot());
-  try { history.replaceState(null, '', hash ? '#' + hash : location.pathname + location.search); } catch (e) {}   // May be disallowed in the claude.ai sandbox
+  const hash = encodeLayout(snapshot(), !!state.ui.preview);
+  // History state stays in this browser entry. A copied URL never carries permission to autosave.
+  const entry = state.ui.preview ? null : {datahallDraft: true};
+  try { history.replaceState(entry, '', hash ? '#' + hash : location.pathname + location.search); } catch (e) {}   // May be disallowed in the claude.ai sandbox
 }
 
-// Load when a link with a layout is opened or pasted. Returns whether the link's layout was loaded. record: whether to add to undo history (not at startup)
-function loadFromLink(record: boolean): boolean{
+// Keep preview edits out of the draft's undo stack and autosave. Read storage again on return or
+// adoption because another tab may have updated the draft while this tab was previewing a link.
+function openDesign(layout: Layout, preview: typeof state.ui.preview){
+  state.ui.preview = preview;
+  undoStack = createHistory();
+  drag = null;
+  state.assignFrom = null;
+  resetContext();
+  showLayout(layout);
+}
+
+function returnToDraft(){
+  if (!state.ui.preview) return;
+  openDesign(restoreLayout(CAT, GRID) ?? startLayout('powerOn', CAT, GRID), null);
+  frameHall(false);
+}
+
+function savePreview(){
+  if (!state.ui.preview) return;
+  const draft = restoreLayout(CAT, GRID), current = snapshot();
+  const replacing = draft && !sameLayout(draft, current);
+  if (replacing && !window.confirm(tr('previewReplace'))) return;
+  if (!saveLayout(current)){
+    state.ui.preview.saveFailed = true;
+    notify();
+    return;
+  }
+  state.ui.preview = null;
+  undoStack = createHistory();
+  if (replacing) undoStack.record(draft);
+  state.ui.canUndo = undoStack.canUndo;
+  state.ui.canRedo = false;
+  updateShareLink();
+  notify();
+}
+
+function loadFromLink(): boolean{
   const link = decodeLayout(location.hash, CAT, GRID);
   if (!link) return false;
   if (!link.list.length && link.warnings.length){
     showNotice('share', tr('shareNotLoaded'), link.warnings);
     return false;
   }
-  (record ? loadLayout : showLayout)(link);
+  const draft = restoreLayout(CAT, GRID);
+  // Reloading an autosaved tab resumes editing only if that exact draft is still current.
+  if (history.state?.datahallDraft && draft && sameLayout(draft, link)){
+    openDesign(draft, null);
+    return true;
+  }
+  state.ui.tutorialOffer = false;
+  state.ui.panelCollapsed = false;
+  openDesign(link, {hasDraft: !!draft, saveFailed: false});
+  $('#panel').scrollTop = 0;
   showNotice('share', tr('shareLoaded', {n: link.list.length, u: link.u}), link.warnings);
   return true;
 }
@@ -700,6 +751,8 @@ const actions: Actions = {
   undo,
   redo,
   resetView: () => frameHall(true),
+  savePreview,
+  returnToDraft,
   copyShareLink: () => { void copyShareLink(); },
   importUsdFile: file => { void importUsdFile(file); },
   exportUsd: () => { void exportUsd(); },
@@ -722,7 +775,6 @@ restorePinned();
 restoreOwnership();
 mountUI(actions, stage, $('#panel'));
 void initExport();
-window.addEventListener('hashchange', () => loadFromLink(true));
 initAnalytics(openedFromShareLink);
 
 // Everything that needs the scene, in the order it used to run at module scope
@@ -750,7 +802,11 @@ void (async () => {
   mq.addEventListener?.('change', () => { state.ui.dark = isDark(); view.retheme(); refresh(); });
   // A first visit lands on the first scenario's starting hall, a bare row of racks that cannot power on: the reasons
   // on screen are what the app is about. It is only the starting layout, the scenario itself is not running
-  if (!loadFromLink(false)) showLayout(restoreLayout(CAT, GRID) || startLayout('powerOn', CAT, GRID));
+  if (!loadFromLink()) showLayout(restoreLayout(CAT, GRID) || startLayout('powerOn', CAT, GRID));
+  window.addEventListener('hashchange', () => {
+    if (loadFromLink()) frameHall(false);
+    else if (!location.hash) returnToDraft();
+  });
   frameHall(true);
   // Hook for browser automation: dev server and the e2e build (vite build --mode e2e), never in production
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') (window as unknown as {__datahall: object}).__datahall = {state, cellToScreen: view.cellToScreen, visibleGhosts: view.visibleGhosts, renderOnce: view.renderOnce, meters: view.meters, flowDots: view.flowDots};

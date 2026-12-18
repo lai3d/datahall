@@ -295,6 +295,13 @@ const zh: typeof en = {
   assignDone: '完成',
   assignHint: ({label}) => `点设备把它接到这台 ${label}，再点一次恢复就近。完成后按 Esc 或点“完成”。`,
 
+  previewTitle: '分享方案预览',
+  previewHint: '预览期间，改动只更新网址。保存为我的方案或退出预览后，自动保存会恢复。',
+  previewSave: '保存为我的方案',
+  previewReturn: '返回我的方案',
+  previewStart: '退出预览',
+  previewReplace: '用当前预览替换已保存的方案？刷新页面前可以撤销这次替换。',
+  previewFailed: '浏览器无法保存。请复制分享链接以保留改动。',
   shareHint: '地址栏里的网址随时对应当前机房，发给别人就能看到同样的布局。',
   shareNotLoaded: '没有载入分享链接。',
   shareLoaded: ({n, u}) => `已从分享链接载入 ${n} 台设备，市电 ${u} MW。`,

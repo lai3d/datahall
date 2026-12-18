@@ -12,11 +12,10 @@ DataHall helps people understand how AI data halls work and explore early design
 
 ## Now (fixes and catalog review)
 
-The 2026-12-18 review identified the following open items. Protect local drafts first, then fix the interactions and add regression tests. The catalog review can proceed alongside these changes.
+The 2026-12-18 review identified the following open items. Fix the interactions and add regression tests. The catalog review can proceed alongside these changes.
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| First | Protect local drafts | Opening a shared layout in a new tab leaves the previous draft recoverable. Previewing a shared design leaves the local autosave intact. |
 | High | Undo and redo a design swap | With A current and B pinned, swapping gives B/A, undo restores A/B and redo restores B/A. Both sides survive a reload. |
 | High | Show capacity alerts while powered on | After power-on, fail a CDU or switch to a phase with a shortfall. Both the main view and mobile status bar show the shortfall, and power-off remains available. Restoring capacity clears the alert. |
 | High | Keep scenario conclusions current | Undoing a repair after the power-on lesson updates the conclusion and share action to match the layout. Meeting the goal again counts only once per attempt. |
@@ -64,6 +63,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Shared design preview. Edit and reload without overwriting the local draft, return to the latest draft or explicitly replace it with undo support (2026-12-18).
 - ✅ Compare two designs (P3): pin a hall, change it, and see GPUs, power, PUE, hardware, energy, cost, the power-on check and redundancy side by side with the change marked; swap to edit the pinned one, or pin a hall from a share link. Local only, no accounts (2026-09-22).
 - ✅ Repair suggestions: what to add, a bigger feed or which racks to remove, each option re-checked and applied in one click (2026-09-18).
 - ✅ Layout from a goal: rack type, GPU count, feed and optional N+1 give a hall that passes, with the reason when the goal does not fit (2026-09-18).

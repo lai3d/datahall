@@ -310,6 +310,13 @@ export default {
   assignHint: ({label}: {label: string}) => `Click devices to connect them to this ${label}. Click one again to put it back on the nearest ${label}. Press Esc or Done when finished.`,
 
   // Share link
+  previewTitle: 'Shared design preview',
+  previewHint: 'Edits update the link. Autosave is paused until you save this design or leave the preview.',
+  previewSave: 'Save as my design',
+  previewReturn: 'Back to my design',
+  previewStart: 'Exit preview',
+  previewReplace: 'Replace your saved design with this preview? You can undo this change until you reload the page.',
+  previewFailed: 'Could not save in this browser. Copy the share link to keep your changes.',
   shareHint: 'The URL in the address bar always matches the current hall. Send it to someone and they see the same layout.',
   shareNotLoaded: 'Share link not loaded.',
   shareLoaded: ({n, u}: {n: number; u: number}) => `Loaded ${plural(n, 'device', 'devices')} from the share link, utility ${u} MW.`,
