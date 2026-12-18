@@ -78,6 +78,10 @@ test('a saved preview keeps its phases and feeds across tabs and protects the dr
   await save(tab, 'Shared rack');
   expect(tab.url()).toBe(link);
   await expect(page.locator('#libraryList option')).toHaveText('Shared rack');
+  // An unrelated save in the preview tab must not silently redirect the next version in the first tab.
+  await save(tab, 'Another design');
+  await expect(page.locator('#libraryList option')).toHaveCount(2);
+  await expect(page.locator('#libraryList option:checked')).toHaveText('Shared rack');
   await tab.locator('#utility button[data-u="10"]').click();
   await tab.locator('#libraryOpen').click();
   expect(await layout(tab)).toMatchObject({utility: 5, extra: ['@c:3.3_3.5', '@2:3.3']});

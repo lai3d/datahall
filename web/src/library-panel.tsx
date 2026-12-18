@@ -13,7 +13,7 @@ type Failure = Extract<ReturnType<typeof changeLibrary>, {ok: false}>['error'];
 
 export function LibraryPanel({onOpen}: {onOpen(layout: Layout): void}){
   const [library, setLibrary] = useState(readLibrary);
-  const [id, setId] = useState('');
+  const [id, setId] = useState(library.designs[0]?.id ?? '');
   const [revision, setRevision] = useState<number | null>(null);
   const [otherId, setOtherId] = useState('');
   const [name, setName] = useState('');
@@ -31,15 +31,23 @@ export function LibraryPanel({onOpen}: {onOpen(layout: Layout): void}){
   useEffect(() => {
     const sync = (ev: StorageEvent) => {
       if (ev.key !== null && !ev.key.startsWith(LIBRARY_PREFIX)) return;
-      setLibrary(readLibrary());
-      setRevision(null);
-      setMode('create');
+      const next = readLibrary();
+      const target = next.designs.find(d => d.id === selected?.id);
+      setLibrary(next);
+      // A different design can jump to the top of the most-recent list. Keep the
+      // current target and any in-progress duplicate or rename unless it changed.
+      setId(target?.id ?? next.designs[0]?.id ?? '');
+      if (!target || target.raw !== selected.raw){
+        setRevision(null);
+        if (mode !== 'create') setName('');
+        setMode('create');
+      }
       setNotice('libraryUpdated');
       setError(null);
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [selected, mode]);
 
   function choose(next: string){
     setId(next);
@@ -55,6 +63,7 @@ export function LibraryPanel({onOpen}: {onOpen(layout: Layout): void}){
       setError(result.error);
       if (result.error === 'libraryConflict'){
         setLibrary(readLibrary());
+        if (mode !== 'create') setName('');
         setMode('create');
         setRevision(null);
       }
