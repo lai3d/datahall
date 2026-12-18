@@ -33,6 +33,7 @@ import type {MessageKey} from './i18n.ts';
 import {useStateVersion} from './store.ts';
 import {hallModel} from './model.ts';
 import {DesignTable} from './design-table.tsx';
+import {BudgetPanel} from './budget-panel.tsx';
 import {LibraryPanel} from './library-panel.tsx';
 import type {HallModel, SupplyInfo} from './model.ts';
 import type {Reason, ReasonKind} from './redundancy.ts';
@@ -52,7 +53,7 @@ export interface Actions {
   setPlaceMode(mode: 'one' | 'row'): void;
   togglePower(): void;
   loadPreset(name: PresetName): void;
-  openSaved(layout: Layout): void;
+  openLayout(layout: Layout): boolean;
   toggleFailed(key: string): void;
   setPlacePhase(n: number): void;
   setViewPhase(n: number | null): void;
@@ -163,7 +164,8 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <Compare model={model} />
       </ModePanel>
       <ModePanel mode="design">
-        <LibraryPanel onOpen={actions.openSaved} />
+        <LibraryPanel onOpen={actions.openLayout} />
+        <BudgetPanel onOpen={actions.openLayout} />
         <GoalForm />
         <Growth model={model} />
         <Energy model={model} />

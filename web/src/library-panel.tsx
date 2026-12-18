@@ -1,7 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {CAT} from './catalog.ts';
 import {DesignTable} from './design-table.tsx';
-import {sameLayout} from './edit.ts';
 import {htmlLang, tr} from './i18n.ts';
 import {changeLibrary, copyName, LIBRARY_PREFIX, NAME_LIMIT, readLibrary} from './library.ts';
 import type {LibraryChange} from './library.ts';
@@ -11,7 +10,7 @@ import type {Layout} from './types.ts';
 type Notice = 'librarySaved' | 'libraryDeleted' | 'libraryOpened' | 'libraryRenamed' | 'libraryUpdated';
 type Failure = Extract<ReturnType<typeof changeLibrary>, {ok: false}>['error'];
 
-export function LibraryPanel({onOpen}: {onOpen(layout: Layout): void}){
+export function LibraryPanel({onOpen}: {onOpen(layout: Layout): boolean}){
   const [library, setLibrary] = useState(readLibrary);
   const [id, setId] = useState(library.designs[0]?.id ?? '');
   const [revision, setRevision] = useState<number | null>(null);
@@ -90,8 +89,7 @@ export function LibraryPanel({onOpen}: {onOpen(layout: Layout): void}){
     setError(null);
   }
   function open(layout: Layout){
-    if (!state.ui.preview && !sameLayout(snapshot(), layout) && !window.confirm(tr('libraryReplace'))) return;
-    onOpen(layout);
+    if (!onOpen(layout)) return;
     setError(null);
     setNotice('libraryOpened');
   }

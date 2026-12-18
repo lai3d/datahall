@@ -755,7 +755,11 @@ const actions: Actions = {
   setPlaceMode(mode){ state.placeMode = mode; state.rowAnchor = null; updateGhost(); refresh(); },
   togglePower(){ state.powered = !state.powered; state.powerStart = performance.now(); view.rebuildLinks(); refresh(); },
   loadPreset: name => loadLayout(PRESETS[name]),
-  openSaved: layout => loadLayout(layout),
+  openLayout(layout){
+    if (!state.ui.preview && !sameLayout(snapshot(), layout) && !window.confirm(tr('libraryReplace'))) return false;
+    loadLayout(layout);
+    return true;
+  },
   toggleFailed,
   setPlacePhase: n => setView(() => { n = Math.min(Math.max(n, 1), MAX_PHASE); state.phase = n; if (state.viewPhase !== null && n > state.viewPhase) state.viewPhase = null; }),
   setViewPhase: n => setView(() => { state.viewPhase = n; }),

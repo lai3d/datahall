@@ -1,0 +1,84 @@
+import {expect, test} from '@playwright/test';
+import {layout, openApp, openMode} from './helpers.ts';
+
+test('compare under the same budget, use one verified layout and undo it', async ({page}) => {
+  const errors = await openApp(page);
+  const before = await layout(page);
+  await openMode(page, 'design');
+  const draft = () => page.evaluate(() => localStorage.getItem('dchall.v1'));
+  const saved = await draft();
+  await page.locator('#budgetAmount').fill('50');
+  await page.locator('#budgetUtility').selectOption('5');
+  await page.locator('#budgetCompare').click();
+  const metric = (key: string) => page.locator(`#budgetResults tr[data-metric="${key}"] td`);
+  await expect(metric('gpus')).toHaveText(['720','504']);
+  await expect(metric('hardware')).toHaveText(['$46.40M','$44.64M']);
+  await expect(metric('total')).toHaveText(['$56.48M','$54.18M']);
+  await expect(metric('short')).toHaveText(['$0.95M budget','$0.64M budget']);
+  await page.locator('#ownershipYears').selectOption('5');
+  await expect(metric('total')).toHaveText(['$56.48M','$54.18M']);
+  await page.locator('#ownershipMaint').fill('0');
+  await page.locator('#energyPrice').fill('0');
+  await expect(metric('total')).toHaveText(['$46.40M','$44.64M']);
+  expect(await layout(page)).toEqual(before);
+  expect(await draft()).toEqual(saved);
+
+  const use = page.locator('#budgetResults button[data-apply="vr200"]');
+  page.once('dialog', d => d.dismiss());
+  await use.click();
+  expect(await layout(page)).toEqual(before);
+  page.once('dialog', d => d.accept());
+  await use.click();
+  await expect(use).toBeDisabled();
+  const applied = await layout(page);
+  expect(applied.utility).toBe(5);
+  expect(applied.items.filter(s => s.startsWith('vr200@'))).toHaveLength(7);
+  expect(applied.extra).toHaveLength(2);
+  await expect(page.locator('#issues')).toContainText('All checks pass');
+  await expect(page.locator('#power')).toBeEnabled();
+  await page.locator('#undo').click();
+  expect(await layout(page)).toEqual(before);
+  await expect(use).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('changing constraints clears stale layouts and shows combined limits in Chinese', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh');
+  await openMode(page, 'design');
+  const compare = page.locator('#budgetCompare');
+  const results = page.locator('#budgetResults');
+  await page.locator('#budgetAmount').fill('51');
+  await page.locator('#budgetCells').fill('21');
+  await compare.click();
+  await expect(results).toContainText('$4.25M 预算，35 kW 市电，1 格');
+  await page.locator('#budgetCells').fill('161');
+  await expect(results).toHaveCount(0);
+  await compare.click();
+  await expect(results).toHaveCount(0);
+  await page.locator('#budgetCells').fill('5');
+  await page.locator('#budgetAmount').fill('5.66');
+  await openMode(page, 'learn');
+  await openMode(page, 'design');
+  await compare.click();
+  await expect(results.locator('button')).toHaveCount(1);
+  await expect(results).toContainText('$1.7M 预算');
+  await expect(results).toContainText('无法部署');
+  expect(await results.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a budget layout applied in a shared preview stays out of the local draft', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en#layout=1,5,vr200:3.3');
+  await openMode(page, 'design');
+  const draft = () => page.evaluate(() => localStorage.getItem('dchall.v1'));
+  const before = await draft();
+  await page.locator('#budgetCompare').click();
+  await page.locator('#budgetResults button[data-apply="gb300"]').click();
+  await expect(page.locator('#sharePreview')).toBeVisible();
+  await expect(page.locator('#issues')).toContainText('All checks pass');
+  expect((await layout(page)).items.filter(s => s.startsWith('gb300@'))).toHaveLength(10);
+  expect(await draft()).toBe(before);
+  await page.locator('#previewReturn').click();
+  expect((await layout(page)).items).toHaveLength(16);
+  expect(errors).toEqual([]);
+});
