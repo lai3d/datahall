@@ -1,0 +1,71 @@
+import {expect, test} from '@playwright/test';
+import {clickTop, openApp, openMode} from './helpers.ts';
+
+test('a path outage transfers demand and does not alter the live hall, pin or draft', async ({page}) => {
+  const errors = await openApp(page);
+  await openMode(page, 'design');
+  await page.locator('#designsPin').click();
+  await openMode(page, 'drill');
+  const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1'), localStorage.getItem('datahall.pinned')]);
+  const before = await saved();
+  await page.locator('#stagePower').click();
+  const outage = (id: string) => page.locator(`#chainOutage [data-fail="${id}"]`);
+  const b = page.locator('#chainFlows [data-stage="rpp"] [data-path="B"]');
+  await expect(b.locator('span')).toHaveText('514 / 800');
+  await expect(b.locator('small')).toHaveText('+286');
+  await expect(page.locator('#chainNow')).toHaveAttribute('data-pass', 'true');
+  await expect(page.locator('#chainDual')).toHaveAttribute('data-pass', 'false');
+  await outage('A').click();
+  await expect(page.locator('#chainNow')).toContainText('B · RPP −228 kW');
+  await expect(b.locator('span')).toHaveText('1028 / 800');
+  await expect(page.locator('#chainFlows th[data-path="A"]')).toContainText('Offline');
+  await page.locator('#chainPanels summary').click();
+  await expect(page.locator('#chainPanels [data-panel="R06_C10"]')).toContainText('R04_C05');
+  await outage('B').click();
+  await expect(page.locator('#chainNow')).toContainText('A · RPP −228 kW');
+  await outage('none').click();
+  await expect(page.locator('#chainNow')).toHaveAttribute('data-pass', 'true');
+  await expect(page.locator('#issues')).toContainText('All checks pass');
+  await expect(page.locator('#stagePower')).toHaveText('Power off');
+  expect(await saved()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('per-path UPS limits change the 2N check, validate and reset in Chinese', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh#layout=1,2,gb300:4.4,ib:5.4,rpp:3.5-6.5,cdu:4.5,crah:5.5');
+  await openMode(page, 'drill');
+  const dual = page.locator('#chainDual');
+  const now = page.locator('#chainNow');
+  await expect(dual).toHaveAttribute('data-pass', 'true');
+  await page.locator('#chainRatings summary').click();
+  const ups = page.locator('#chain-B-ups');
+  await ups.fill('100');
+  await expect(dual).toContainText('仅 B 路 · UPS −54 kW');
+  await expect(now).toHaveAttribute('data-pass', 'true');
+  await page.locator('#chainOutage [data-fail="A"]').click();
+  await expect(now).toContainText('供电容量不足');
+  await expect(now).toContainText('B · UPS −54 kW');
+  await page.locator('#chainOutage [data-fail="B"]').click();
+  await expect(now).toHaveAttribute('data-pass', 'true');
+  await ups.fill('-1');
+  await expect(page.locator('#powerChain [role="alert"]')).toBeVisible();
+  await expect(dual).toHaveCount(0);
+  await page.locator('#chainReset').click();
+  await expect(dual).toHaveAttribute('data-pass', 'true');
+  await expect(ups).toHaveValue('');
+  expect(await page.locator('#powerChain').evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a failed RPP keeps its old slot and restoring it rebalances the paths', async ({page}) => {
+  const errors = await openApp(page);
+  await openMode(page, 'drill');
+  await clickTop(page, 8, 5);
+  await page.locator('#failToggle').click();
+  await expect(page.locator('#chainFlows th[data-path="B"]')).toContainText('100%');
+  await expect(page.locator('#chainNow')).toContainText('B · RPP −228 kW');
+  await page.locator('#drillRestoreAll').click();
+  await expect(page.locator('#chainFlows th[data-path="B"]')).toContainText('50%');
+  await expect(page.locator('#chainNow')).toHaveAttribute('data-pass', 'true');
+  expect(errors).toEqual([]);
+});

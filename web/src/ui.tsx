@@ -33,6 +33,7 @@ import type {MessageKey} from './i18n.ts';
 import {useStateVersion} from './store.ts';
 import {hallModel} from './model.ts';
 import {DesignTable} from './design-table.tsx';
+import {PowerChainPanel} from './power-chain-panel.tsx';
 import {BudgetPanel} from './budget-panel.tsx';
 import {LibraryPanel} from './library-panel.tsx';
 import type {HallModel, SupplyInfo} from './model.ts';
@@ -174,6 +175,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
       </ModePanel>
       <ModePanel mode="drill">
         <Drill model={model} />
+        <PowerChainPanel model={model} />
       </ModePanel>
       <Share notice={state.ui.share} />
       <Usd notice={state.ui.usd} />

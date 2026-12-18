@@ -22,6 +22,7 @@ The builder (utility feed, devices, capacity check, device details) is always on
 - **OpenUSD export and import.** The export is Z-up, in meters, and uses instanceable equipment that references catalog prototypes. Parameters are defined by a codeless applied API schema (`dchall:` namespace). The page can re-import its own `.usda` files, including files re-saved by usdview or Omniverse.
 - **Manual supply assignment.** Racks connect to the nearest CDU and RPP by default. You can pick a different one per rack, or select a CDU or RPP and click the racks it should feed. The choice is kept in USD, layout.json and share links.
 - **Growth plan.** Put devices into deployment phases. A phase table checks everything built up to each phase, you can view the hall as of any phase, and a headroom estimate shows how many more racks fit before power, cooling or ports run out.
+- **A/B power chain.** Under Drill, compare both paths with running A or B alone. Follow demand and spare kW through the shared utility, transformers, switchgear, UPS, PDUs and RPPs. Expand the RPP list to trace each rack. Blank stage capacities follow the utility rating as a teaching assumption. Try reducing one UPS to see which transfer direction fails. This exercise uses the current phase and equipment failures and leaves the basic power-on check, layout and exports unchanged.
 - **Failure drill.** Mark a CDU, RPP, in-row cooler or IB switch rack as failed and watch its load move to the nearest working unit. An N+1 check lists every device whose single failure would break the hall.
 - **Guided tutorial.** First-time visitors can build a small GB200 hall step by step and learn why it cannot power on until power distribution, cooling and networking are added.
 - **Editing.** Drag a device to move it, place a whole row with two clicks, and undo or redo any change (⌘Z / Ctrl+Z, ⇧⌘Z / Ctrl+Y). Delete removes the selected device.
@@ -52,6 +53,14 @@ Ready-made halls you can open in the live demo, layout and all. The full set, wi
 - **[Small teaching hall](https://datahall.qfc.network/#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3,cdu:4.5-5.5,ib:6.5-7.5,rpp:8.5-9.5,crah:10.5-11.5).** Eight GB200 racks with just enough power, cooling and network on a 2 MW feed.
 - **[A 5 MW Vera Rubin hall](https://datahall.qfc.network/#layout=1,5,vr200:0.2-1.2-2.2-3.2-4.2-5.2-6.2-7.2-8.2-9.2-10.2-11.2-12.2-13.2-14.2-15.2-5.6-6.6-7.6-8.6-9.6-10.6,rpp:1.1-11.6-13.1-7.1-4.1-10.1-8.5,cdu:2.1-10.5-14.1-9.1-5.1-6.5,ib:1.3-13.3-7.5-6.1-9.3-9.7,crah:3.1-8.7-11.3).** A 5 MW feed runs 22 MaxQ racks with both liquid and air cooling.
 - **[A hall that cannot power on](https://datahall.qfc.network/#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3).** Racks and nothing else, so the panel can say what is short and offer to fix it.
+
+### A/B exercise assumptions
+
+The [Uptime Institute explanation of 2N](https://journal.uptimeinstitute.com/survey-findings-link-higher-redundancy-to-lower-outage-risk/) describes two independent systems that can each handle the full demand. DataHall tests capacity **downstream of one shared utility**. It assumes independent downstream equipment and dual inputs at each rack. A pass covers that scenario only. It cannot establish site independence, transfer timing, UPS runtime or cooling redundancy.
+
+The exercise alternates placed RPPs between A and B in phase, row and column order. Failed RPPs retain their slots. A rack uses its assigned RPP on that path if available, otherwise the nearest working RPP on that path. Two connected paths split the load equally. A single connected path takes all demand. Utility, transformers and switchgear include facility overhead. UPS, PDUs and RPPs carry IT demand. Each path must meet every stage rating and every individual panel limit.
+
+In the 2 MW GB200 example each path carries 514 kW of IT demand. Take A offline and B needs 1,028 kW from an 800 kW RPP, leaving a 228 kW shortfall. The N+1 example has three RPPs. It can tolerate any one unit failing, but the path with a single panel cannot carry the entire hall alone.
 
 ## Tech stack
 
