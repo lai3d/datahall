@@ -1,7 +1,7 @@
 // Scenario library: short lessons built on the same model as the rest of the app. Each scenario has a starting hall, a goal,
 // a completion condition read from the hall, and a conclusion with numbers from the finished hall. Pure, no DOM dependency.
 // main.ts loads the starting hall and checks completion inside refresh(); ui.tsx renders the card.
-import {blockingReasons, singlePointsOfFailure} from './redundancy.ts';
+import {singlePointsOfFailure} from './redundancy.ts';
 import {growthPlan, phaseOf} from './growth.ts';
 import {largestHall} from './compare.ts';
 import {generateLayout} from './goal.ts';
@@ -14,9 +14,10 @@ export const SCENARIO_IDS: ScenarioId[] = ['powerOn', 'sameFeed', 'redundancy', 
 
 // What a completion condition looks at, built from the current hall
 export interface ScenarioContext {
-  counts: Record<string, number>;      // devices by type, every phase
+  counts: Record<string, number>;      // active devices by type
   utility: number;                     // the feed the hall runs on, so a scenario can pin it
-  racks: number;                       // GPU racks, so deleting them cannot finish a scenario
+  racks: number;                       // active GPU racks
+  plannedRacks: number;                // the growth lesson checks every phase
   racksInPhase2: number;               // GPU racks deployed in phase 2 or later
   blocking: boolean;
   powered: boolean;
@@ -26,14 +27,15 @@ export interface ScenarioContext {
 
 export function scenarioContext(all: Item[], active: Item[], CAT: Catalog, utility: number, powered: boolean): ScenarioContext{
   const counts: Record<string, number> = {};
-  for (const it of all) counts[it.type] = (counts[it.type] || 0) + 1;
+  for (const it of active) counts[it.type] = (counts[it.type] || 0) + 1;
   const spof = singlePointsOfFailure(active, CAT, utility);
   return {
     counts,
     utility,
-    racks: all.filter(i => CAT[i.type].gpus).length,
+    racks: active.filter(i => CAT[i.type].gpus).length,
+    plannedRacks: all.filter(i => CAT[i.type].gpus).length,
     racksInPhase2: all.filter(i => CAT[i.type].gpus && phaseOf(i) >= 2).length,
-    blocking: blockingReasons(active, CAT, utility).length > 0,
+    blocking: spof === null,
     powered,
     spof: spof && spof.length,
     phasesPass: growthPlan(all, CAT, utility).every(p => !p.reasons.length),
@@ -58,7 +60,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   powerOn: {
     id: 'powerOn',
     start: () => ({u: 2, list: row('gb200', 8, 3, 4)}),
-    done: c => c.powered,
+    done: c => c.powered && !c.blocking && c.racks > 0,
   },
   // The densest GB200 hall a 2 MW feed can run; rebuild it with Vera Rubin racks on the same feed and compare
   sameFeed: {
@@ -87,7 +89,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
       const free = [0, 1, 2, 3, 12, 13, 14, 15].filter(x => !used.has(`${x},4`)).slice(0, 4);
       return {u: 2, list: [...first.map(i => [i.type, i.x, i.z] as Entry), ...free.map(x => ['gb200', x, 4, {phase: 2}] as Entry)]};
     },
-    done: (c, CAT, grid) => c.phasesPass && c.racksInPhase2 >= PHASE2_RACKS && c.racks >= PHASE2_RACKS + startRacks('phases', CAT, grid, 1),
+    done: (c, CAT, grid) => c.phasesPass && !c.blocking && c.racksInPhase2 >= PHASE2_RACKS && c.plannedRacks >= PHASE2_RACKS + startRacks('phases', CAT, grid, 1),
   },
 };
 

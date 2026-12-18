@@ -2,6 +2,8 @@
 // Reads `state`; everything it returns is recomputed from scratch, which is cheap at hall sizes.
 import {CAT} from './catalog.ts';
 import {compute} from './sim.ts';
+import {capacityReasons} from './redundancy.ts';
+import type {Reason} from './redundancy.ts';
 import type {Totals} from './sim.ts';
 import {supplyLoads, supplyIssues} from './supply.ts';
 import type {Loads, Supply} from './supply.ts';
@@ -21,6 +23,7 @@ export interface HallModel {
   totals: Totals;
   loads: Loads;
   perDevice: Issue[];   // per-device overload issues
+  reasons: Reason[];
   blocking: boolean;    // the hall cannot be powered on
   supplyByKey: Map<string, SupplyInfo>;
   alerts: Set<string>;  // keys that get a red cap in 3D: overloaded supplies and unconnected devices
@@ -33,9 +36,10 @@ export function hallModel(): HallModel{
   const totals = compute(active, CAT, state.utility);
   const loads = supplyLoads(active, CAT);
   const perDevice = supplyIssues(loads, totals);
-  const blocking = totals.blocking || perDevice.some(i => i.lvl === 'bad');
+  const reasons = capacityReasons(totals, loads, state.utility);
+  const blocking = reasons.length > 0;
   const supplyByKey = new Map(active.map(it => [keyOf(it.x, it.z), {item: it, supply: loads.supplies.get(it), links: loads.links.get(it), loads, active}]));
   const alerts = new Set([...loads.supplies].filter(([, v]) => v.overloaded).map(([it]) => keyOf(it.x, it.z)));
   loads.unconnected.forEach(u => alerts.add(keyOf(u.item.x, u.item.z)));
-  return {all, active, planned, totals, loads, perDevice, blocking, supplyByKey, alerts};
+  return {all, active, planned, totals, loads, perDevice, reasons, blocking, supplyByKey, alerts};
 }

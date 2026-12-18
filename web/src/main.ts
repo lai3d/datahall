@@ -32,7 +32,7 @@ import type {Saver} from './download.ts';
 import {encodeLayout, decodeLayout} from './share-link.ts';
 import {DEFAULT_LANG, setLang, htmlLang, tr, catName, catSpec} from './i18n.ts';
 import {lineCells, freeCells, sameLayout, createHistory, toItem} from './edit.ts';
-import {canFail, blockingReasons} from './redundancy.ts';
+import {canFail} from './redundancy.ts';
 import {advance, LAST} from './tutorial.ts';
 import type {TutorialContext} from './tutorial.ts';
 import {hasShareLink, initAnalytics, reportScenarioDone, reportTutorialDone} from './analytics.ts';
@@ -207,7 +207,7 @@ function markTutorialSeen(){ try { localStorage.setItem(TUTORIAL_SEEN, '1'); } c
 function tutorialContext(model: ReturnType<typeof hallModel>): TutorialContext{
   const counts: Record<string, number> = {};
   for (const it of model.all) counts[it.type] = (counts[it.type] || 0) + 1;
-  const reasons = blockingReasons(model.active, CAT, state.utility);
+  const {reasons} = model;
   return {
     tool: state.tool, counts, blocking: model.blocking, powered: state.powered,
     reasons: reasons.flatMap(r => r.kind === 'overload' ? [] : [r.kind]),
@@ -225,16 +225,18 @@ function stepTutorial(model: ReturnType<typeof hallModel>, next: boolean){
 // A scenario starts from its own hall (like a preset, one undo entry) and finishes when the hall meets its condition
 function startScenario(id: ScenarioId){
   loadLayout(startLayout(id, CAT, GRID));
-  state.scenario = {id, done: false};
+  state.scenario = {id, done: false, reported: false};
   // Open the group with the tools the lesson needs (the goal generator, the growth plan, the N+1 check)
   const panel = SCENARIOS[id].panel;
   if (panel) setMode(panel); else notify();
 }
 function checkScenario(model: ReturnType<typeof hallModel>){
   const s = state.scenario;
-  if (!s || s.done) return;
-  if (isDone(s.id, scenarioContext(model.all, model.active, CAT, state.utility, state.powered), CAT, GRID)){
-    s.done = true;
+  if (!s) return;
+  // The conclusion and share action follow the current hall. Only analytics remembers past success.
+  s.done = isDone(s.id, scenarioContext(model.all, model.active, CAT, state.utility, state.powered), CAT, GRID);
+  if (s.done && !s.reported){
+    s.reported = true;
     reportScenarioDone(s.id);
   }
 }

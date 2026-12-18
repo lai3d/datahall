@@ -118,3 +118,32 @@ describe('scenarios cannot be finished by emptying the hall', () => {
     expect(isDone('sameFeed', ctx(full, feed), CAT, GRID)).toBe(true);
   });
 });
+
+describe('live scenario checks', () => {
+  it('a powered hall loses completion during a cooling failure and regains it on recovery', () => {
+    const {items, layout} = start('powerOn');
+    const fixed = repaired(items, layout.u);
+    const check = (active: Item[]) => isDone('powerOn', scenarioContext(fixed, active, CAT, layout.u, true), CAT, GRID);
+    expect(check(fixed)).toBe(true);
+    expect(check(fixed.filter(i => i.type !== 'cdu'))).toBe(false);
+    expect(check(fixed.filter(i => !CAT[i.type].gpus))).toBe(false);
+    expect(check(fixed)).toBe(true);
+  });
+
+  it('hiding all the racks cannot satisfy the redundancy or same-feed goal', () => {
+    for (const id of ['redundancy', 'sameFeed'] as const){
+      const type = id === 'sameFeed' ? 'vr200' : 'gb200';
+      const list = generateLayout({type, gpus: 576, utility: 2, n1: id === 'redundancy'}, CAT, GRID)!.list;
+      expect(isDone(id, ctx(list, 2), CAT, GRID)).toBe(true);
+      const active = list.filter(i => !CAT[i.type].gpus);
+      expect(isDone(id, scenarioContext(list, active, CAT, 2, false), CAT, GRID)).toBe(false);
+    }
+  });
+
+  it('the growth lesson still counts phase 2 while viewing phase 1', () => {
+    const {items, layout} = start('phases');
+    const fixed = repaired(items, layout.u);
+    const active = fixed.filter(i => !i.phase || i.phase === 1);
+    expect(isDone('phases', scenarioContext(fixed, active, CAT, layout.u, false), CAT, GRID)).toBe(true);
+  });
+});
