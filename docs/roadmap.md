@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (power chain)
+## Now (liquid cooling loops)
 
-Show load and spare capacity from the utility through transformers, switchgear, UPS and PDUs to racks. Fail one A/B feed and explain whether the remaining path can carry the load and what 2N means.
+Distinguish facility and equipment loops, show how supply and return temperatures and flow affect cooling capacity, and highlight bottlenecks in the diagram.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -20,7 +20,6 @@ Show load and spare capacity from the utility through transformers, switchgear, 
 
 | Work | Expected outcome |
 | --- | --- |
-| Liquid cooling loops | Distinguish facility and equipment loops, show how supply and return temperatures and flow affect cooling capacity, and highlight bottlenecks in the diagram. |
 | Sharing metrics | Distinguish copying a link, opening a shared layout and reloading the page. Exclude reloads from new share opens and keep old links working. |
 | Panel performance and maintenance | Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after. |
 
@@ -42,6 +41,7 @@ Show load and spare capacity from the utility through transformers, switchgear, 
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ A/B power chain in Drill. Follow demand and spare capacity from the shared utility to individual rack feeds. Change stage limits, take either path offline and check downstream 2N capacity independently of the existing N+1 test (2026-12-18).
 - ✅ Capacity alerts while powered on. Desktop and mobile show shortfalls during drills and phase changes, keep power-off available and clear the alert on recovery (2026-12-18).
 - ✅ Scenario conclusions and sharing follow the current hall after undo, redo and power changes. Only the first completion per attempt counts (2026-12-18).
 - ✅ Guided tutorial: place 8 racks, see why they cannot power on, add the support, power on (2026-09-17).
