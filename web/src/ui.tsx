@@ -23,7 +23,7 @@ import {BANDS, MAINT_RANGE, YEAR_OPTIONS, ownership} from './ownership.ts';
 import type {OwnershipInputs} from './ownership.ts';
 import {scaleRefs} from './scale.ts';
 import {GRID, keyOf, nearest, FEEDS} from './grid.ts';
-import {blockingReasons, canFail, singlePointsOfFailure} from './redundancy.ts';
+import {canFail, singlePointsOfFailure} from './redundancy.ts';
 import {state, snapshot as snapshotLayout} from './state.ts';
 import {PANEL_MODES} from './state.ts';
 import type {Notice, PanelMode} from './state.ts';
@@ -179,10 +179,19 @@ function StageOverlay({model}: {model: HallModel}){
 
 // The hall's state in a few words, shared by the verdict on the 3D view and the panel bar on narrow screens
 function hallStatus(model: HallModel): [text: string, cls: 'warn' | 'ok' | 'bad']{
-  const s = model.totals;
-  const problems = [...s.issues, ...model.perDevice].filter(i => i.lvl === 'bad').length;
-  return !s.it ? [tr('barEmpty'), 'warn'] : state.powered ? [tr('barPowered'), 'ok']
-    : model.blocking ? [tr('barBlocked', {n: Math.max(problems, 1)}), 'bad'] : [tr('barReady'), 'ok'];
+  if (model.blocking) return [tr(state.powered ? 'barPoweredAlert' : 'barBlocked', {n: model.reasons.length}), 'bad'];
+  if (!model.totals.it) return [tr(state.powered ? 'barPoweredIdle' : 'barEmpty'), 'warn'];
+  return [tr(state.powered ? 'barPowered' : 'barReady'), 'ok'];
+}
+
+// A drill or phase filter can leave a running hall short of capacity or without any active IT load.
+function canTogglePower(model: HallModel): boolean{
+  return state.powered || (model.totals.it > 0 && !model.blocking);
+}
+
+function powerButtonClass(model: HallModel){
+  if (!state.powered) return undefined;
+  return model.blocking ? 'on bad' : 'on';
 }
 
 // Verdict on the 3D view (wide screens; CSS hides it on narrow ones, which have the panel bar): whether the hall can power
@@ -191,8 +200,8 @@ function hallStatus(model: HallModel): [text: string, cls: 'warn' | 'ok' | 'bad'
 const VERDICT_REASONS = 4;
 function Verdict({model}: {model: HallModel}){
   const [text, cls] = hallStatus(model);
-  const reasons = cls === 'bad' ? blockingReasons(model.active, CAT, state.utility) : [];
-  const canPower = model.totals.it > 0 && (!model.blocking || state.powered);
+  const {reasons} = model;
+  const canPower = canTogglePower(model);
   return (
     <div id="verdict" className={cls} role="group" aria-label={tr('hCheck')}>
       <strong id="verdictStatus">{text}</strong>
@@ -204,7 +213,7 @@ function Verdict({model}: {model: HallModel}){
       )}
       {(canPower || cls === 'bad') && (
         <div className="row">
-          {canPower && <button type="button" id="stagePower" className={state.powered ? 'on' : undefined} onClick={() => actions.togglePower()}>{tr(state.powered ? 'verdictPowerOff' : 'powerOn')}</button>}
+          {canPower && <button type="button" id="stagePower" className={powerButtonClass(model)} onClick={() => actions.togglePower()}>{tr(state.powered ? 'verdictPowerOff' : 'powerOn')}</button>}
           {cls === 'bad' && <button type="button" className="link" id="verdictFix" onClick={() => scrollPanelTo('#issues')}>{tr('verdictFix')}</button>}
         </div>
       )}
@@ -262,7 +271,10 @@ function PanelBar({model}: {model: HallModel}){
   const [text, cls] = hallStatus(model);
   return (
     <div id="panelBar">
-      <span id="panelStatus" className={cls}>{text}</span>
+      <span id="panelStatus" className={cls}>
+        {text}
+        {state.powered && model.blocking && <small>{reasonText(model.reasons[0])}</small>}
+      </span>
       <button type="button" id="panelToggle" aria-expanded={!collapsed} onClick={() => actions.togglePanel()}>{tr(collapsed ? 'panelShow' : 'panelHide')}</button>
     </div>
   );
@@ -481,7 +493,7 @@ function Capacity({model}: {model: HallModel}){
       </div>
       <ul className="issues" id="issues" aria-live="polite">
         {!s.it
-          ? <li className="warn">{tr('issueEmpty')}</li>
+          ? <li className="warn">{tr(state.powered ? 'barPoweredIdle' : 'issueEmpty')}</li>
           : <>
             {issues.map((i, n) => <li key={n} className={i.lvl}>{i.txt}</li>)}
             {!model.blocking && <li className="ok">{tr('issueOk')}</li>}
@@ -489,7 +501,7 @@ function Capacity({model}: {model: HallModel}){
       </ul>
       <Repair model={model} />
       {/* After power-on, a failure drill that breaks the checks still allows powering off */}
-      <button id="power" type="button" className={state.powered ? 'on' : undefined} disabled={!s.it || (model.blocking && !state.powered)} onClick={() => actions.togglePower()}>
+      <button id="power" type="button" className={powerButtonClass(model)} disabled={!canTogglePower(model)} onClick={() => actions.togglePower()}>
         {tr(state.powered ? 'powerOff' : 'powerOn')}
       </button>
     </>
@@ -1085,7 +1097,7 @@ const SCEN_TITLE = {powerOn: 'scenPowerOnTitle', sameFeed: 'scenSameFeedTitle', 
 const SCEN_GOAL = {powerOn: 'scenPowerOnGoal', sameFeed: 'scenSameFeedGoal', redundancy: 'scenRedundancyGoal', phases: 'scenPhasesGoal'} as const;
 
 function conclusion(id: ScenarioId, model: HallModel): string{
-  const r = scenarioResult(model.active, CAT, state.utility);
+  const r = scenarioResult(id === 'phases' ? model.all : model.active, CAT, state.utility);
   if (id === 'powerOn') return tr('scenPowerOnDone', {gpus: r.gpus.toLocaleString(), support: r.support, pue: r.pue});
   if (id === 'redundancy') return tr('scenRedundancyDone', {cdu: r.cdu, rpp: r.rpp, crah: r.crah, ib: r.ib});
   if (id === 'phases') return tr('scenPhasesDone', {racks: r.racks});

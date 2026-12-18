@@ -81,6 +81,46 @@ test('failure drill: failing a CDU breaks liquid cooling, restore brings it back
   await expect(page.locator('#issues')).toContainText('All checks pass');
 });
 
+test('a running hall shows a CDU failure until recovery and can power off during the drill', async ({page}) => {
+  const errors = await openApp(page);
+  await page.locator('#stagePower').click();
+  await clickTop(page, 5, 5);
+  await page.keyboard.press('f');
+  await expect(page.locator('#verdict')).toHaveClass('bad');
+  await expect(page.locator('#verdictStatus')).toHaveText('Powered on · 1 capacity issue');
+  await expect(page.locator('#verdictReasons li')).toHaveText(['liquid cooling short']);
+  await expect(page.locator('#stagePower')).toHaveText('Power off');
+  await page.keyboard.press('f');
+  await expect(page.locator('#verdictStatus')).toHaveText('Powered on');
+  await expect(page.locator('#verdict')).toHaveClass('ok');
+  await expect(page.locator('#verdictReasons')).toHaveCount(0);
+  await page.keyboard.press('f');
+  await page.locator('#stagePower').click();
+  await expect(page.locator('#verdictStatus')).toHaveText('Cannot power on: 1 problem');
+  await expect(page.locator('#power')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('an earlier phase shows the network shortfall while powered on @mobile', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh#layout=3,2,gb200:3.3,cdu:3.5,rpp:4.5,crah:5.5,ib:6.5,@2:6.5');
+  await page.locator('#power').tap();
+  await openMode(page, 'design');
+  const first = page.locator('#viewPhase button[data-phase="1"]');
+  await first.tap();
+  const status = page.locator('#panelStatus');
+  await expect(status).toHaveClass('bad');
+  await expect(status).toContainText('已通电 · 1 项容量告警');
+  await expect(status).toContainText('网络端口不足');
+  await page.locator('#viewPhase button[data-phase="all"]').tap();
+  await expect(status).toHaveClass('ok');
+  await expect(status).toHaveText('已通电');
+  await first.tap();
+  await page.locator('#power').tap();
+  await expect(status).toHaveText('不能通电：1 个问题');
+  await expect(page.locator('#power')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test('manual supply assignment is written to the share link', async ({page}) => {
   await openApp(page);
   await clickTop(page, 6, 3);
@@ -269,6 +309,17 @@ test('scenario: fix the bare rack row, power on, and read the conclusion', async
   await page.locator('#power').click();
   await expect(page.locator('#scenario')).toHaveAttribute('data-done', 'true');
   await expect(page.locator('#scenario')).toContainText('Powered on: 576 GPUs');
+  await expect(page.locator('#scenarioShare')).toBeVisible();
+  await page.locator('#undo').click();
+  await expect(page.locator('#scenario')).not.toHaveAttribute('data-done', 'true');
+  await expect(page.locator('#scenario')).not.toContainText('Powered on');
+  await expect(page.locator('#scenarioShare')).toHaveCount(0);
+  await page.locator('#redo').click();
+  await expect(page.locator('#scenarioShare')).toHaveCount(0);
+  await page.locator('#stagePower').click();
+  await expect(page.locator('#scenarioShare')).toBeVisible();
+  await page.locator('#stagePower').click();
+  await expect(page.locator('#scenarioShare')).toHaveCount(0);
   await page.locator('#scenarioExit').click();
   await expect(page.locator('#scenario')).toHaveCount(0);
   expect(errors).toEqual([]);

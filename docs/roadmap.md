@@ -16,8 +16,6 @@ The 2026-12-18 review identified the following open items. Fix the interactions 
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| High | Show capacity alerts while powered on | After power-on, fail a CDU or switch to a phase with a shortfall. Both the main view and mobile status bar show the shortfall, and power-off remains available. Restoring capacity clears the alert. |
-| High | Keep scenario conclusions current | Undoing a repair after the power-on lesson updates the conclusion and share action to match the layout. Meeting the goal again counts only once per attempt. |
 | High | Handle input while 3D loads | On a slow connection, selecting a device or preset before the scene is ready causes no errors or lost drafts. Offer a retry if loading fails. |
 | High | Track freshness per field | Use each source's `supports` and `checked` to track power, liquid share, price and other fields separately. Updating rack contents leaves the power check date unchanged. Run `npm run catalog-check` weekly and list fields overdue by the 90-day rule. |
 | High | Recheck the catalog | Start with CDUs, in-row coolers, RPPs and storage racks, then verify power, liquid share and price for all eight GPU rack types. Keep sources, ranges and labels for official figures, reports and estimates. |
@@ -56,6 +54,8 @@ Start with local design management and mobile teaching, then tackle budget plann
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ Capacity alerts while powered on. Desktop and mobile show shortfalls during drills and phase changes, keep power-off available and clear the alert on recovery (2026-12-18).
+- ✅ Scenario conclusions and sharing follow the current hall after undo, redo and power changes. Only the first completion per attempt counts (2026-12-18).
 - ✅ Guided tutorial: place 8 racks, see why they cannot power on, add the support, power on (2026-09-17).
 - ✅ Scenario library: four short lessons with a goal, a starting hall, a completion condition and a conclusion (2026-09-18).
 - ✅ Methodology dialog: the five checks, the per-device check, the PUE formula and its coefficients, prices and energy, the limits of the planning estimates, and every catalog note (2026-09-18).

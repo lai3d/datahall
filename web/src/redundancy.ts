@@ -1,6 +1,8 @@
 // Failure drills and N+1 redundancy checks. Pure functions, no DOM dependency.
 // Failed devices are removed from the computation: they provide no capacity and draw no power; remaining devices are reassigned to the nearest unit via supplyLinks.
 import {compute, over} from './sim.ts';
+import type {Totals} from './sim.ts';
+import type {Loads} from './supply.ts';
 import {supplyLoads, reportedOverloads} from './supply.ts';
 import type {Catalog, CatalogItem, Item} from './types.ts';
 
@@ -13,14 +15,17 @@ export const canFail = (t: CatalogItem | undefined): boolean => !!(t && (t.liqCo
 // Reasons for failing the capacity check, one-to-one with the UI's "cannot power on" conditions:
 // {kind: 'dist' | 'liquid' | 'air' | 'network' | 'utility'} or {kind: 'overload', item}
 export function blockingReasons<T extends Item>(list: T[], CAT: Catalog, utility: number): Reason<T>[]{
-  const s = compute(list, CAT, utility);
+  return capacityReasons(compute(list, CAT, utility), supplyLoads(list, CAT), utility);
+}
+
+// The live hall already has totals and per-device loads. Use the same reasons for both status displays.
+export function capacityReasons<T extends Item>(s: Totals, loads: Loads<T>, utility: number): Reason<T>[]{
   const reasons: Reason<T>[] = [];
   if (over(s.it, s.dist)) reasons.push({kind: 'dist'});
   if (over(s.liqHeat, s.liqCap)) reasons.push({kind: 'liquid'});
   if (over(s.airHeat, s.airCap)) reasons.push({kind: 'air'});
   if (s.gpus > s.ports) reasons.push({kind: 'network'});
   if (over(s.facility, utility * 1000)) reasons.push({kind: 'utility'});
-  const loads = supplyLoads(list, CAT);
   for (const kind of ['cdu', 'rpp'] as const) reportedOverloads(loads, s, kind).forEach(([item]) => reasons.push({kind: 'overload', item}));
   return reasons;
 }

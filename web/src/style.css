@@ -121,6 +121,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .issues li.ok{border-color:var(--ok)}
 #power{width:100%;margin-top:10px;padding:10px;font-weight:700;font-size:16px;border-color:var(--gpu)}
 #power.on{background:var(--gpu);color:#0b1200}
+#power.on.bad,#stagePower.on.bad{background:var(--panel);border-color:var(--bad);color:var(--bad)}
 .info{font-size:14px;border:1px solid var(--line);border-radius:6px;padding:10px;margin-top:4px}
 .info table{width:100%;border-collapse:collapse;margin:6px 0}
 .info td{padding:2px 0}
@@ -219,6 +220,8 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
   #panelBar{display:flex;position:sticky;top:-12px;z-index:3;align-items:center;justify-content:space-between;gap:8px;
     margin:-12px -14px 10px;padding:6px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
   #panelStatus{font-size:14px;font-weight:600;padding-left:8px;border-left:3px solid var(--warn)}
+  #panelStatus small{display:block;font-size:13px;font-weight:500}
+  #panelStatus small::first-letter{text-transform:uppercase}
   #panelStatus.ok{border-color:var(--ok)}
   #panelStatus.bad{border-color:var(--bad)}
   #panelToggle{padding:4px 10px;font-size:13px}
