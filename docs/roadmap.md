@@ -8,19 +8,13 @@ DataHall helps people understand how AI data halls work and explore early design
 
 - **Teaching** — Within five minutes, a first-time visitor can explain why a hall cannot power on, fix it and see how a failure affects capacity.
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
-- **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
+- **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (sharing metrics)
+## Now (panel performance and maintenance)
 
-Distinguish copying a link, opening a shared layout and reloading the page. Exclude reloads from new share opens and keep old links working.
+Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
-
-## Next (Q1 2027 candidates)
-
-| Work | Expected outcome |
-| --- | --- |
-| Panel performance and maintenance | Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after. |
 
 ## Later (directions)
 
@@ -75,6 +69,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
 
 **Reach and craft**
+- ✅ Sharing metrics distinguish copies, opens and reloads. Older links still open, and restoring a draft or traversing browser history adds no new share opens (2026-12-18).
 - ✅ The editor waits for the first 3D frame before enabling edits or saving the layout. Language, theme and help remain available while loading. If loading or rendering fails at startup, retry reloads the current URL and preserves the local draft (2026-12-18).
 - ✅ First screen (review of 2026-11-16): a first visit lands on a row of racks that cannot power on, the 3D view carries the verdict, the reasons and the power button, powering on turns the hall lights down, devices are named on hover, a loaded hall is framed by the camera, and there is a dark theme switch. The web font is self-hosted, so the page loads nothing from another origin before it paints (2026-11-16).
 - ✅ Panel groups: the builder (feed, devices, checks, details) stays on top, and the rest sits in three tabs, Learn (scenarios, examples, rack comparison), Design (goal, growth plan, energy and cost, back-end fabric) and Drill (failure drill, N+1); a scenario opens the tab with the tools it needs (2026-09-22).
