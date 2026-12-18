@@ -30,7 +30,8 @@ export function pinFromLink(text: string){
   const hash = text.includes('#') ? text.slice(text.indexOf('#')) : '#' + text;
   const d = decodeLayout(hash.trim(), CAT, GRID);
   if (!d || !d.list.length){ state.ui.designs = {text: tr('designsLinkBad'), warnings: d?.warnings ?? []}; notify(); return; }
-  setPinned({layout: {u: d.u, list: d.list}, at: stamp(), from: 'link'});
-  state.ui.designs = {text: tr('designsLinkPinned', {n: d.list.length}), warnings: d.warnings};
+  const {warnings, ...layout} = d;
+  setPinned({layout, at: stamp(), from: 'link'});
+  state.ui.designs = {text: tr('designsLinkPinned', {n: d.list.length}), warnings};
   notify();
 }

@@ -1,4 +1,5 @@
 // Pure editing helpers: cells for row placement, layout comparison, undo history. No DOM or three dependency
+import {sameFabric} from './fabric.ts';
 import {keyOf} from './grid.ts';
 import type {Entry, EntryProps, Feeds, Item, Layout, Pos} from './types.ts';
 
@@ -39,9 +40,9 @@ export function toEntry(it: Item): Entry{
 // occupied: a collection with has(key) (state.items or a Set)
 export const freeCells = (cells: Pos[], occupied: {has(key: string): boolean}): Pos[] => cells.filter(c => !occupied.has(keyOf(c.x, c.z)));
 
-// Whether layouts {u, list} are equal, regardless of device order
+// Whether layouts are equal, regardless of device order
 const canonical = (p: Layout): string => JSON.stringify([p.u, p.list.map(e => JSON.stringify(toEntry(toItem(e)))).sort()]);
-export const sameLayout = (a: Layout, b: Layout): boolean => canonical(a) === canonical(b);
+export const sameLayout = (a: Layout, b: Layout): boolean => sameFabric(a.fabric, b.fabric) && canonical(a) === canonical(b);
 
 // Move the same edit between stacks so undo and redo restore exactly the fields that edit changed.
 export interface History<T>{

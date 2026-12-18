@@ -3,7 +3,7 @@
 // Supports schema 0.1 (custom attributes) and 0.2–0.3 (applied API schemas), as well as files re-saved by usdview, usdcat or Omniverse.
 import {parseUsda, UsdaSyntaxError} from './usda-parser.ts';
 import {keyOf, FEEDS, supplyLinks} from './grid.ts';
-import {OVERSUBSCRIPTION, type FabricOptions} from './fabric.ts';
+import {isFabricOptions, type FabricOptions} from './fabric.ts';
 import {MAX_PHASE} from './growth.ts';
 import {CATALOG_VERSION} from './catalog.ts';
 import {setFeed} from './feeds.ts';
@@ -151,8 +151,9 @@ export function importUsda(text: string, CAT: Catalog, GRID: Grid): ImportResult
   const oversubscription = valueOf(hall, 'dchall:fabricOversubscription');
   const rail = valueOf(hall, 'dchall:fabricRailOptimized');
   const result: ImportResult = {u: utility, list, warnings, skipped};
-  if (OVERSUBSCRIPTION.includes(oversubscription) && (typeof rail === 'boolean' || rail === 0 || rail === 1)){
-    result.fabric = {oversubscription, railOptimized: !!rail};
+  const fabric = {oversubscription, railOptimized: rail === 0 || rail === 1 ? !!rail : rail};
+  if (isFabricOptions(fabric)){
+    result.fabric = fabric;
   } else if (oversubscription !== undefined || rail !== undefined){
     warn(tr('usdFabricInvalid'));
   }

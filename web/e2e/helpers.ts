@@ -49,7 +49,7 @@ export async function clickCell(page: Page, x: number, z: number, y = 0): Promis
 // Rack tops are at about 2.2 m; clicking just below the top picks that rack rather than one in front of it
 export const clickTop = (page: Page, x: number, z: number) => clickCell(page, x, z, 2.15);
 
-// Decode the layout part of the #layout= hash into "type@x,z" strings, plus the manual feed and phase
+// Decode the layout part of the #layout= hash into "type@x,z" strings, plus the manual feed, phase and network
 // groups as raw strings. Independent of the app's own decoder on purpose.
 export async function layout(page: Page): Promise<{version: number; utility: number; items: string[]; extra: string[]}>{
   const hash = await page.evaluate(() => location.hash);

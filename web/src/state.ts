@@ -5,7 +5,7 @@ import type {Item, Layout, Pos} from './types.ts';
 import {DEFAULT_LOAD, DEFAULT_PRICE} from './energy.ts';
 import type {EnergyInputs} from './energy.ts';
 import {DEFAULT_MAINT, DEFAULT_YEARS} from './ownership.ts';
-import {DEFAULT_FABRIC} from './fabric.ts';
+import {DEFAULT_FABRIC, sameFabric} from './fabric.ts';
 import type {FabricOptions} from './fabric.ts';
 import type {OwnershipInputs} from './ownership.ts';
 import type {GoalLimit} from './goal.ts';
@@ -69,7 +69,7 @@ export interface AppState {
   scenario: {id: ScenarioId; done: boolean; reported: boolean} | null;   // the scenario being played (scenarios.ts)
   energy: EnergyInputs;      // annual energy estimate inputs; view state, kept in localStorage, not in the layout or share links
   ownership: OwnershipInputs;   // ownership estimate inputs (years, maintenance); view state like energy
-  fabric: FabricOptions;     // back-end options exported with USD and layout.json, omitted from share links and localStorage
+  fabric: FabricOptions;     // back-end options shared with the design
   ui: UiState;
 }
 
@@ -103,5 +103,8 @@ export const inView = (it: {phase?: number}): boolean => state.viewPhase === nul
 export const isActive = (key: string, it: {phase?: number}): boolean => !state.failed.has(key) && inView(it);
 
 export const itemList = (): Item[] => [...state.items.values()].map(i => toItem(toEntry(i)));
-// Layout snapshot {u, list: [[type, x, z, props?], ...]}; entry format: see entryProps in edit.ts
-export const snapshot = (): Layout => ({u: state.utility, list: [...state.items.values()].map(toEntry)});
+// Omit the default settings so old drafts and links keep their original shape.
+export const snapshot = (): Layout => ({
+  u: state.utility, list: [...state.items.values()].map(toEntry),
+  ...(!sameFabric(state.fabric) && {fabric: {...state.fabric}}),
+});

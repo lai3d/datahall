@@ -1,6 +1,7 @@
 // Named snapshots live outside the autosaved draft and the comparison pin. Each design
 // has its own key so a write cannot replace the rest of the library.
 import {CAT} from './catalog.ts';
+import {isFabricOptions} from './fabric.ts';
 import {GRID} from './grid.ts';
 import {parseSavedLayout} from './layout.ts';
 import {sameLayout} from './edit.ts';
@@ -42,6 +43,7 @@ function parseDesign(id: string, raw: string): SavedDesign | null{
       const layout = parseSavedLayout(JSON.stringify(v.layout), CAT, GRID);
       // Never let recovery silently remove a device or alter a saved version.
       if (!layout || layout.u !== v.layout.u || JSON.stringify(layout.list) !== JSON.stringify(v.layout.list)) return null;
+      if (v.layout.fabric !== undefined && !isFabricOptions(v.layout.fabric)) return null;
       versions.push({at: v.at, layout});
     }
     return {id, name: data.name, versions, raw};

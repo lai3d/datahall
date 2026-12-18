@@ -96,3 +96,15 @@ describe('local design library', () => {
     expect(append()).toEqual({ok: false, error: 'libraryWriteFailed'});
   });
 });
+
+it('keeps versions that differ only in network settings and rejects corrupt settings', () => {
+  const design = save('Rubin', PRESETS.rubin);
+  const fabric = {railOptimized: false, oversubscription: 2};
+  const layout = {...PRESETS.rubin, fabric};
+  expect(changeLibrary({kind: 'append', design, layout}).ok).toBe(true);
+  const [saved] = readLibrary().designs;
+  expect(saved.versions.map(v => v.layout.fabric)).toEqual([undefined, fabric]);
+  expect(changeLibrary({kind: 'append', design: saved, layout})).toEqual({ok: false, error: 'libraryUnchanged'});
+  localStorage.setItem(LIBRARY_PREFIX + saved.id, saved.raw.replace('"oversubscription":2', '"oversubscription":9'));
+  expect(readLibrary().skipped).toBe(1);
+});
