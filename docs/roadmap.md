@@ -10,19 +10,18 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (mobile diagnostics)
+## Now (plan from a budget)
 
-Expand the status bar to see why power-on is blocked, the size of each shortfall and one-click repair suggestions. Power on directly after a successful repair.
+Given a hardware budget, utility feed and available cells, generate layouts that pass capacity checks. Compare GB300 and Vera Rubin by GPU count, hardware spend and three-year ownership cost, and explain the limiting constraint.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Next (Q1 2027 candidates)
 
-After mobile diagnostics, tackle budget planning. Develop the power and cooling models separately, starting with power.
+Develop the power and cooling models separately, starting with power.
 
 | Work | Expected outcome |
 | --- | --- |
-| Plan from a budget | Given a hardware budget, utility feed and available cells, generate layouts that pass capacity checks. Compare GB300 and Vera Rubin by GPU count, hardware spend and three-year ownership cost, and explain the limiting constraint. |
 | Parameter uncertainty | For upcoming racks, use sourced power and price ranges to show how different assumptions change GPU counts and costs. |
 | Power chain | Show load and spare capacity from the utility through transformers, switchgear, UPS and PDUs to racks. Fail one A/B feed and explain whether the remaining path can carry the load and what 2N means. |
 | Liquid cooling loops | Distinguish facility and equipment loops, show how supply and return temperatures and flow affect cooling capacity, and highlight bottlenecks in the diagram. |
@@ -31,6 +30,7 @@ After mobile diagnostics, tackle budget planning. Develop the power and cooling 
 
 ## Later (directions)
 
+- Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
 - Dynamic failure drills. Use the power and cooling models to show load transfers, overloads and cascading effects step by step. Let users restore equipment and compare the hall before and after failure.
 - Back-end fabric. Keep Quantum-X800 InfiniBand planning and port counts for the power-on check for now. Later work covers switch and link failure drills, N+1, leaf and spine links in 3D, and fabric data in `layout.json`, USD, share links and growth plans.
 - Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
