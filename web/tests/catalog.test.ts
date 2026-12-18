@@ -2,7 +2,7 @@
 import {describe, expect, it} from 'vitest';
 import Ajv2020 from 'ajv/dist/2020.js';
 import {readFileSync} from 'node:fs';
-import {CABLES, CATALOG, CATALOG_VERSION} from '../src/catalog.ts';
+import {CABLES, CAT, CATALOG, CATALOG_VERSION} from '../src/catalog.ts';
 import type {ItemField, RangeField} from '../src/types.ts';
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -38,6 +38,22 @@ describe('catalog', () => {
       }
     });
   }
+
+  // Keep the conversions in docs/catalog-review-2026-12-18.md in sync with the per-placement values.
+  it('converts equipment inputs to rack and cooling unit totals', () => {
+    expect(CAT.stor.kw).toBe(Math.round(7 * 2.5 + 2 * 0.31));
+    expect(CAT.cdu.ovh).toBeCloseTo(CAT.cdu.liqCool! * 9 / 600);
+    expect(CAT.crah.airCool).toBe(2 * 60);
+    expect(CAT.crah.ovh).toBeCloseTo(2 * 3.3 + 2.4);
+    const kw = Math.sqrt(3) * 415 * 1200 * 0.95 / 1000;
+    expect(CAT.rpp.dist).toBe(Math.round(kw / 100) * 100);
+  });
+
+  it('expresses the in-row price range in millions of dollars for a pair', () => {
+    const [low, high] = CAT.crah.ranges!.cap!;
+    expect(low * 1e6).toBeCloseTo(Math.round(2 * 28179.99));
+    expect(high * 1e6).toBeCloseTo(2 * 43775);
+  });
 
   // Back-end fabric: every GPU rack says whether its fabric is modeled; a modeled one needs its NIC figures and a switch at its speed
   it('GPU racks declare their back-end fabric', () => {
