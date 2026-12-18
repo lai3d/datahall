@@ -1,0 +1,72 @@
+import {expect, test} from '@playwright/test';
+import {clickTop, openApp, openMode} from './helpers.ts';
+
+test('the cooling diagram separates the two water loops and preserves the active hall', async ({page}) => {
+  const errors = await openApp(page);
+  await openMode(page, 'drill');
+  const draft = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
+  const before = await draft();
+  const status = page.locator('#coolStatus');
+  const facility = page.locator('#coolDiagram [data-side="facility"]');
+  const equipment = page.locator('#coolDiagram [data-side="equipment"]');
+  await expect(status).toContainText('Can remove 850 of 850 kW');
+  await expect(facility).toContainText('1254 kW');
+  await expect(equipment).toContainText('1045 kW');
+  await expect(equipment).toContainText('20.34 L/s');
+  await page.locator('#cool-equipment-flow').fill('10');
+  await expect(status).toContainText('432 kW short');
+  await expect(equipment).toHaveAttribute('data-short', 'true');
+  await expect(facility).toHaveAttribute('data-short', 'false');
+  await page.locator('#cool-facility-flow').fill('0');
+  await expect(status).toContainText('Can remove 0 of 850 kW');
+  await expect(facility).toHaveAttribute('data-short', 'true');
+  await expect(page.locator('#issues')).toContainText('All checks pass');
+  await expect(page.locator('#power')).toBeEnabled();
+  await openMode(page, 'design');
+  await openMode(page, 'drill');
+  await expect(page.locator('#cool-facility-flow')).toHaveValue('0');
+  await page.locator('#coolReset').click();
+  await expect(status).toHaveAttribute('data-pass', 'true');
+  expect(await draft()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('temperature limits are validated and both ends of the CDU are explained in Chinese', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh');
+  await openMode(page, 'drill');
+  const panel = page.locator('#coolingLoops');
+  const supply = page.locator('#cool-facility-supply');
+  const limit = page.locator('#cool-facility-returnLimit');
+  await limit.fill('');
+  await expect(panel.locator('[role="alert"]')).toBeVisible();
+  await expect(page.locator('#coolDiagram')).toHaveCount(0);
+  await limit.fill('20');
+  await expect(panel.locator('[role="alert"]')).toContainText('回水上限须高于供水温度');
+  await limit.fill('38');
+  await expect(panel.locator('figcaption')).toContainText('设施侧回水上限降至 32°C');
+  await supply.fill('23');
+  await expect(panel.locator('[data-side="cdu"]')).toHaveAttribute('data-short', 'true');
+  await expect(page.locator('#coolStatus')).toContainText('缺口 850 kW');
+  await supply.fill('22');
+  await expect(page.locator('#coolStatus')).toContainText('液冷能力充足');
+  expect(await panel.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('cooling follows CDU failures, recovery and the selected deployment phase', async ({page}) => {
+  const errors = await openApp(page);
+  await openMode(page, 'drill');
+  await clickTop(page, 5, 5);
+  await page.locator('#failToggle').click();
+  await expect(page.locator('#coolStatus')).toContainText('50 kW short');
+  await expect(page.locator('#coolDiagram [data-side="cdu"]')).toContainText('R06_C05 · 50 kW short');
+  await page.locator('#drillRestoreAll').click();
+  await expect(page.locator('#coolStatus')).toHaveAttribute('data-pass', 'true');
+  await openMode(page, 'design');
+  await clickTop(page, 6, 3);
+  await page.locator('#itemPhase').selectOption('2');
+  await page.locator('#growth tbody tr[data-phase="1"]').click();
+  await openMode(page, 'drill');
+  await expect(page.locator('#coolStatus')).toContainText('Can remove 743.75 of 743.75 kW');
+  expect(errors).toEqual([]);
+});

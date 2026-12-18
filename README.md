@@ -23,6 +23,7 @@ The builder (utility feed, devices, capacity check, device details) is always on
 - **Manual supply assignment.** Racks connect to the nearest CDU and RPP by default. You can pick a different one per rack, or select a CDU or RPP and click the racks it should feed. The choice is kept in USD, layout.json and share links.
 - **Growth plan.** Put devices into deployment phases. A phase table checks everything built up to each phase, you can view the hall as of any phase, and a headroom estimate shows how many more racks fit before power, cooling or ports run out.
 - **A/B power chain.** Under Drill, compare both paths with running A or B alone. Follow demand and spare kW through the shared utility, transformers, switchgear, UPS, PDUs and RPPs. Expand the RPP list to trace each rack. Blank stage capacities follow the utility rating as a teaching assumption. Try reducing one UPS to see which transfer direction fails. This exercise uses the current phase and equipment failures and leaves the basic power-on check, layout and exports unchanged.
+- **Liquid cooling loops.** Under Drill, change supply temperatures, return limits and available flow on the facility and equipment sides. Follow the diagram from rack cold plates through the active CDUs to the facility plant. It highlights flow limits, temperature conflicts and individual CDU overloads. The exercise follows device failures and phase selection without changing the basic power-on check.
 - **Failure drill.** Mark a CDU, RPP, in-row cooler or IB switch rack as failed and watch its load move to the nearest working unit. An N+1 check lists every device whose single failure would break the hall.
 - **Guided tutorial.** First-time visitors can build a small GB200 hall step by step and learn why it cannot power on until power distribution, cooling and networking are added.
 - **Editing.** Drag a device to move it, place a whole row with two clicks, and undo or redo any change (⌘Z / Ctrl+Z, ⇧⌘Z / Ctrl+Y). Delete removes the selected device.
@@ -61,6 +62,14 @@ The [Uptime Institute explanation of 2N](https://journal.uptimeinstitute.com/sur
 The exercise alternates placed RPPs between A and B in phase, row and column order. Failed RPPs retain their slots. A rack uses its assigned RPP on that path if available, otherwise the nearest working RPP on that path. Two connected paths split the load equally. A single connected path takes all demand. Utility, transformers and switchgear include facility overhead. UPS, PDUs and RPPs carry IT demand. Each path must meet every stage rating and every individual panel limit.
 
 In the 2 MW GB200 example each path carries 514 kW of IT demand. Take A offline and B needs 1,028 kW from an 800 kW RPP, leaving a 228 kW shortfall. The N+1 example has three RPPs. It can tolerate any one unit failing, but the path with a single panel cannot carry the entire hall alone.
+
+### Liquid cooling exercise assumptions
+
+The [ASHRAE description of liquid cooling](https://handbook.ashrae.org/Handbooks/A23/IP/A23_Ch20/a23_ch20_ip.aspx) separates the equipment circuit from the facility water circuit at the CDU. The exercise models both as water with a density of 1 kg/L and a [specific heat of 4.18 kJ/(kg·K)](https://engineering.purdue.edu/ME200/files/homework/HW32/ME200-Spring2020-HW32-web.html). Each loop can carry about **4.18 × flow (L/s) × temperature rise (°C)** in kW. Flow is an adjustable whole-hall maximum. Required flow assumes the largest permitted temperature rise.
+
+The example starts with 20–30°C and 30 L/s on the facility side and 26–36°C and 25 L/s on the equipment side. These are illustrative settings. For this exercise we assume a minimum 4°C separation at both ends of a counterflow exchanger. The [CDU catalog review](docs/catalog-review-2026-12-18.md) gives the context for the 4°C reference. If the equipment supply is too cold relative to the facility supply, the requested operating point is infeasible. The facility return can rise only to the lower of its own limit and the equipment return limit minus 4°C.
+
+The same heat crosses both loops. The removable load is the smallest of the two loop capacities and the heat each active CDU can accept from its assigned racks, summed across CDUs. The 2 MW GB200 example needs 850 kW of liquid cooling. Reducing equipment flow to 10 L/s with a 10°C rise limits removal to 418 kW. This steady-state estimate omits pump heat, pressure loss, plant capacity, condensation and transient behavior. It cannot establish safe equipment operating limits.
 
 ## Tech stack
 
