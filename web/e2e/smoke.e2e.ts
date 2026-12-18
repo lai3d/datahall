@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {CABLES, CATALOG} from '../src/catalog.ts';
 import {cellPoint, clickCell, clickTop, layout, openApp, openMode} from './helpers.ts';
 
 // The hall openApp starts from: the GB200 preset (8 racks in row 3, facilities in row 5), utility 2 MW, as a saved layout
@@ -227,10 +228,12 @@ test('methodology dialog opens from the header and from section links, and close
   await expect(dialog.locator('#m-pue .formula')).toContainText('liquid-cooled heat × 0.08 + air-cooled heat × 0.30 + IT × 0.05');
   await expect(dialog.locator('#m-checks')).toContainText('800 kW each');
   await expect(dialog.locator('#m-devices li[data-t="vr200"]')).toContainText('Vera Rubin NVL72');
-  // Every device lists its sources, with links for everything that is not this project's own estimate
-  await expect(dialog.locator('#m-devices li[data-t="vr200"] .sources a')).toHaveCount(5);
-  // Cable classes of the back-end fabric carry their sources too
-  await expect(dialog.locator('#m-fabric li[data-cable="dr4"] .sources a')).toHaveCount(2);
+  // Compare actual URLs for every device and cable, including entries with unlinked estimates.
+  const sources = await dialog.locator('#m-devices li[data-t], #m-fabric li[data-cable]').evaluateAll(rows =>
+    Object.fromEntries(rows.map(row => [row.getAttribute('data-t') ?? row.getAttribute('data-cable'),
+      Array.from(row.querySelectorAll('.sources a'), a => a.getAttribute('href'))])));
+  expect(sources).toEqual(Object.fromEntries([...CATALOG, ...CABLES].map(t =>
+    [t.id, t.sources.flatMap(s => s.url ? [s.url] : [])])));
   await expect(dialog.locator('#m-devices li[data-t="vr200"] .sources')).toContainText('range in sources: power 187–227 kW, estimated price $5–7M');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
