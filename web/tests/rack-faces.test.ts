@@ -15,10 +15,17 @@ describe('rack fronts from documented parts', () => {
     expect(count(partsStack(CATALOG.find(t => t.id === 'vr200')!.parts!), 'psu')).toBe(4);
   });
 
+  it('Helios uses six scale-up switch trays and eight power shelves', () => {
+    const s = partsStack(CATALOG.find(t => t.id === 'helios')!.parts!);
+    expect(count(s, 'compute')).toBe(18);
+    expect(count(s, 'switch')).toBe(6);
+    expect(count(s, 'psu')).toBe(8);
+  });
+
   it('every rack with parts draws one unit per documented unit', () => {
-    for (const t of CATALOG.filter(t => t.parts && !t.parts.some(p => p.kind === 'nvswitch'))){
+    for (const t of CATALOG.filter(t => t.parts)){
       const s = partsStack(t.parts!);
-      const drawn = count(s, 'grill') + count(s, 'ports') + (t.parts!.some(p => p.kind === 'npunode') ? count(s, 'compute') : 0);
+      const drawn = ['grill', 'ports', 'compute', 'switch', 'psu'].reduce((sum, kind) => sum + count(s, kind), 0);
       expect(drawn, t.id).toBe(t.parts!.reduce((n, p) => n + p.n, 0));
     }
   });

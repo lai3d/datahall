@@ -540,10 +540,10 @@
       "h": 2.6,
       "fabric": "unsourced",
       "future": true,
-      "note": "Kyber 机柜，每柜 144 颗 Rubin Ultra GPU（按封装计；NVL576 现在指 8 个 72 GPU 机柜组成的 NVLink 域），全液冷，需要 800 VDC 供电。约 600 kW 是 GTC 2025 旧设计的数字，NVIDIA 没有为 2026 年的新设计重新公布功耗。官方时间是 2027 年，SemiAnalysis 报道推迟到 2028 年（NVIDIA 称路线图不变）。报价约 $7–8.8M（Tom's Hardware，2026-03）。",
+      "note": "按 NVIDIA 的单柜 Kyber NVL144 设计计 144 颗 Rubin Ultra GPU。NVL576 则是 8 个 72 卡机柜组成的互联域。模型假设采用 800 V 直流供电、全液冷，沿用 2025 年设计的 600 kW 上限。实际整柜功耗和液冷占比待确认。报道价格为 700 万至 880 万美元，预算取上限。",
       "i18n": {
         "en": {
-          "note": "Kyber rack with 144 Rubin Ultra GPUs (counted by package; NVL576 now means eight 72-GPU racks in one NVLink domain), fully liquid-cooled, and needs 800 VDC power. About 600 kW is the figure for the GTC 2025 design; NVIDIA has not restated power for the 2026 design. NVIDIA targets 2027, and SemiAnalysis reports a slip to 2028 (NVIDIA says its roadmap is intact). Reported at about $7–8.8M per rack (Tom's Hardware, 2026-03)."
+          "note": "NVIDIA describes 144 Rubin Ultra GPUs in one Kyber NVL144 rack. NVL576 spans eight 72-GPU racks. This planning scenario assumes 800 V DC, full liquid cooling and the 600 kW ceiling from the 2025 design. Rack draw and heat capture remain uncertain. The budget uses the high end of reported $7–8.8M prices."
         }
       },
       "sources": [
@@ -552,7 +552,7 @@
           "publisher": "NVIDIA Technical Blog",
           "url": "https://developer.nvidia.com/blog/nvidia-vera-rubin-pod-seven-chips-five-rack-scale-systems-one-ai-supercomputer/",
           "date": "2026-03-16",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "gpus"
@@ -563,18 +563,16 @@
           "publisher": "Tom's Hardware",
           "url": "https://www.tomshardware.com/pc-components/gpus/nvidia-shows-off-rubin-ultra-with-600-000-watt-kyber-racks-and-infrastructure-coming-in-2027",
           "date": "2025-03-19",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
-          "supports": [
-            "kw"
-          ]
+          "supports": []
         },
         {
           "title": "NVIDIA 800 V HVDC Architecture Will Power the Next Generation of AI Factories",
           "publisher": "NVIDIA Technical Blog",
           "url": "https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/",
           "date": "2025-05-20",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": []
         },
@@ -583,22 +581,35 @@
           "publisher": "Tom's Hardware",
           "url": "https://www.tomshardware.com/pc-components/gpus/nvidias-kyber-rack-for-rubin-ultra-slips-to-2028",
           "date": "2026-07-06",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
-          "supports": [
-            "liq"
-          ]
+          "supports": []
         },
         {
-          "title": "Price of Nvidia's Vera Rubin NVL72 racks skyrockets to as much as $8.8 million apiece, but server makers' margins will be tight — Nvidia is moving closer to shipping entire full-scale systems",
+          "title": "Reported price range for the NVL144 VR300 configuration",
           "publisher": "Tom's Hardware",
           "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/price-of-nvidias-vera-rubin-nvl72-racks-skyrockets-to-as-much-as-usd8-8-million-apiece-but-server-makers-margins-will-be-tight-nvidia-is-moving-closer-to-shipping-entire-full-scale-systems",
           "date": "2026-03-24",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "cap"
           ]
+        },
+        {
+          "title": "Planning scenario using the 2025 power ceiling of 600 kW, full liquid cooling and the high end of reported prices.",
+          "checked": "2026-12-18",
+          "type": "estimate",
+          "supports": [
+            "kw",
+            "liq",
+            "cap"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "按 2025 年方案的功率上限 600 kW、全液冷和报道价格上限估算。"
+            }
+          }
         },
         {
           "title": "No NVIDIA source gives Kyber's scale-out NIC count; only the 2025 design mentions ConnectX-9, so its back-end fabric is not modeled",
@@ -628,60 +639,76 @@
       "c": "--amd",
       "gpus": 72,
       "kw": 235,
-      "liq": 1,
+      "liq": 0.89,
       "cap": 5.25,
       "h": 2.3,
       "fabric": "ethernet",
-      "note": "72 颗 MI455X + 18 颗 EPYC Venice，UALink over Ethernet 72 卡互联，计算和交换托盘液冷（这里按全液冷简化），2026 年三季度末开始出货。整柜约 225–245 kW（StorageReview，2026-07），售价约 $5–5.5M（Futurum 经 CNBC，2026-07）。真实机柜是 1.2 m 宽的 Open Rack Wide，这里按一格简化。",
+      "note": "72 颗 MI455X GPU 和 18 颗 EPYC Venice CPU。按 Supermicro 的整柜交流输入预算 235 kW 计算，约 89% 的热量由液冷带走，其余约 26 kW 需风冷。HPE 版本的交流输入为 256 kW。预算取 525 万美元。实际机柜宽 1.2 米，模型简化为一格。",
       "i18n": {
         "en": {
-          "note": "72 MI455X GPUs + 18 EPYC Venice CPUs, all 72 GPUs connected by UALink over Ethernet, with liquid-cooled compute and switch trays (simplified here to fully liquid-cooled), shipping from late Q3 2026. About 225–245 kW per rack (StorageReview, 2026-07) and about $5–5.5M (Futurum via CNBC, 2026-07). The real rack is a 1.2 m wide Open Rack Wide; it is simplified to one cell here."
+          "note": "72 MI455X GPUs and 18 EPYC Venice CPUs. The model uses Supermicro’s 235 kW AC budget with about 89% of heat going to liquid, leaving about 26 kW for air cooling. HPE specifies 256 kW AC for its configuration. The model budgets $5.25M and fits the 1.2 m wide rack into one cell."
         }
       },
       "sources": [
         {
-          "title": "AAI 2026: AMD Delivers Full-Stack Compute for the Agentic AI Era",
-          "publisher": "AMD",
-          "url": "https://ir.amd.com/news-events/press-releases/detail/1294/aai-2026-amd-delivers-full-stack-compute-for-the-agentic-ai-era",
-          "date": "2026-07-23",
-          "checked": "2026-09-18",
-          "type": "official",
-          "supports": [
-            "gpus"
-          ]
-        },
-        {
-          "title": "AMD Helios",
+          "title": "AMD Helios rackscale solutions",
           "publisher": "AMD",
           "url": "https://www.amd.com/en/products/rackscale-solutions/helios.html",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
-            "liq"
-          ]
-        },
-        {
-          "title": "AMD MI455X and Helios: 432GB HBM4, 72-GPU Racks, and a Real Answer to Vera Rubin",
-          "publisher": "StorageReview",
-          "url": "https://www.storagereview.com/news/amd-mi455x-and-helios-432gb-hbm4-72-gpu-racks-and-a-real-answer-to-vera-rubin",
-          "date": "2026-07-23",
-          "checked": "2026-09-18",
-          "type": "reported",
-          "supports": [
-            "kw",
             "gpus"
           ]
         },
         {
-          "title": "AMD launches Helios, its first rack AI system to rival Nvidia, adding Microsoft as newest buyer",
-          "publisher": "CNBC",
-          "url": "https://www.cnbc.com/2026/07/20/amd-helios-microsoft-ai-nvidia.html",
-          "date": "2026-07-20",
-          "checked": "2026-09-18",
+          "title": "SRS-HELIOS-ORW1-M0 rack specifications",
+          "publisher": "Supermicro",
+          "url": "https://www.supermicro.com/en/products/rack/srs-helios-orw1-m0",
+          "checked": "2026-12-18",
+          "type": "official",
+          "supports": [
+            "kw",
+            "liq",
+            "gpus",
+            "parts"
+          ]
+        },
+        {
+          "title": "AMD Helios AI Rack by HPE QuickSpecs",
+          "publisher": "HPE",
+          "url": "https://www.hpe.com/us/en/collaterals/collateral.a50014674enw.html",
+          "checked": "2026-12-18",
+          "type": "official",
+          "supports": [
+            "kw",
+            "liq",
+            "gpus",
+            "parts"
+          ]
+        },
+        {
+          "title": "Helios rack price estimate from Futurum via CNBC",
+          "publisher": "TrendForce",
+          "url": "https://www.trendforce.com/news/2026/07/21/news-amds-first-rack-scale-ai-system-helios-challenges-nvidia-with-hbm4-memory-edge-but-reportedly-comes-at-a-higher-price/",
+          "date": "2026-07-21",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "cap"
           ]
+        },
+        {
+          "title": "The $5.25M budget is the midpoint of the reported $5–5.5M range.",
+          "checked": "2026-12-18",
+          "type": "estimate",
+          "supports": [
+            "cap"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "取报道的 500 万至 550 万美元区间中点，按 525 万美元估算。"
+            }
+          }
         },
         {
           "title": "AMD Pensando™ Vulcano 800 AI NIC: Built to Scale-Out and Across",
@@ -697,14 +724,31 @@
       ],
       "ranges": {
         "kw": [
-          225,
-          245
+          235,
+          256
         ],
         "cap": [
           5,
           5.5
         ]
-      }
+      },
+      "parts": [
+        {
+          "kind": "compute",
+          "n": 18,
+          "gpus": 4,
+          "cpus": 1
+        },
+        {
+          "kind": "scaleup",
+          "n": 6
+        },
+        {
+          "kind": "power",
+          "n": 8,
+          "kw": 74
+        }
+      ]
     },
     {
       "id": "mi355",
@@ -725,11 +769,11 @@
         }
       ],
       "fabric": "ethernet",
-      "note": "一柜 8 台 GIGABYTE G4L3 4U 液冷服务器，每台 8 颗 MI355X（典型板卡功耗 1400 W）+ 2 颗 EPYC 9005/9004，整柜 64 GPU、功耗最高约 120 kW（GIGABYTE GIGAPOD）。GPU 冷板液冷，其余风冷；机柜内 CDU 冷量 100 kW，液冷比例按 80% 估算。价格按 2025 年报道的每颗约 $25–30k 加整机估算。",
+      "note": "一柜 8 台 GIGABYTE G4L3 服务器，每台 8 颗 MI355X GPU，整柜 64 颗、最高 120 kW。CPU 和 GPU 都采用液冷。模型按 80% 液冷估算，液冷负荷 96 kW，低于柜内 CDU 的 100 kW 额定冷量。每柜 240 万美元按加速卡和配套硬件估算。",
       "i18n": {
         "en": {
           "name": "MI355X DLC rack ×8",
-          "note": "Eight GIGABYTE G4L3 4U liquid-cooled servers per rack, each with 8 MI355X GPUs (1400 W typical board power) and 2 EPYC 9005/9004 CPUs: 64 GPUs and up to about 120 kW per rack (GIGABYTE GIGAPOD). GPUs are cold-plate cooled and the rest is air-cooled; the in-rack CDU is rated at 100 kW, and the liquid share is estimated at 80%. Price estimated from about $25–30k per GPU (2025 reports) plus the servers."
+          "note": "Eight GIGABYTE G4L3 servers with eight MI355X GPUs each give 64 GPUs and up to 120 kW per rack. Both CPUs and GPUs use liquid cooling. The assumed 80% liquid share gives 96 kW, below the in-rack CDU’s 100 kW rating. The $2.4M budget includes GPUs and other server hardware."
         }
       },
       "sources": [
@@ -737,33 +781,33 @@
           "title": "AMD Instinct MI355X GIGAPOD AI DLC Rack Scale Solution",
           "publisher": "GIGABYTE",
           "url": "https://www.gigabyte.com/Enterprise/GIGAPOD-Rack-Scale/AI-DLC-Rack_AMD-Instinct-MI355X",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "kw",
-            "gpus"
+            "gpus",
+            "parts"
           ]
         },
         {
           "title": "AMD Instinct MI355X GPUs",
           "publisher": "AMD",
           "url": "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": []
         },
         {
-          "title": "AMD Stock Jumps as AI Chip Prices Soar Ahead of Q2 Earnings",
-          "publisher": "GuruFocus via Yahoo Finance",
-          "url": "https://finance.yahoo.com/news/amd-stock-jumps-ai-chip-184602059.html",
-          "date": "2025-07-28",
-          "checked": "2026-09-18",
+          "title": "AI chip sales methodology, MI355X price per accelerator",
+          "publisher": "Epoch AI",
+          "url": "https://epoch.ai/data/ai-chip-sales-documentation/methodology",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": []
         },
         {
-          "title": "Liquid share from the 100 kW in-rack CDU against up to 120 kW of rack power; price from about $25–30k per GPU plus servers",
-          "checked": "2026-09-18",
+          "title": "80% of 120 kW gives 96 kW to liquid. The rack budget assumes $27,500 per GPU and $80,000 per server for other hardware.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "liq",
@@ -771,7 +815,7 @@
           ],
           "i18n": {
             "zh": {
-              "title": "液冷比例按机柜内 100 kW 的 CDU 对整柜最高 120 kW 估算；价格按每颗 GPU 约 $25–30k 加整机估算"
+              "title": "按 120 kW 的 80% 估算液冷负荷为 96 kW。每颗 GPU 预算 2.75 万美元，每台服务器另计 8 万美元配套硬件。"
             }
           }
         },
@@ -786,14 +830,14 @@
           ]
         },
         {
-          "title": "G4L3-ZX1-LAT4 datasheet: 4U DP AMD Instinct MI355X DLC",
+          "title": "G4L3-ZX1-LAT4, 4U MI355X server with direct liquid cooling",
           "publisher": "GIGABYTE",
-          "url": "https://download.gigabyte.com/FileList/DataSheet/g4l3-zx1-lat4_datasheet_v1.0.pdf",
-          "date": "2025-12",
-          "checked": "2026-09-22",
+          "url": "https://www.gigabyte.com/us/Enterprise/GPU-Server/G4L3-ZX1-LAT4",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
-            "parts"
+            "parts",
+            "gpus"
           ]
         }
       ]
@@ -817,19 +861,19 @@
         }
       ],
       "fabric": "ethernet",
-      "note": "华为 Atlas 900 A3 SuperPoD（华为云称 CloudMatrix384）的计算柜。整套 16 柜：12 个计算柜，每柜 4 个节点、共 32 颗昇腾 910C NPU（这里按 GPU 计，同样要占 IB 交换柜的后端端口）；4 个总线交换柜承载全光 UnifiedBus 超节点互联（6,912 个 LPO 光模块），这里不单独建模，功耗和价格摊进计算柜。计算柜液冷、总线柜风冷（华为）。整套约 559 kW，含网络和存储（SemiAnalysis 经 Tom's Hardware，2025-04），约 $8M（FT 经 TrendForce，2025-07）；每柜功耗、液冷比例和价格都是按整套平摊的估算。2025 年 3 月开始交付；后续的 Atlas 950 SuperPoD 每个计算柜 64 颗 NPU、约 100 kW，计划 2026 年四季度上市。",
+      "note": "华为 Atlas 900 A3 SuperPoD 有 12 个液冷计算柜和 4 个风冷总线柜。每个计算柜 32 颗昇腾 910C NPU，按 GPU 计。总线柜不单独摆放，整套约 559 kW（含网络和存储）和 800 万美元分摊后，每柜约 47 kW、67 万美元。液冷占比 70% 为模型假设。",
       "i18n": {
         "en": {
           "name": "CloudMatrix 384 rack",
-          "note": "Compute rack of Huawei's Atlas 900 A3 SuperPoD (offered by Huawei Cloud as CloudMatrix384). A full system is 16 racks: 12 compute racks, each with 4 nodes and 32 Ascend 910C NPUs (counted as GPUs here, so they need back-end ports on IB switch racks too), and 4 bus switch racks carrying the all-optical UnifiedBus scale-up network (6,912 LPO transceivers). The switch racks are not modeled separately; their power and price are folded into the compute racks. Compute racks are liquid-cooled and switch racks air-cooled (Huawei). The whole system draws about 559 kW including networking and storage (SemiAnalysis via Tom's Hardware, 2025-04) and costs about $8M (FT via TrendForce, 2025-07); per-rack power, liquid share and price spread those totals over the 12 compute racks and are estimates. Deliveries began in March 2025; the successor Atlas 950 SuperPoD puts 64 NPUs and about 100 kW in each compute cabinet and is planned for Q4 2026."
+          "note": "Huawei’s Atlas 900 A3 SuperPoD has 12 liquid-cooled compute racks and four air-cooled bus racks. Each compute rack counts 32 Ascend 910C NPUs as GPUs. The model folds the bus racks into the compute racks, allocating about 559 kW including networking and storage and $8M across 12 placements. Each gets 47 kW and $0.67M after rounding. The 70% liquid share is an assumption."
         }
       },
       "sources": [
         {
-          "title": "Atlas 900 A3 SuperPoD",
-          "publisher": "Huawei Ascend Community",
-          "url": "https://www.hiascend.com/hardware/cluster?tag=900a3",
-          "checked": "2026-09-18",
+          "title": "Atlas 900 A3 SuperPoD 技术规格",
+          "publisher": "Huawei",
+          "url": "https://e.huawei.com/cn/products/computing/ascend/atlas-900-a3-superpod",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "gpus",
@@ -853,7 +897,7 @@
           "publisher": "Tom's Hardware",
           "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/huaweis-new-ai-cloudmatrix-cluster-beats-nvidias-gb200-by-brute-force-uses-4x-the-power",
           "date": "2025-04-18",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "kw"
@@ -864,7 +908,7 @@
           "publisher": "TrendForce",
           "url": "https://www.trendforce.com/news/2025/07/21/news-huawei-to-unveil-cloudmatrix-384-rumored-to-deliver-2x-nvidia-gb200-nvl72-throughput/",
           "date": "2025-07-21",
-          "checked": "2026-09-18",
+          "checked": "2026-12-18",
           "type": "reported",
           "supports": [
             "cap"
@@ -880,8 +924,8 @@
           "supports": []
         },
         {
-          "title": "Per-rack power (559 kW ÷ 12), liquid share and price ($8M ÷ 12) spread the whole system, including the 4 switch racks, over the 12 compute racks",
-          "checked": "2026-09-18",
+          "title": "Allocate 559 kW and $8M across 12 compute racks. The model assumes 70% of total heat goes to liquid.",
+          "checked": "2026-12-18",
           "type": "estimate",
           "supports": [
             "kw",
@@ -890,7 +934,7 @@
           ],
           "i18n": {
             "zh": {
-              "title": "每柜功耗（559 kW ÷ 12）、液冷比例和价格（$8M ÷ 12）都是把整套（含 4 个交换柜）平摊到 12 个计算柜"
+              "title": "整套 559 kW 和 800 万美元按 12 个计算柜分摊。模型假设整套热量的 70% 由液冷带走。"
             }
           }
         },
