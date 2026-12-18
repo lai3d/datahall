@@ -416,7 +416,7 @@ export default {
   parseHeader: 'not a usda text file (missing #usda header)',
   // Back-end fabric (fabric.ts)
   hFabric: 'Back-end fabric',
-  fabricIntro: ({k, gbps}: {k: number; gbps: number}) => `The scale-out InfiniBand network between GPU racks, planned as a fat tree of Quantum-X800 switches with ${k} ports at ${gbps}G. The power-on check counts only one IB port per GPU; a real fabric also needs spine switches and a cable for every link.`,
+  fabricIntro: ({k, gbps}: {k: number; gbps: number}) => `The scale-out InfiniBand network between GPU racks, planned as a fat tree of Quantum-X800 switches with ${k} ports at ${gbps}G. The power-on check reserves one IB port per GPU. This planner also counts uplinks and spine switches. Management switches stay separate.`,
   fabricOversub: 'Oversubscription',
   fabricOversubValue: ({r}: {r: number}) => `${r}:1`,
   fabricRails: 'Rail-optimized',
@@ -447,7 +447,7 @@ export default {
   fabricWhySpeed: 'Its NIC speed does not match the IB switch ports.',
   fabricNote: ({rise, slack, inRack}: {rise: number; slack: number; inRack: number}) => `Cable lengths are estimates: ${rise} m up to the overhead tray at each end, ${slack} m of slack, ${inRack} m inside one rack. In this model, runs between racks exceed the reach of the selected 800G copper cables and use single-mode optics.`,
   mHFabric: 'Back-end fabric',
-  mFabric: ({types, k, max}: {types: string; k: number; max: string}) => `The back-end fabric is planned for each GPU rack type NVIDIA documents on Quantum-X800 InfiniBand (${types}), each type as its own fabric, and each plane of a type as an independent copy. Leaves share their rail’s NICs evenly and take as many uplinks as the oversubscription ratio asks for; every leaf has the same number of links to every spine, which reproduces the leaf and spine counts in NVIDIA’s DGX SuperPOD reference designs. A non-blocking two-tier fabric uses about three switch ports per NIC: the leaf port facing the NIC, a leaf uplink and a spine port. Two tiers of ${k}-port switches carry up to ${max} NICs, more than this hall can hold, so no third tier appears here.`,
+  mFabric: ({types, k, max}: {types: string; k: number; max: string}) => `The back-end fabric is planned for each GPU rack type NVIDIA documents on Quantum-X800 InfiniBand (${types}), each type as its own fabric, and each plane of a type as an independent copy. For rail-optimized 1:1 fabrics at the rack counts in NVIDIA’s DGX SuperPOD Table 3, the planner uses the published spine count per plane. Otherwise it sizes the spine layer by port capacity and distributes uplinks evenly where possible. A non-blocking two-tier fabric uses about three switch ports per NIC: the leaf port facing the NIC, a leaf uplink and a spine port. Two tiers of ${k}-port switches carry up to ${max} NICs, more than this hall can hold, so no third tier appears here.`,
   mFabricCables: ({classes}: {classes: string}) => `Switches fill the IB racks in row order, leaves first. Each run goes up to the tray, along it in row and column steps and down again, and takes the shortest-reach class that covers it: ${classes}. The counts represent 800G links. A twin-port module can serve two links.`,
   mFabricLeaves: 'Not modeled: front-end and storage networks, Ethernet fabrics, congestion, and failures of switches or links. The fabric does not change the power-on check.',
   repHFabric: 'Back-end fabric',
@@ -457,11 +457,12 @@ export default {
   // Rack contents in the device details (catalog parts)
   hParts: 'Inside the rack',
   partCompute: ({n, u, gpus, cpus}: {n: number; u: string; gpus: number; cpus: number}) => `${n} compute trays${u}, each with ${gpus} GPUs and ${cpus} ${cpus === 1 ? 'CPU' : 'CPUs'}`,
+  partTor: ({n}: {n: number}) => `${n} top-of-rack management switches`,
   partNvswitch: ({n, u}: {n: number; u: string}) => `${n} NVLink switch trays${u}`,
   partScaleUp: ({n, u}: {n: number; u: string}) => `${n} scale-up switch trays${u}`,
-  partPower: ({n, psus, kw}: {n: number; psus?: number; kw: number}) => psus
-    ? `${n} power shelves, each with ${psus} power supplies and ${kw} kW`
-    : `${n} power shelves rated at ${kw} kW each`,
+  partPower: ({n, u, psus, kw}: {n: number; u: string; psus?: number; kw: number}) => psus
+    ? `${n} power shelves${u}, each rated at ${kw} kW with ${psus} power supplies`
+    : `${n} power shelves${u} rated at ${kw} kW each`,
   partSystem: ({n, u, gpus}: {n: number; u: string; gpus: number}) => `${n} servers${u}, each with ${gpus} GPUs`,
   partNpunode: ({n, gpus, cpus}: {n: number; gpus: number; cpus: number}) => `${n} server nodes, each with ${gpus} NPUs and ${cpus} CPUs`,
   partIbswitch: ({n, u, ports}: {n: number; u: string; ports: number}) => `${n} InfiniBand switches${u}, each with ${ports} ports`,

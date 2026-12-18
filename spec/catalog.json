@@ -35,6 +35,10 @@
           "n": 8,
           "psus": 6,
           "kw": 33
+        },
+        {
+          "kind": "tor",
+          "n": 2
         }
       ],
       "fabric": "quantum2",
@@ -139,7 +143,7 @@
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html",
           "date": "2026-09-17",
-          "checked": "2026-09-22",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "parts"
@@ -172,17 +176,23 @@
           "kind": "compute",
           "n": 18,
           "gpus": 4,
-          "cpus": 2
+          "cpus": 2,
+          "u": 1
         },
         {
           "kind": "nvswitch",
-          "n": 9
+          "n": 9,
+          "u": 1
         },
         {
           "kind": "power",
           "n": 8,
           "psus": 6,
           "kw": 33
+        },
+        {
+          "kind": "tor",
+          "n": 2
         }
       ],
       "fabric": "x800",
@@ -270,26 +280,29 @@
           "title": "Hardware — NVIDIA DGX GB Rack Scale Systems User Guide",
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html",
-          "checked": "2026-09-21",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "nics",
-            "nicGbps"
-          ]
+            "nicGbps",
+            "parts"
+          ],
+          "date": "2026-09-17"
         },
         {
           "title": "NVIDIA DGX SuperPOD: Next Generation Scalable Infrastructure for AI Factories Reference Architecture Featuring NVIDIA DGX GB300 Systems",
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/pdf/dgx-spod-gb300-ra.pdf",
           "date": "2025-11",
-          "checked": "2026-09-22",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "fabric",
             "nics",
             "rails",
             "nicGbps",
-            "parts"
+            "parts",
+            "referenceSpines"
           ]
         }
       ],
@@ -302,6 +315,15 @@
           4.3,
           6.5
         ]
+      },
+      "referenceSpines": {
+        "radix": 144,
+        "perPlaneByRacks": {
+          "16": 8,
+          "32": 18,
+          "64": 36,
+          "128": 72
+        }
       }
     },
     {
@@ -319,17 +341,24 @@
           "kind": "compute",
           "n": 18,
           "gpus": 4,
-          "cpus": 2
+          "cpus": 2,
+          "u": 1
         },
         {
           "kind": "nvswitch",
-          "n": 9
+          "n": 9,
+          "u": 1
         },
         {
           "kind": "power",
           "n": 4,
           "psus": 6,
-          "kw": 110
+          "kw": 110,
+          "u": 3
+        },
+        {
+          "kind": "tor",
+          "n": 2
         }
       ],
       "fabric": "x800",
@@ -391,7 +420,7 @@
           "publisher": "NVIDIA",
           "url": "https://docs.nvidia.com/dgx-superpod-reference-architecture-with-dgx-vera-rubin-nvl72.pdf",
           "date": "2026-09",
-          "checked": "2026-09-22",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "fabric",
@@ -399,8 +428,31 @@
             "rails",
             "planes",
             "nicGbps",
+            "parts",
+            "referenceSpines"
+          ]
+        },
+        {
+          "title": "Hardware — NVIDIA DGX VR NVL72 User Guide",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/dgx/dgxvr-user-guide/hardware.html",
+          "date": "2026-11-05",
+          "checked": "2026-12-18",
+          "type": "official",
+          "supports": [
             "parts"
           ]
+        },
+        {
+          "title": "Understanding Your Vera-Rubin NVL72 System",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/dccpu/vera-mn-perf-tuning-guide/system.html",
+          "checked": "2026-12-18",
+          "type": "official",
+          "supports": [
+            "nics"
+          ],
+          "date": "2026-12-15"
         }
       ],
       "ranges": {
@@ -412,6 +464,15 @@
           5,
           7
         ]
+      },
+      "referenceSpines": {
+        "radix": 144,
+        "perPlaneByRacks": {
+          "16": 9,
+          "32": 18,
+          "64": 36,
+          "144": 72
+        }
       }
     },
     {
@@ -462,7 +523,8 @@
           "supports": [
             "gpus",
             "kw",
-            "liq"
+            "liq",
+            "parts"
           ]
         },
         {
@@ -514,7 +576,7 @@
           "title": "DGX B200: The Foundation for Your AI Factory",
           "publisher": "NVIDIA",
           "url": "https://www.nvidia.com/en-us/data-center/dgx-b200/",
-          "checked": "2026-09-22",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "parts"
@@ -898,13 +960,14 @@
         {
           "title": "Serving Large Language Models on Huawei CloudMatrix384",
           "publisher": "arXiv (Huawei and SiliconFlow)",
-          "url": "https://arxiv.org/abs/2506.12708",
+          "url": "https://arxiv.org/html/2506.12708v1",
           "date": "2025-06-15",
-          "checked": "2026-09-22",
+          "checked": "2026-12-18",
           "type": "official",
           "supports": [
             "gpus",
-            "parts"
+            "parts",
+            "fabric"
           ]
         },
         {
@@ -952,17 +1015,6 @@
               "title": "整套 559 kW 和 800 万美元按 12 个计算柜分摊。模型假设整套热量的 70% 由液冷带走。"
             }
           }
-        },
-        {
-          "title": "Serving Large Language Models on Huawei CloudMatrix384",
-          "publisher": "Huawei (arXiv)",
-          "url": "https://arxiv.org/html/2506.12708v1",
-          "date": "2025-06-15",
-          "checked": "2026-12-18",
-          "type": "reported",
-          "supports": [
-            "fabric"
-          ]
         }
       ]
     },

@@ -10,6 +10,7 @@ import {tr, catName} from './i18n.ts';
 
 export interface FabricPlanInput {
   endpoints: number;       // back-end NIC ports to connect
+  minSpines?: number;      // per-plane minimum for a matching reference design
   radix: number;           // switch ports at the endpoint speed (a split 800G port counts as two 400G ports)
   oversubscription: number;   // 1 = non-blocking; 2 = twice as much endpoint bandwidth as uplink bandwidth
   rails: number;           // 1 = plain leaf/spine; n = rail-optimized with n rails
@@ -37,7 +38,7 @@ function evenSpines(min: number, up: number): number{
   return min;
 }
 
-export function planFabric({endpoints, radix, oversubscription, rails}: FabricPlanInput): FabricPlan{
+export function planFabric({endpoints, radix, oversubscription, rails, minSpines = 0}: FabricPlanInput): FabricPlan{
   if (!(endpoints > 0) || !(radix >= 2)) return EMPTY;
   const r = Math.max(1, oversubscription), k = Math.floor(radix);
   const up = Math.max(1, Math.floor(k / (r + 1))), down = k - up;
@@ -52,10 +53,9 @@ export function planFabric({endpoints, radix, oversubscription, rails}: FabricPl
   const leaves = railCount * leavesPerRail;
   const uplinks = leaves * upLinks;
   if (leaves <= k){
-    // Two tiers: each spine has k ports facing the leaves. Every leaf gets the same number of links to every spine, so the spine
-    // count is the smallest divisor of a leaf's uplinks that has enough ports. That reproduces the spine counts in NVIDIA's DGX
-    // SuperPOD GB300 and Vera Rubin reference designs (18 spines, not 16, for 32 leaves), except Vera Rubin at 2 SUs (9 there, 8 here)
-    const spines = evenSpines(Math.ceil(uplinks / k), upLinks);
+    // A reference design can reserve more spines than the port minimum. Keep enough
+    // ports and distribute each leaf's uplinks evenly across the spines when possible.
+    const spines = evenSpines(Math.max(minSpines, Math.ceil(uplinks / k)), upLinks);
     return {tiers: 2, leaves, spines, cores: 0, downPerLeaf: perLeaf, upPerLeaf: upLinks, switches: leaves + spines,
       endpointLinks: endpoints, uplinks, coreLinks: 0, maxTwoTier};
   }
@@ -158,7 +158,11 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
     if (t.nicGbps !== sw.portGbps){ out.skipped.push({type: t.id, racks: racks.length, reason: 'speed'}); continue; }
     const planes = t.planes ?? 1, perRackPlane = t.nics / planes;
     const rails = opts.railOptimized ? Math.max(1, Math.round((t.rails ?? 1) / planes)) : 1;
-    const plan = planFabric({endpoints: racks.length * perRackPlane, radix, oversubscription: opts.oversubscription, rails});
+    // SuperPOD Table 3 applies only at the published rack counts, per independent plane.
+    const ref = t.referenceSpines;
+    const minSpines = opts.railOptimized && opts.oversubscription === 1 && ref?.radix === radix
+      ? ref.perPlaneByRacks[racks.length] : undefined;
+    const plan = planFabric({endpoints: racks.length * perRackPlane, radix, oversubscription: opts.oversubscription, rails, minSpines});
     out.modeled.push({type: t.id, racks: racks.length, planes, rails, endpoints: racks.length * t.nics, plan, switches: plan.switches * planes});
     out.endpoints += racks.length * t.nics;
     out.switchPorts += planes * (plan.endpointLinks + 2 * plan.uplinks + 2 * plan.coreLinks);

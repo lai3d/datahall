@@ -22,7 +22,7 @@ describe('catalog', () => {
   });
 
   // Figures the capacity model and the price estimate use; each one needs at least one source
-  const FIELDS: ItemField[] = ['kw', 'gpus', 'liq', 'liqCool', 'airCool', 'dist', 'ports', 'ovh', 'cap', 'radix', 'portGbps', 'fabric', 'nics', 'rails', 'planes', 'nicGbps', 'parts'];
+  const FIELDS: ItemField[] = ['kw', 'gpus', 'liq', 'liqCool', 'airCool', 'dist', 'ports', 'ovh', 'cap', 'radix', 'portGbps', 'fabric', 'nics', 'rails', 'planes', 'nicGbps', 'parts', 'referenceSpines'];
   for (const t of CATALOG){
     it(`${t.id}: every figure is backed by a source`, () => {
       const backed = new Set(t.sources.flatMap(s => s.supports));
@@ -77,6 +77,17 @@ describe('catalog', () => {
     expect(CAT.ib.kw).toBe(switches * 7);
     expect(CAT.ib.liq).toBe(0);
     expect(CAT.ib.cap).toBe(Math.round((switches * 119450 + cages * 3067) / 10000) / 100);
+  });
+
+  it('counts scale-out ports per compute tray and keeps management switches separate', () => {
+    for (const id of ['gb300', 'vr200']){
+      const t = CAT[id], trays = t.parts!.find(p => p.kind === 'compute')!.n;
+      expect(t.nicGbps).toBe(800);
+      expect(t.nics).toBe(trays * (id === 'gb300' ? 4 : 8));
+      expect(t.rails).toBe(4 * (t.planes ?? 1));
+      expect(t.referenceSpines!.radix).toBe(CAT.ib.radix);
+      expect(t.ports).toBeUndefined();
+    }
   });
 
   // Back-end fabric: every GPU rack says whether its fabric is modeled; a modeled one needs its NIC figures and a switch at its speed

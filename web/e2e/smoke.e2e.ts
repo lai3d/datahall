@@ -561,11 +561,28 @@ test('back-end fabric: switches and cables for GB300, the options change the pla
   expect(errors).toEqual([]);
 });
 
+test('Vera Rubin uses the SuperPOD spine count only in rail-optimized mode', async ({page}) => {
+  const racks = Array.from({length: 16}, (_, x) => `${x}.3`).join('-');
+  const errors = await openApp(page, `/?lang=en#layout=1,5,vr200:${racks}`);
+  await openMode(page, 'design');
+  const fabric = page.locator('#fabric');
+  await expect(fabric).toHaveAttribute('data-ib-needed', '25');
+  await expect(fabric).toContainText('16 leaves, 9 spines in each of 2 planes');
+  await page.locator('#fabricRails').uncheck();
+  await expect(fabric).toHaveAttribute('data-ib-needed', '24');
+  await expect(fabric).toContainText('16 leaves, 8 spines in each of 2 planes');
+  expect(errors).toEqual([]);
+});
+
 test('device details distinguish scale-up trays and flag illustrative racks', async ({page}) => {
-  const errors = await openApp(page, '/?lang=en#layout=1,5,gb300:4.3,helios:6.3,ib:8.3,kyber:10.3');
+  const errors = await openApp(page, '/?lang=en#layout=1,5,gb300:4.3,helios:6.3,ib:8.3,kyber:10.3,vr200:12.3');
   await clickTop(page, 4, 3);
-  await expect(page.locator('#parts')).toHaveAttribute('data-parts', 'compute:18,nvswitch:9,power:8');
-  await expect(page.locator('#parts')).toContainText('18 compute trays, each with 4 GPUs and 2 CPUs');
+  await expect(page.locator('#parts')).toHaveAttribute('data-parts', 'compute:18,nvswitch:9,power:8,tor:2');
+  await expect(page.locator('#parts')).toContainText('18 compute trays (1U), each with 4 GPUs and 2 CPUs');
+  await expect(page.locator('#parts')).toContainText('2 top-of-rack management switches');
+  await clickTop(page, 12, 3);
+  await expect(page.locator('#parts')).toContainText('9 NVLink switch trays (1U)');
+  await expect(page.locator('#parts')).toContainText('4 power shelves (3U), each rated at 110 kW');
   await clickTop(page, 8, 3);
   await expect(page.locator('#parts')).toContainText('2 InfiniBand switches (4U), each with 144 ports');
   await clickTop(page, 6, 3);
