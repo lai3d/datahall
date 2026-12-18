@@ -1,5 +1,6 @@
 import {CAT} from './catalog.ts';
 import {GRID, clamp, keyOf, FEEDS} from './grid.ts';
+import {DEFAULT_FABRIC, sameFabric, type FabricOptions} from './fabric.ts';
 import {phasesIn, MAX_PHASE} from './growth.ts';
 import {cleanInputs} from './energy.ts';
 import {cleanOwnership} from './ownership.ts';
@@ -54,7 +55,8 @@ interface LayoutEdit {
   after: Layout;
   swap?: {before: PinnedDesign; after: PinnedDesign};
 }
-let undoStack = createHistory<LayoutEdit>();
+type EditorEdit = LayoutEdit | {fabricOnly: true; before: FabricOptions; after: FabricOptions};
+let undoStack = createHistory<EditorEdit>();
 // extra: {feeds?, phase?}, from the snapshot entry
 function place(type: string, x: number, z: number, extra: EntryProps = {}){
   const key = keyOf(x, z);
@@ -75,6 +77,7 @@ function clearAll(){
 }
 function replaceLayout(p: Layout){
   clearAll(); state.utility = p.u;
+  state.fabric = {...(p.fabric ?? DEFAULT_FABRIC)};
   p.list.map(toItem).forEach(({type, x, z, ...extra}) => place(type, x, z, extra));
 }
 function edit(fn: (before: Layout) => void){
@@ -120,6 +123,7 @@ function replay(direction: 'undo' | 'redo'){
   const entry = undoStack[direction]();
   if (!entry) return;
   const target = direction === 'undo' ? 'before' : 'after';
+  if ('fabricOnly' in entry){ applyFabric(entry[target]); return; }
   const source = direction === 'undo' ? 'after' : 'before';
   // A later manual pin or unpin takes precedence. Pin objects are replaced, never mutated.
   if (entry.swap && state.ui.pinned === entry.swap[source]){
@@ -230,6 +234,21 @@ function startTutorial(){
   view.setOutline(); updateGhost();
   refresh();
 }
+
+// Settings belong to the design. Editing or replaying them leaves the
+// physical hall, power state and equipment failure history intact.
+function applyFabric(options: FabricOptions){
+  state.fabric = options;
+  persistEdit();
+  notify();
+}
+function setFabric(change: Partial<FabricOptions>){
+  const before = state.fabric, after = {...before, ...change};
+  if (sameFabric(before, after)) return;
+  undoStack.record({fabricOnly: true, before, after});
+  applyFabric(after);
+}
+
 function changed(){
   for (const key of state.failed){ const it = state.items.get(key); if (!it || !canFail(CAT[it.type])) state.failed.delete(key); }
   if (state.assignFrom && !feedOf(state.items.get(state.assignFrom))) state.assignFrom = null;
@@ -238,13 +257,16 @@ function changed(){
   state.phase = Math.min(state.phase, maxPhase + 1, MAX_PHASE);
   if (state.viewPhase !== null && state.viewPhase >= maxPhase) state.viewPhase = null;
   view.rebuildLinks(); view.setOutline(); updateGhost();
+  state.ui.goal = null;
+  persistEdit();
+  refresh();
+}
+function persistEdit(){
   // Boot builds a hall too. Leave its draft and incoming URL untouched until the first frame succeeds.
   state.ui.share = {text: null, warnings: []};
   if (state.ui.scene === 'ready') persistLayout();
-  state.ui.goal = null;
   state.ui.canUndo = undoStack.canUndo;
   state.ui.canRedo = undoStack.canRedo;
-  refresh();
 }
 
 // ---------- placement preview ----------
@@ -502,7 +524,7 @@ function updateShareLink(layout = snapshot()){
 // adoption because another tab may have updated the draft while this tab was previewing a link.
 function openDesign(layout: Layout, preview: typeof state.ui.preview){
   state.ui.preview = preview;
-  undoStack = createHistory<LayoutEdit>();
+  undoStack = createHistory<EditorEdit>();
   drag = null;
   state.assignFrom = null;
   resetContext();
@@ -526,7 +548,7 @@ function savePreview(){
     return;
   }
   state.ui.preview = null;
-  undoStack = createHistory<LayoutEdit>();
+  undoStack = createHistory<EditorEdit>();
   if (replacing) undoStack.record({before: draft, after: current});
   state.ui.canUndo = undoStack.canUndo;
   state.ui.canRedo = false;
@@ -622,8 +644,7 @@ function showNotice(section: 'share' | 'usd', text: string | null, warnings: str
 async function importUsdFile(file: File){
   try {
     const result = importUsda(await file.text(), CAT, GRID);
-    if (result.fabric) state.fabric = result.fabric;
-    loadLayout(result);
+    loadLayout({...result, fabric: result.fabric ?? state.fabric});
     showNotice('usd',
       tr('importDone', {file: file.name, n: result.list.length, u: result.u}) + (result.skipped ? tr('importSkipped', {n: result.skipped}) : ''),
       result.warnings);
@@ -791,7 +812,7 @@ const actions: Actions = {
   swapPinned,
   pinFromLink,
   setFabricLinks: bundles => view.setFabricLinks(bundles),
-  setFabric: change => { state.fabric = {...state.fabric, ...change}; notify(); },
+  setFabric,
   applyRepair,
   generateGoal,
   openMethod: section => { state.ui.method = section; notify(); },

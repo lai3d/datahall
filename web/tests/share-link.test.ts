@@ -2,7 +2,9 @@ import {describe, expect, it} from 'vitest';
 import {encodeLayout, decodeLayout} from '../src/share-link.ts';
 import {CAT, CATALOG} from '../src/catalog.ts';
 import {GRID} from '../src/grid.ts';
-import {PRESETS} from '../src/layout.ts';
+import {sameLayout} from '../src/edit.ts';
+import {DEFAULT_FABRIC, OVERSUBSCRIPTION} from '../src/fabric.ts';
+import {parseSavedLayout, PRESETS} from '../src/layout.ts';
 import type {Entry, Layout} from '../src/types.ts';
 import {setLang} from '../src/i18n.ts';
 
@@ -60,6 +62,65 @@ describe('encodeLayout / decodeLayout', () => {
   });
 
   it('does not load unsupported versions', () => {
-    expect(decodeLayout('#layout=4,5,vr200:1.1', CAT, GRID)).toEqual({u: 2, list: [], warnings: ['分享链接的版本 4 不受支持，没有载入布局。']});
+    expect(decodeLayout('#layout=5,5,vr200:1.1', CAT, GRID)).toEqual({u: 2, list: [], warnings: ['分享链接的版本 5 不受支持，没有载入布局。']});
+  });
+});
+
+describe('shared network settings', () => {
+  const hall: Layout = {u: 5, list: [
+    ['gb300', 2, 3, {phase: 2, feeds: {coolantSource: [3, 5], powerFeed: [4, 5]}}],
+    ['cdu', 3, 5], ['rpp', 4, 5],
+  ]};
+  const groups = '5,gb300:2.3,cdu:3.5,rpp:4.5,@c:2.3_3.5,@p:2.3_4.5,@2:2.3';
+
+  for (const oversubscription of OVERSUBSCRIPTION) for (const railOptimized of [true, false]){
+    const fabric = {oversubscription, railOptimized};
+    it(`round-trips ${oversubscription}:1, rails ${railOptimized}, with phases and manual feeds`, () => {
+      const layout = {...hall, fabric};
+      const hash = encodeLayout(layout);
+      const original = oversubscription === 1 && railOptimized;
+      expect(hash).toBe(original ? 'layout=3,' + groups
+        : `layout=4,${groups},@f:${oversubscription}_${railOptimized ? 'rail' : 'plain'}`);
+      expect(encodeURI(hash)).toBe(hash);
+      const loaded = decodeLayout(hash, CAT, GRID)!;
+      expect(loaded.warnings).toEqual([]);
+      expect(loaded.fabric ?? DEFAULT_FABRIC).toEqual(fabric);
+      expect(sameLayout(hall, loaded)).toBe(original);
+      expect(sameLayout(loaded, layout)).toBe(true);
+      expect(encodeLayout(loaded)).toBe(hash);
+      expect(encodeLayout(parseSavedLayout(JSON.stringify(layout), CAT, GRID)!)).toBe(hash);
+    });
+  }
+
+  it('normalizes explicit defaults and reads the network group in any position', () => {
+    const early = decodeLayout('#layout=4,2,@f:3_plain,gb300:0.0', CAT, GRID)!;
+    expect(encodeLayout(early)).toBe('layout=4,2,gb300:0.0,@f:3_plain');
+    const defaults = decodeLayout('#layout=4,2,@f:1_rail,gb300:0.0', CAT, GRID)!;
+    expect(encodeLayout(defaults)).toBe('layout=1,2,gb300:0.0');
+    const legacy = decodeLayout('#layout=3,2,gb300:0.0,@f:3_plain', CAT, GRID)!;
+    expect(legacy.fabric).toBeUndefined();
+    expect(legacy.warnings).toHaveLength(1);
+  });
+
+  it.each(['', ',@f:2', ',@f:4_plain', ',@f:0_rail', ',@f:2_auto', ',@f:2_rail:x', ',@f:3_rail,@f:1_plain'])(
+    'keeps the layout when v4 network data is missing or ambiguous (%s)', suffix => {
+      const result = decodeLayout('#layout=4,' + groups + suffix, CAT, GRID)!;
+      expect(result.warnings).toEqual(['分享链接中的网络设置缺失、重复或无效，已使用 1:1 收敛比并启用轨道优化。']);
+      expect(encodeLayout(result)).toBe('layout=3,' + groups);
+    });
+
+  it('keeps a cleared preview reloadable without overwriting a local hall', () => {
+    const empty = {u: 2, list: [], fabric: {oversubscription: 2, railOptimized: true}};
+    expect(encodeLayout(empty)).toBe('');
+    expect(decodeLayout(encodeLayout(empty, true), CAT, GRID)).toEqual({...empty, warnings: []});
+  });
+
+  it('ignores corrupt stored settings and only restores the two supported fields', () => {
+    const read = (fabric: unknown) => parseSavedLayout(JSON.stringify({...hall, fabric}), CAT, GRID)!;
+    for (const invalid of [null, false, {}, {oversubscription: 1, railOptimized: 0}, {oversubscription: '2', railOptimized: true}]){
+      expect(read(invalid)).toEqual(hall);
+    }
+    const fabric = {oversubscription: 2, railOptimized: false};
+    expect(read({...fabric, drill: 'fault'})).toEqual({...hall, fabric});
   });
 });

@@ -108,6 +108,18 @@ export const OVERSUBSCRIPTION = [1, 2, 3] as const;
 export interface FabricOptions {oversubscription: number; railOptimized: boolean}
 export const DEFAULT_FABRIC: FabricOptions = {oversubscription: 1, railOptimized: true};
 
+// Drafts, shared designs and USD imports all use the same supported choices.
+export function isFabricOptions(value: unknown): value is FabricOptions{
+  if (!value || typeof value !== 'object') return false;
+  const {oversubscription, railOptimized} = value as Partial<FabricOptions>;
+  return OVERSUBSCRIPTION.some(r => r === oversubscription) && typeof railOptimized === 'boolean';
+}
+
+// Older snapshots omit the options and use the original 1:1 rail plan.
+export function sameFabric(a = DEFAULT_FABRIC, b = DEFAULT_FABRIC): boolean{
+  return a.oversubscription === b.oversubscription && a.railOptimized === b.railOptimized;
+}
+
 // One GPU rack type's fabric. Each plane is an independent fabric of the same shape, so `plan` is per plane
 export interface TypeFabric {type: string; racks: number; planes: number; rails: number; endpoints: number; plan: FabricPlan; switches: number}
 export type NotModeled = 'quantum2' | 'ethernet' | 'unsourced' | 'speed';

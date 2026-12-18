@@ -3,8 +3,10 @@
 // e.g. #layout=1,5,vr200:3.3-4.3,cdu:3.5   columns and rows start at 0, matching gridColumn/gridRow in layout.json and USD.
 // Version 2 appends manually assigned supply equipment: @c:<col>.<row>_<CDU col>.<CDU row>-... (coolant), @p:... (power).
 // Version 3 also adds deployment phases: @<phase>:<col>.<row>-... (only devices with phase greater than 1).
-// Encoding uses the lowest version that can express the content: 2 without phases, 1 without manual assignments either, so links already shared and old pages are unaffected
+// Version 4 adds one @f:<ratio>_<rail|plain> group for non-default fabric options.
+// Use the lowest version that expresses the content so default plans still produce v1–v3 links.
 // Hash only, no query parameters: the hash is never sent to the server, and static hosting needs no configuration.
+import {isFabricOptions, sameFabric} from './fabric.ts';
 import {MAX_PHASE} from './growth.ts';
 import {keyOf} from './grid.ts';
 import {tr, loc, catName} from './i18n.ts';
@@ -16,11 +18,11 @@ import type {Catalog, Entry, FeedField, Grid, Layout} from './types.ts';
 export interface DecodedLayout extends Layout {warnings: string[]}
 
 export const LINK_KEY = 'layout';
-export const LINK_VERSION = 3;   // Latest version; decoding supports 1, 2, 3
+export const LINK_VERSION = 4;
 const FEED_TAGS: Record<FeedField, string> = {coolantSource: '@c', powerFeed: '@p'};
 const FEED_FIELDS = Object.keys(FEED_TAGS) as FeedField[];
 
-// p: {u: utility MW, list: [[type, x, z, props?], ...]}; returns the hash content without #; an empty hall normally returns an empty string
+// p: {u: utility MW, list: [[type, x, z, props?], ...]}; optional fabric settings live on the layout. Returns the hash content without #; an empty hall normally returns an empty string
 // An empty preview still needs a URL on reload, or clearing the last rack would reopen the local draft.
 export function encodeLayout(p: Layout, includeEmpty = false): string{
   if (!p.list.length && !includeEmpty) return '';
@@ -37,11 +39,13 @@ export function encodeLayout(p: Layout, includeEmpty = false): string{
   const parts = [...groups].map(([type, cells]) => `${type}:${cells.join('-')}`);
   const assigned = FEED_FIELDS.filter(field => feeds[field].length).map(field => `${FEED_TAGS[field]}:${feeds[field].join('-')}`);
   const phased = [...phases].sort((a, b) => a[0] - b[0]).map(([n, cells]) => `@${n}:${cells.join('-')}`);
-  const version = phased.length ? 3 : assigned.length ? 2 : 1;
-  return `${LINK_KEY}=${[version, p.u, ...parts, ...assigned, ...phased].join(',')}`;
+  const f = p.fabric;
+  const network = f && !sameFabric(f) ? [`@f:${f.oversubscription}_${f.railOptimized ? 'rail' : 'plain'}`] : [];
+  const version = network.length ? LINK_VERSION : phased.length ? 3 : assigned.length ? 2 : 1;
+  return `${LINK_KEY}=${[version, p.u, ...parts, ...assigned, ...phased, ...network].join(',')}`;
 }
 
-// hash: location.hash (# optional). Returns null if the hash has no layout; otherwise {u, list, warnings}
+// hash: location.hash (# optional). Returns null if the hash has no layout; otherwise {u, list, fabric?, warnings}
 export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLayout | null{
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const raw = params.get(LINK_KEY);
@@ -49,15 +53,17 @@ export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLay
   const warnings: string[] = [];
   const [version, utility, ...groups] = raw.split(',');
   const v = Number(version);
-  if (v !== 1 && v !== 2 && v !== 3) return {u: 2, list: [], warnings: [tr('linkVersion', {v: version})]};
+  if (!Number.isInteger(v) || v < 1 || v > LINK_VERSION) return {u: 2, list: [], warnings: [tr('linkVersion', {v: version})]};
   let u = Number(utility);
   if (!(u > 0 && Number.isFinite(u))){
     warnings.push(tr('linkUtility'));
     u = 2;
   }
   const list: Entry[] = [], seen = new Set<string>(), assigned: [string, string][] = [];
+  const network: string[] = [];
   for (const group of groups){
     const [type, cells = ''] = group.split(':');
+    if (v >= 4 && type === '@f'){ network.push(group); continue; }
     if (v >= 2 && type.startsWith('@')){ assigned.push([type, cells]); continue; }
     if (!Object.hasOwn(CAT, type)){ warnings.push(tr('linkType', {type})); continue; }
     for (const cell of cells.split('-').filter(Boolean)){
@@ -75,7 +81,7 @@ export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLay
   const propsOf = (e: Entry) => entryProps(e);
   for (const [tag, pairs] of assigned){
     // Deployment phase (version 3)
-    const phase = v === 3 && /^@\d+$/.test(tag) ? Number(tag.slice(1)) : null;
+    const phase = v >= 3 && /^@\d+$/.test(tag) ? Number(tag.slice(1)) : null;
     if (phase !== null){
       if (phase < 2 || phase > MAX_PHASE){ warnings.push(tr('linkType', {type: tag})); continue; }
       for (const cell of pairs.split('-').filter(Boolean)){
@@ -97,5 +103,13 @@ export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLay
       dev[3] = {...props, feeds: it.feeds};
     }
   }
-  return {u, list, warnings};
+  const result: DecodedLayout = {u, list, warnings};
+  if (v >= 4){
+    // Reject conflicting or partial settings as a unit, keeping all valid equipment.
+    const match = network.length === 1 && network[0].match(/^@f:(\d)_(rail|plain)$/);
+    const fabric = match && {oversubscription: Number(match[1]), railOptimized: match[2] === 'rail'};
+    if (!isFabricOptions(fabric)) warnings.push(tr('linkFabric'));
+    else if (!sameFabric(fabric)) result.fabric = fabric;
+  }
+  return result;
 }

@@ -1,4 +1,5 @@
 // Data types shared across the web version. Formats shared with Unity and the pxr converter (layout.json, capacity-cases.json) live in spec/
+import type {FabricOptions} from './fabric.ts';
 import type catalog from '../../spec/catalog.json';
 
 // One entry of spec/catalog.json. Numeric fields are omitted when not applicable
@@ -71,4 +72,4 @@ export interface Item extends Pos {
 // Layout snapshot: {u: utility MW, list: [[type, x, z, props?], ...]}; entry format: see entryProps in edit.ts
 export interface EntryProps {feeds?: Feeds; phase?: number}
 export type Entry = [type: string, x: number, z: number, props?: EntryProps | Feeds];
-export interface Layout {u: number; list: Entry[]}
+export interface Layout {u: number; list: Entry[]; fabric?: FabricOptions}

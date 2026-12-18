@@ -590,8 +590,8 @@ test('back-end fabric: switches and cables for GB300, the options change the pla
   expect(Number(await fabric.getAttribute('data-switches'))).toBeLessThan(12);
   await page.locator('#fabricRails').uncheck();
   await expect(page.locator('#fabricRails')).not.toBeChecked();
-  // View state only: the layout in the link does not change
-  expect(page.url()).toContain(`gb300:${racks}`);
+  expect(page.url()).toContain(`#layout=4,5,gb300:${racks}`);
+  expect(page.url()).toMatch(/,@f:3_plain$/);
   expect(errors).toEqual([]);
 });
 

@@ -10,16 +10,15 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (sharing network settings)
+## Now (back-end fabric in growth plans)
 
-Preserve oversubscription and rail optimization in share links so the recipient sees the same Quantum-X800 plan. Keep older links readable.
+For each deployment phase, show how many IB racks the Quantum-X800 plan needs, how many are in place and where switch slots are missing. Use the design’s oversubscription and rail settings.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Include back-end fabric requirements in growth plans.
 - Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - Multi-cell footprints: AMD Helios is a 1.2 m wide Open Rack Wide but occupies one 0.6 m cell today; supporting 2-cell devices touches placement, drag, share links, USD and layout.json.
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
@@ -46,6 +45,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Sharing network settings. Links preserve oversubscription and rail optimization. Versions 1–3 keep the default plan. Preview edits, undo, saved designs and pinned comparisons retain the settings (2026-12-19).
 - ✅ Quantum-X800 export. Both `layout.json` and USD record planes, switch slots, wiring and cable totals for all phases, including unplaced switches. Web USD import restores the options and recalculates the plan. USD conversion checks the snapshot before copying it to JSON (2026-12-19).
 - ✅ Rack power and price sensitivity. Compare sourced endpoints with catalog values for six racks. See how GPU count, hardware cost, three-year cost and the next constraint change under the same budget, utility and cell limits. Kyber and DGX B200 vary only in price (2026-12-18).
 - ✅ Budget planner. Compare GB300 and Vera Rubin layouts under the same hardware budget, utility feed and cell limit. See GPU counts, hardware spend, three-year costs and every shortfall for the next rack. Apply a checked layout with undo (2026-12-18).

@@ -1,5 +1,6 @@
 // Shared presentation for the editor pin and read-only comparisons in the local library.
 import {panelSummary} from './panel-analysis.ts';
+import {DEFAULT_FABRIC, sameFabric} from './fabric.ts';
 import {CAT} from './catalog.ts';
 import {delta, METRICS} from './designs.ts';
 import type {DesignSummary, Metric} from './designs.ts';
@@ -25,6 +26,8 @@ function metricText(key: Metric, v: number): string{
 }
 const deltaText = (key: Metric, d: number): string =>
   d === 0 ? '=' : (d > 0 ? '+' : '−') + (key === 'pue' ? Math.abs(d).toFixed(2) : key === 'capexM' ? `$${Math.abs(d).toFixed(1)}M` : metricText(key, Math.abs(d)));
+const networkText = (f = DEFAULT_FABRIC) =>
+  tr('fabricOversubValue', {r: f.oversubscription}) + ' · ' + tr(f.railOptimized ? 'repRailsOn' : 'repRailsOff');
 const racksText = (s: DesignSummary) => s.racks.length ? s.racks.map(([t, n]) => `${n} × ${catName(CAT[t])}`).join(tr('listSep')) : '–';
 const statusText = (s: DesignSummary) => !s.devices ? '–' : !s.problems.length ? tr('designsOk')
   : tr('designsBlocked', {reasons: s.problems.map(k => k === 'overload' ? tr('designsOverload') : tr(REASON_TEXT[k])).join(tr('listSep'))});
@@ -40,6 +43,9 @@ export function DesignTable({left, right, leftName, rightName, energy}: Props){
       <thead><tr><th></th><th scope="col">{leftName}</th><th scope="col">{rightName}</th><th>{tr('designsChange')}</th></tr></thead>
       <tbody>
         <tr><td>{tr('designsRacks')}</td><td>{racksText(pin)}</td><td>{racksText(cur)}</td><td></td></tr>
+        {!sameFabric(left.fabric, right.fabric) && <tr data-metric="fabric">
+          <td>{tr('hFabric')}</td><td>{networkText(left.fabric)}</td><td>{networkText(right.fabric)}</td><td></td>
+        </tr>}
         {METRICS.map(({key}) => {
           const {d, verdict} = delta(pin, cur, key);
           return <tr key={key} data-metric={key}><td>{tr(METRIC_LABEL[key])}</td><td>{metricText(key, pin[key])}</td><td>{metricText(key, cur[key])}</td>

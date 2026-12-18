@@ -1,10 +1,11 @@
+import {isFabricOptions, sameFabric} from './fabric.ts';
 import {keyOf} from './grid.ts';
 import {MAX_PHASE} from './growth.ts';
 import type {Catalog, Cell, Entry, EntryProps, FeedField, Feeds, Grid, Layout} from './types.ts';
 
 const row = (type: string, xs: number[], z: number): Entry[] => xs.map(x => [type, x, z]);
 
-// Layout format: {u: utility MW, list: [[type, x, z], ...]}
+// Presets use the default fabric settings. Saved layouts can also include fabric options.
 export const PRESETS: Record<'empty' | 'gb200' | 'gb200n1' | 'rubin', Layout> = {
   empty: {u: 2, list: []},
   gb200: {u: 2, list: [
@@ -58,5 +59,10 @@ export function parseSavedLayout(raw: string, CAT: Catalog, grid: Grid): Layout 
     if (Number.isInteger(src.phase) && src.phase > 1 && src.phase <= MAX_PHASE) clean.phase = src.phase;
     list.push(Object.keys(clean).length ? [type, x, z as number, clean] : [type, x, z as number]);
   }
-  return {u: typeof u === 'number' && u > 0 && Number.isFinite(u) ? u : 2, list};
+  const layout: Layout = {u: typeof u === 'number' && u > 0 && Number.isFinite(u) ? u : 2, list};
+  const fabric = (p as Layout).fabric;
+  if (isFabricOptions(fabric) && !sameFabric(fabric)){
+    layout.fabric = {oversubscription: fabric.oversubscription, railOptimized: fabric.railOptimized};
+  }
+  return layout;
 }

@@ -788,7 +788,7 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
 }
 
 // Back-end fabric (fabric.ts): leaf and spine switches and cables for the GPU racks within the viewed phase. Informational;
-// the power-on check keeps counting one IB port per GPU. Options are view state
+// the power-on check keeps counting one IB port per GPU. Options travel with the layout.
 function Fabric({fabric: f, children}: {fabric: HallFabric; children: ReactNode}){
   const {oversubscription, railOptimized} = state.fabric;
   const text = fabricText(f, CAT, CABLES);
