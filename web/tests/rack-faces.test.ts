@@ -6,13 +6,16 @@ import {CATALOG} from '../src/catalog.ts';
 const count = (stack: ReturnType<typeof partsStack>, kind: string) => stack.filter(([k]) => k === kind).reduce((n, [, , r = 1]) => n + r, 0);
 
 describe('rack fronts from documented parts', () => {
-  it('NVL72: 18 compute trays split around 9 NVLink switch trays, power shelves at both ends', () => {
-    const s = partsStack(CATALOG.find(t => t.id === 'gb300')!.parts!);
+  it.each(['gb200', 'gb300', 'vr200'])('%s keeps the management switches above the NVLink fabric', id => {
+    const rack = CATALOG.find(t => t.id === id)!;
+    const s = partsStack(rack.parts!);
+    expect(s[0]).toEqual(['ports', 1, 2]);
     expect(count(s, 'compute')).toBe(18);
     expect(count(s, 'switch')).toBe(9);
-    expect(count(s, 'psu')).toBe(8);
-    expect(s.map(([k]) => k).slice(0, 5)).toEqual(['psu', 'compute', 'switch', 'compute', 'psu']);
-    expect(count(partsStack(CATALOG.find(t => t.id === 'vr200')!.parts!), 'psu')).toBe(4);
+    expect(count(s, 'psu')).toBe(id === 'vr200' ? 4 : 8);
+    expect(s.map(([k]) => k).slice(1, 6)).toEqual(['psu', 'compute', 'switch', 'compute', 'psu']);
+    for (const kind of ['compute', 'nvswitch']) expect(rack.parts!.find(p => p.kind === kind)!.u).toBe(1);
+    if (id === 'vr200') expect(s.filter(([k]) => k === 'psu')).toEqual([['psu', 3, 2], ['psu', 3, 2]]);
   });
 
   it('Helios uses six scale-up switch trays and eight power shelves', () => {

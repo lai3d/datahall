@@ -10,17 +10,18 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (catalog maintenance)
+## Now (local design library)
 
-All 42 fields flagged on 2026-12-18 have been reviewed. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates. The December 21 check is projected to pass. Another 14 fields covering rack components and the GB300 and Vera Rubin networks will cross the threshold on December 22.
+Name, save and duplicate designs, restore earlier versions and select any two for comparison. Keep storage local and preserve existing drafts and share links.
+
+**Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Next (Q1 2027 candidates)
 
-Start with local design management and mobile teaching, then tackle budget planning. Develop the power and cooling models separately, starting with power.
+After the local design library, improve mobile teaching and then tackle budget planning. Develop the power and cooling models separately, starting with power.
 
 | Work | Expected outcome |
 | --- | --- |
-| Local design library | Name, save and duplicate designs, restore earlier versions and select any two for comparison. Keep storage local and preserve existing drafts and share links. |
 | Mobile diagnostics | Expand the status bar to see why power-on is blocked, the size of each shortfall and one-click repair suggestions. Power on directly after a successful repair. |
 | Plan from a budget | Given a hardware budget, utility feed and available cells, generate layouts that pass capacity checks. Compare GB300 and Vera Rubin by GPU count, hardware spend and three-year ownership cost, and explain the limiting constraint. |
 | Parameter uncertainty | For upcoming racks, use sourced power and price ranges to show how different assumptions change GPU counts and costs. |
@@ -65,6 +66,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Load visualization: load meters on CDUs and RPPs, and flow along the links while powered on (2026-09-17).
 
 **Credibility**
+- ✅ [Reviewed five rack configurations and nine compute network fields](rack-parts-review-2026-12-18.md). Added management switches and tray heights. A rail-optimized 1:1 network for 16 Vera Rubin racks now uses nine spines per plane (2026-12-18).
 - ✅ [Reviewed 12 network fields ahead of the December 21 check](network-review-2026-12-18.md). Two air-cooled Q3400-RA switches draw up to 14 kW with active cables. The estimated rack budget includes 144 twin-port optics (2026-12-18).
 - ✅ [Reviewed 15 fields for Kyber, Helios, MI355X and CloudMatrix 384](rack-review-2026-12-18.md). Helios now assigns 11% of its heat to air, and the 3D view and details use documented tray and shelf counts (2026-12-18).
 - ✅ [Reviewed 16 fields for GB200, GB300, Vera Rubin and DGX B200](nvidia-rack-review-2026-12-18.md). Vera Rubin uses 187 kW at MaxQ with 96% liquid cooling. Four DGX B200 systems cost an estimated $2.2M (2026-12-18).

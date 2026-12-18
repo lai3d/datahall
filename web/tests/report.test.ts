@@ -118,6 +118,14 @@ describe('buildReport', () => {
     expect(html).toContain('1 of 160 cells');
   });
 
+  it('reports Vera Rubin spines per plane and total racks for both planes', () => {
+    const list = Array.from({length: 16}, (_, x) => ({type: 'vr200', x, z: 2}));
+    const html = report(list, CAT, 5);
+    expect(html).toContain('16 leaves, 9 spines in each of 2 planes');
+    expect(html).toContain('25 needed, 0 placed');
+    expect(html).toContain('<td>Switches</td><td class="n">50</td>');
+  });
+
   it('plans the back-end fabric of the racks it models and says which it leaves out', () => {
     const list: Item[] = [...[0, 1, 2, 3, 4, 5, 6, 7].map(x => ({type: 'gb300', x, z: 2})), {type: 'ib', x: 0, z: 4}, {type: 'gb200', x: 0, z: 6}];
     const html = report(list, CAT, 5);

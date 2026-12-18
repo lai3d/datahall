@@ -17,13 +17,15 @@ export type Stack = [kind: Kind, units: number, repeat?: number][];
 // details panel agree: compute trays split around scale-up switch trays, power shelves at both ends.
 // Servers, NPU nodes and IB switches are stacked units. Unsourced unit heights use a nominal
 // size, and blank panels fill the rest of the rack (about 44U usable). The stacks below are only for racks without parts
-const UNIT_KIND = {compute: 'compute', nvswitch: 'switch', scaleup: 'switch', power: 'psu', system: 'grill', npunode: 'compute', ibswitch: 'ports'} as const;
+const UNIT_KIND = {compute: 'compute', nvswitch: 'switch', scaleup: 'switch', power: 'psu', system: 'grill', npunode: 'compute', ibswitch: 'ports', tor: 'ports'} as const;
 const RACK_U = 44;
 export function partsStack(parts: Part[]): Stack{
   const get = (k: Part['kind']) => parts.find(p => p.kind === k);
   const compute = get('compute'), switches = get('nvswitch') ?? get('scaleup'), power = get('power');
   const stack: Stack = [];
   if (compute && switches){
+    const tor = get('tor');
+    if (tor) stack.push(['ports', tor.u ?? 1, tor.n]);
     const top = Math.ceil(compute.n / 2) + (switches.kind === 'nvswitch' ? 1 : 0), powerTop = Math.ceil((power?.n ?? 0) / 2);
     if (power) stack.push(['psu', power.u ?? 1, powerTop]);
     stack.push(['compute', compute.u ?? 1, top], ['switch', switches.u ?? 1, switches.n], ['compute', compute.u ?? 1, compute.n - top]);

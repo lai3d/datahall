@@ -96,19 +96,28 @@ describe('cable runs', async () => {
 
 // NVIDIA DGX SuperPOD reference designs, table 3 of each (spec/catalog.json sources): leaves and spines per plane
 describe('matches NVIDIA reference designs', () => {
-  const su = (sus: number, t: 'gb300' | 'vr200') => {
-    const c = CAT[t]!, planes = c.planes ?? 1;
-    return plan(sus * 8 * c.nics! / planes, 144, 1, c.rails! / planes);
-  };
-  it('GB300: 8 leaves per SU, 8 / 18 / 36 / 72 spines at 2 / 4 / 8 / 16 SUs', () => {
-    expect([1, 2, 4, 8, 16].map(n => su(n, 'gb300').leaves)).toEqual([8, 16, 32, 64, 128]);
-    expect([2, 4, 8, 16].map(n => su(n, 'gb300').spines)).toEqual([8, 18, 36, 72]);
-    expect(su(16, 'gb300').tiers).toBe(2);
+  const fabric = (type: string, racks: number, opts = DEFAULT_FABRIC) => hallFabric(
+    Array.from({length: racks}, (_, i) => ({type, x: i % 16, z: Math.floor(i / 16)})), CAT, CABLES, opts);
+
+  it.each([
+    ['gb300', 1, [16, 32, 64, 128], [8, 18, 36, 72]],
+    ['vr200', 2, [16, 32, 64, 144], [9, 18, 36, 72]],
+  ] as const)('%s reproduces the published counts per plane', (type, planes, sizes, spines) => {
+    const refs = CAT[type].referenceSpines!.perPlaneByRacks;
+    expect(Object.keys(refs).map(Number)).toEqual(sizes);
+    for (const [i, racks] of sizes.entries()){
+      const f = fabric(type, racks);
+      expect(refs[racks]).toBe(spines[i]);
+      expect(f.modeled[0]).toMatchObject({planes, rails: 4, plan: {tiers: 2, leaves: racks, spines: spines[i]}});
+      expect(f.switchesNeeded).toBe(planes * (racks + spines[i]));
+      expect(f.switchPorts).toBe(3 * f.endpoints);
+    }
   });
-  it('Vera Rubin: per plane 16 / 32 / 64 / 144 leaves and 18 / 36 / 72 spines at 4 / 8 / 18 SUs', () => {
-    expect([2, 4, 8, 18].map(n => su(n, 'vr200').leaves)).toEqual([16, 32, 64, 144]);
-    // The design lists 9 spines at 2 SUs; the even-spread rule gives 8, which also has enough ports
-    expect([2, 4, 8, 18].map(n => su(n, 'vr200').spines)).toEqual([8, 18, 36, 72]);
+
+  it('keeps the port-based calculation outside the reference design', () => {
+    expect(fabric('vr200', 16, {...DEFAULT_FABRIC, railOptimized: false}).modeled[0].plan.spines).toBe(8);
+    expect(fabric('vr200', 16, {...DEFAULT_FABRIC, oversubscription: 2}).modeled[0].plan.spines).toBe(4);
+    expect(fabric('vr200', 12).modeled[0].plan.spines).toBe(6);
   });
 });
 
@@ -155,6 +164,16 @@ describe('the hall', () => {
   it('Vera Rubin connects each GPU to two planes', () => {
     const f = fab([...row('vr200', 2, 8), ...row('ib', 4, 8)]);
     expect(f.modeled[0]).toMatchObject({planes: 2, rails: 4, endpoints: 1152, switches: 24});
+  });
+
+  it('fits 16 Vera Rubin racks into 25 IB racks with every link accounted for', () => {
+    const items = [...row('vr200', 2, 16), ...row('ib', 4, 16), ...row('ib', 6, 8)];
+    const short = fab(items);
+    expect(short).toMatchObject({switchesNeeded: 50, ibRacksNeeded: 25, ibRacks: 24});
+    // The last rack holds two spines, each carrying eight links from each of 16 leaves.
+    expect(short.unplaced).toBe(2 * 16 * 8);
+    const full = fab([...items, {type: 'ib', x: 8, z: 6}]);
+    expect(full).toMatchObject({unplaced: 0, nicRuns: 2304, switchRuns: 2304, beyond: 0});
   });
 
   it('a plain leaf/spine can need fewer leaves than rails do', () => {

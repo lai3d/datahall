@@ -211,6 +211,32 @@
             "minItems": 2,
             "maxItems": 2
           }
+        },
+        "referenceSpines": {
+          "type": "object",
+          "description": "Spines per plane for published rail-optimized, non-blocking configurations at the indicated switch radix, keyed by compute rack count.",
+          "required": [
+            "radix",
+            "perPlaneByRacks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "radix": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "perPlaneByRacks": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[1-9][0-9]*$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -234,7 +260,8 @@
         "planes",
         "nicGbps",
         "maxM",
-        "parts"
+        "parts",
+        "referenceSpines"
       ]
     },
     "source": {
@@ -373,9 +400,10 @@
             "power",
             "system",
             "npunode",
-            "ibswitch"
+            "ibswitch",
+            "tor"
           ],
-          "description": "compute: compute tray; nvswitch: NVLink switch tray; scaleup: scale-up switch tray; power: power shelf; system: a whole server; npunode: an NPU server node; ibswitch: InfiniBand switch"
+          "description": "compute: compute tray; nvswitch: NVLink switch tray; scaleup: scale-up switch tray; power: power shelf; system: a whole server; npunode: an NPU server node; ibswitch: InfiniBand switch, tor: top-of-rack management switch"
         },
         "n": {
           "type": "integer",

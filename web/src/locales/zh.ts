@@ -397,7 +397,7 @@ const zh: typeof en = {
   parseHeader: '不是 usda 文本文件（缺少 #usda 文件头）',
   // 后端网络（fabric.ts）
   hFabric: '后端网络',
-  fabricIntro: ({k, gbps}) => `GPU 机柜之间的横向扩展 InfiniBand 网络，按 Quantum-X800 交换机（${k} 个 ${gbps}G 端口）组成的胖树规划。开机检查只按每个 GPU 一个 IB 端口计算；真实的网络还需要脊交换机，每条链路也都要一根线缆。`,
+  fabricIntro: ({k, gbps}) => `GPU 机柜之间的横向扩展 InfiniBand 网络，按 Quantum-X800 交换机（${k} 个 ${gbps}G 端口）组成的胖树规划。开机检查按每个 GPU 一个 IB 端口计算。这里还计算上行链路和脊交换机，管理交换机单独计数。`,
   fabricOversub: '收敛比',
   fabricOversubValue: ({r}) => `${r}:1`,
   fabricRails: '按轨道（rail）优化',
@@ -428,7 +428,7 @@ const zh: typeof en = {
   fabricWhySpeed: '它的网卡速率和 IB 交换机端口不一致。',
   fabricNote: ({rise, slack, inRack}) => `线缆长度为估算：两端各向上 ${rise} m 到机柜顶部的走线槽，余量 ${slack} m，同一机柜内 ${inRack} m。按模型估算，跨柜走线超出所选 800G 铜缆的长度上限，因此使用单模光模块。`,
   mHFabric: '后端网络',
-  mFabric: ({types, k, max}) => `后端网络只为 NVIDIA 有 Quantum-X800 InfiniBand 文档的 GPU 机柜规划（${types}），每种机柜各自一张网，同一种机柜的每个平面是一份独立的副本。叶交换机平均分担本轨道的网卡，按收敛比取所需的上行链路；每台叶交换机到每台脊交换机的链路数相同，这样得到的叶、脊交换机数量与 NVIDIA DGX SuperPOD 参考架构一致。无阻塞的两层网络每块网卡约占三个交换机端口：叶交换机上接网卡的端口、叶交换机的上行端口和脊交换机端口。两层 ${k} 端口交换机最多连接 ${max} 块网卡，超过这个机房能放下的数量，所以这里不会出现第三层。`,
+  mFabric: ({types, k, max}) => `后端网络只为 NVIDIA 有 Quantum-X800 InfiniBand 文档的 GPU 机柜规划（${types}），每种机柜各自一张网，同一种机柜的每个平面是一份独立的副本。开启轨道优化、收敛比为 1:1 且机柜数与 NVIDIA DGX SuperPOD 参考架构表 3 一致时，每个平面采用表中给出的脊交换机数量。其他配置按端口容量计算，尽量均分上行链路。无阻塞的两层网络每块网卡约占三个交换机端口：叶交换机上接网卡的端口、叶交换机的上行端口和脊交换机端口。两层 ${k} 端口交换机最多连接 ${max} 块网卡，超过这个机房能放下的数量，所以这里不会出现第三层。`,
   mFabricCables: ({classes}) => `交换机按行顺序放进 IB 机柜，先放叶交换机。每段线缆先向上到走线槽，沿走线槽按行、列走，再向下，取能覆盖这段长度、距离最短的线缆类型：${classes}。这里统计的是 800G 链路数，一个双端口光模块可承载两条链路。`,
   mFabricLeaves: '不建模：前端网络和存储网络、以太网、拥塞，以及交换机或链路故障。后端网络不影响开机检查。',
   repHFabric: '后端网络',
@@ -438,11 +438,12 @@ const zh: typeof en = {
   // 设备详情里的机柜组成（目录 parts）
   hParts: '机柜里有什么',
   partCompute: ({n, u, gpus, cpus}) => `${n} 个计算托盘${u}，每个含 ${gpus} 颗 GPU 和 ${cpus} 颗 CPU`,
+  partTor: ({n}) => `${n} 台机架顶部管理交换机`,
   partNvswitch: ({n, u}) => `${n} 个 NVLink 交换托盘${u}`,
   partScaleUp: ({n, u}) => `${n} 个机柜内互联交换托盘${u}`,
-  partPower: ({n, psus, kw}) => psus
-    ? `${n} 个电源架，每个含 ${psus} 个电源模块，共 ${kw} kW`
-    : `${n} 个电源架，每个额定功率 ${kw} kW`,
+  partPower: ({n, u, psus, kw}) => psus
+    ? `${n} 个电源架${u}，每架额定功率 ${kw} kW，含 ${psus} 个电源模块`
+    : `${n} 个电源架${u}，每个额定功率 ${kw} kW`,
   partSystem: ({n, u, gpus}) => `${n} 台服务器${u}，每台 ${gpus} 颗 GPU`,
   partNpunode: ({n, gpus, cpus}) => `${n} 个服务器节点，每个含 ${gpus} 颗 NPU 和 ${cpus} 颗 CPU`,
   partIbswitch: ({n, u, ports}) => `${n} 台 InfiniBand 交换机${u}，每台 ${ports} 个端口`,

@@ -617,9 +617,10 @@ function partText(p: Part): string{
   const u = p.u ? tr('partHeight', {u: p.u}) : '', gpus = p.gpus ?? 0, cpus = p.cpus ?? 0;
   switch (p.kind){
     case 'compute': return tr('partCompute', {n: p.n, u, gpus, cpus});
+    case 'tor': return tr('partTor', {n: p.n});
     case 'nvswitch': return tr('partNvswitch', {n: p.n, u});
     case 'scaleup': return tr('partScaleUp', {n: p.n, u});
-    case 'power': return tr('partPower', {n: p.n, psus: p.psus, kw: p.kw ?? 0});
+    case 'power': return tr('partPower', {n: p.n, u, psus: p.psus, kw: p.kw ?? 0});
     case 'system': return tr('partSystem', {n: p.n, u, gpus});
     case 'npunode': return tr('partNpunode', {n: p.n, gpus, cpus});
     case 'ibswitch': return tr('partIbswitch', {n: p.n, u, ports: p.ports ?? 0});
