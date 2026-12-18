@@ -23,7 +23,7 @@ problems = []
 if report.get("error"): problems.append(f"error: {report['error']}")
 if report.get("renderPipeline") != "UniversalRenderPipelineAsset": problems.append("URP is not active")
 if not sys.argv[2]:                                   # the default layout is samples/datahall.usda
-    expected = {"equipment": 17, "placeholders": 0, "renderers": 35, "gpus": 864, "itKw": 2512}
+    expected = {"equipment": 17, "placeholders": 0, "renderers": 35, "gpus": 864, "itKw": 2502}
     problems += [f"{k}: want {v}, got {report.get(k)}" for k, v in expected.items() if report.get(k) != v]
     first = report.get("first") or {}
     if (first.get("name"), round(first.get("x", 0), 3), round(first.get("z", 0), 3)) != ("R04_C04", 2.7, -1.8):

@@ -15,13 +15,23 @@ const row = (type: string, n: number, z = 3, x0 = 0): Item[] => Array.from({leng
 const apply = (list: Item[], o: RepairOption) => [...list.filter(i => !o.remove.includes(i)), ...o.add];
 
 describe('repair suggestions', () => {
-  it('adds air cooling for the residual heat from three Helios racks', () => {
+  it('adds air cooling only when the Helios and switch racks exceed the cooler rating', () => {
     const hall = [...row('helios', 3), ...row('ib', 2, 4),
       ...row('rpp', 1, 5), ...row('cdu', 1, 6), ...row('crah', 1, 7)];
+    const base = compute(hall, CAT, 2);
+    expect(base.it).toBe(733);
+    expect(base.airHeat).toBeCloseTo(105.55);
+    expect(plan(hall, 2)).toBeNull();
+
+    // Two more air-cooled switches in one IB rack still fit. A fourth rack crosses 120 kW.
+    hall.push({type: 'ib', x: 2, z: 4});
+    expect(compute(hall, CAT, 2).airHeat).toBeCloseTo(119.55);
+    expect(plan(hall, 2)).toBeNull();
+    hall.push({type: 'ib', x: 3, z: 4});
     const totals = compute(hall, CAT, 2);
-    expect(totals.it).toBe(753);
+    expect(totals.it).toBe(761);
     expect(totals.liqHeat).toBeCloseTo(627.45);
-    expect(totals.airHeat).toBeCloseTo(125.55);
+    expect(totals.airHeat).toBeCloseTo(133.55);
     expect(blockingReasons(hall, CAT, 2)).toEqual([{kind: 'air'}]);
     const [fix] = plan(hall, 2)!;
     expect(fix).toMatchObject({utility: null, remove: [], passes: true, add: [{type: 'crah'}]});

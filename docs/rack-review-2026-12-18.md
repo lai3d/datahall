@@ -17,7 +17,7 @@ The model retains the [600 kW ceiling from the 2025 demonstration](https://www.t
 
 ## Helios
 
-The simulator uses the MI455X version of [AMD Helios](https://www.amd.com/en/products/rackscale-solutions/helios.html). [Supermicro](https://www.supermicro.com/en/products/rack/srs-helios-orw1-m0) specifies a 235 kW AC budget and estimates 89% liquid capture under typical conditions. That gives 209.15 kW to liquid and **25.85 kW to air** per rack. Three racks and two 24 kW air-cooled switch racks need 125.55 kW of air cooling. One 120 kW cooler falls short.
+The simulator uses the MI455X version of [AMD Helios](https://www.amd.com/en/products/rackscale-solutions/helios.html). [Supermicro](https://www.supermicro.com/en/products/rack/srs-helios-orw1-m0) specifies a 235 kW AC budget and estimates 89% liquid capture under typical conditions. That gives 209.15 kW to liquid and **25.85 kW to air** per rack. With the [revised 14 kW switch rack](network-review-2026-12-18.md), three Helios racks and two switch racks need 105.55 kW of air cooling. A fourth switch rack brings the total to 133.55 kW, exceeding one 120 kW cooler.
 
 The AC comparison spans 235–256 kW. [HPE](https://www.hpe.com/us/en/collaterals/collateral.a50014674enw.html) lists 256 kW at the AC input and 245 kW at the DC busbar. The previous [225–245 kW workload estimate](https://www.storagereview.com/news/amd-mi455x-and-helios-432gb-hbm4-72-gpu-racks-and-a-real-answer-to-vera-rubin) describes a different measurement. The budget is the midpoint of the [reported $5–5.5M estimate](https://www.trendforce.com/news/2026/07/21/news-amds-first-rack-scale-ai-system-helios-challenges-nvidia-with-hbm4-memory-edge-but-reportedly-comes-at-a-higher-price/).
 

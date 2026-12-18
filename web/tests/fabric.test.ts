@@ -57,7 +57,7 @@ describe('fat-tree arithmetic', () => {
 });
 
 describe('cable runs', async () => {
-  const {runLength, classify, tally} = await import('../src/fabric.ts');
+  const {runLength, matchingCables, classify, tally} = await import('../src/fabric.ts');
   const g = {cellWidthM: .6, cellDepthM: 1.2, riseM: 1, slackM: .5};
   const classes = [{id: 'dac', maxM: 3}, {id: 'acc', maxM: 5}, {id: 'mmf', maxM: 50}];
 
@@ -71,6 +71,19 @@ describe('cable runs', async () => {
     expect(classify(3.01, classes)).toBe('acc');
     expect(classify(49, classes)).toBe('mmf');
     expect(classify(51, classes)).toBeNull();
+  });
+
+  it('applies the 800G reach limits to the matching cable ends', () => {
+    const nic = matchingCables(CABLES, 800, 'nic');
+    const sw = matchingCables(CABLES, 800, 'switch');
+    expect(classify(2, nic)).toBe('acc');
+    expect(classify(2.01, nic)).toBe('dr4');
+    expect(classify(3, sw)).toBe('aec');
+    expect(classify(3.01, sw)).toBe('dr4');
+    for (const ends of [nic, sw]){
+      expect(classify(500, ends)).toBe('dr4');
+      expect(classify(500.01, ends)).toBeNull();
+    }
   });
 
   it('counts cables per class and flags runs beyond every class', () => {
@@ -157,10 +170,10 @@ describe('the hall', () => {
   });
 
   it('says why a rack type is left out', () => {
-    const f = fab([...row('gb200', 0, 2), ...row('helios', 1, 1), ...row('kyber', 2, 1), ...row('dgx', 3, 1)]);
+    const f = fab([...row('gb200', 0, 2), ...row('helios', 1, 1), ...row('kyber', 2, 1), ...row('dgx', 3, 1), ...row('mi355', 4, 1), ...row('cm384', 5, 1)]);
     expect(f.modeled).toEqual([]);
-    expect(f.skipped.map(s => [s.type, s.reason])).toEqual([['gb200', 'quantum2'], ['dgx', 'quantum2'], ['kyber', 'unsourced'], ['helios', 'ethernet']]);
-    expect(f.gpuPorts).toBe(72 * 2 + 72 + 144 + 32);
+    expect(f.skipped.map(s => [s.type, s.reason])).toEqual([['gb200', 'quantum2'], ['dgx', 'quantum2'], ['kyber', 'unsourced'], ['helios', 'ethernet'], ['mi355', 'ethernet'], ['cm384', 'ethernet']]);
+    expect(f.gpuPorts).toBe(72 * 2 + 72 + 144 + 32 + 64 + 32);
   });
 
   it('does not depend on list order', () => {

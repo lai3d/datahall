@@ -70,6 +70,15 @@ describe('catalog', () => {
     expect(rack.cap).toBe(Math.round(800 / 12) / 100);
   });
 
+  it('counts twin-port optics by OSFP cage and budgets active cables once', () => {
+    const switches = CAT.ib.parts![0]!.n;
+    const cages = switches * 72;
+    expect(CAT.ib.ports).toBe(cages * 2);
+    expect(CAT.ib.kw).toBe(switches * 7);
+    expect(CAT.ib.liq).toBe(0);
+    expect(CAT.ib.cap).toBe(Math.round((switches * 119450 + cages * 3067) / 10000) / 100);
+  });
+
   // Back-end fabric: every GPU rack says whether its fabric is modeled; a modeled one needs its NIC figures and a switch at its speed
   it('GPU racks declare their back-end fabric', () => {
     const sw = CATALOG.filter(t => t.radix);

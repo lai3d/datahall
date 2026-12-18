@@ -159,11 +159,11 @@ test('a corrupt saved layout still loads the page, keeping the valid devices', a
 
 test('rack comparison follows the utility feed, and the HUD shows a scale reference', async ({page}) => {
   const errors = await openApp(page);
-  await expect(page.locator('#hScale')).toHaveText('≈ 4,400 DGX Sparks or 870 US homes');
+  await expect(page.locator('#hScale')).toHaveText('≈ 4,300 DGX Sparks or 860 US homes');
   await expect(page.locator('#compare .cmp[data-t="gb200"]')).toContainText('12 racks, 864 GPUs');
   await expect(page.locator('#compare .cmp[data-t="gb200"]')).toHaveAttribute('aria-current', 'true');
   await page.locator('#utility button[data-u="5"]').click();
-  await expect(page.locator('#compare .cmp[data-t="gb200"]')).toContainText('31 racks, 2,232 GPUs');
+  await expect(page.locator('#compare .cmp[data-t="gb200"]')).toContainText('32 racks, 2,304 GPUs');
   await expect(page.locator('#compare .cmp[data-t="kyber"]')).toContainText('7 racks, 1,008 GPUs');
   expect(errors).toEqual([]);
 });
@@ -171,7 +171,7 @@ test('rack comparison follows the utility feed, and the HUD shows a scale refere
 test('load meters on CDUs and RPPs follow the load, and power flows along the links when powered on', async ({page}) => {
   const errors = await openApp(page, '/?lang=en#layout=1,5,vr200:3.3-4.3,cdu:3.5,rpp:4.5,ib:5.5,crah:6.5');
   const meters = () => page.evaluate(() => window.__datahall!.meters());
-  // Two Vera Rubin racks and an IB rack: 359.04 kW of liquid heat on an 800 kW CDU, 398 kW on an 800 kW RPP
+  // Two Vera Rubin racks and an IB rack: 359.04 kW of liquid heat on an 800 kW CDU, 388 kW on an 800 kW RPP
   expect(await meters()).toMatchObject({'3,5': {lit: 3, level: 'ok'}, '4,5': {lit: 3, level: 'ok'}});
   expect(await page.evaluate(() => window.__datahall!.flowDots())).toBe(0);
   await page.locator('#power').click();
@@ -190,32 +190,32 @@ test('annual energy: price and average load change the yearly cost and are remem
   const errors = await openApp(page);
   await openMode(page, 'design');
   // GB200 preset at the default 8.62 ¢/kWh and 80% load
-  await expect(page.locator('#energyCost')).toHaveText('$773K');
+  await expect(page.locator('#energyCost')).toHaveText('$757K');
   await page.locator('#energyPrice').fill('0.12');
   await page.locator('#energyLoad').fill('60');
-  await expect(page.locator('#energyCost')).toHaveText('$819K');
+  await expect(page.locator('#energyCost')).toHaveText('$802K');
   await expect(page.locator('#energy')).toContainText('Annual PUE1.24');
   await page.reload();
   await expect(page.locator('#energyPrice')).toHaveValue('0.12');
-  await expect(page.locator('#energyCost')).toHaveText('$819K');
+  await expect(page.locator('#energyCost')).toHaveText('$802K');
   expect(errors).toEqual([]);
 });
 
 test('ownership estimate: the period and the maintenance assumption change the total and are remembered', async ({page}) => {
   const errors = await openApp(page);
   await openMode(page, 'design');
-  // GB200 preset: $27.16M of hardware, three years of electricity at the default price, plus 5% of hardware a year
-  await expect(page.locator('#ownershipTotal')).toHaveText('$33.55M');
+  // GB200 preset: $26.72M of hardware, three years of electricity at the default price, plus 5% of hardware a year
+  await expect(page.locator('#ownershipTotal')).toHaveText('$33.00M');
   await page.locator('#ownershipYears').selectOption('5');
-  await expect(page.locator('#ownershipTotal')).toHaveText('$37.82M');
+  await expect(page.locator('#ownershipTotal')).toHaveText('$37.19M');
   await page.locator('#ownershipMaint').fill('0');
-  await expect(page.locator('#ownershipTotal')).toHaveText('$31.03M');
+  await expect(page.locator('#ownershipTotal')).toHaveText('$30.51M');
   // The band says what the estimate is worth: it brackets the total
   await expect(page.locator('#ownershipBand')).toContainText('lands between');
   await page.reload();
   await expect(page.locator('#ownershipYears')).toHaveValue('5');
   await expect(page.locator('#ownershipMaint')).toHaveValue('0');
-  await expect(page.locator('#ownershipTotal')).toHaveText('$31.03M');
+  await expect(page.locator('#ownershipTotal')).toHaveText('$30.51M');
   expect(errors).toEqual([]);
 });
 

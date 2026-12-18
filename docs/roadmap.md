@@ -12,7 +12,7 @@ DataHall helps people understand how AI data halls work and explore early design
 
 ## Now (catalog maintenance)
 
-All 42 fields flagged on 2026-12-18 have been reviewed. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates. The next group includes cable reach, back-end fabric and IB switch rack estimates.
+All 42 fields flagged on 2026-12-18 have been reviewed. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates. The December 21 check is projected to pass. Another 14 fields covering rack components and the GB300 and Vera Rubin networks will cross the threshold on December 22.
 
 ## Next (Q1 2027 candidates)
 
@@ -65,6 +65,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Load visualization: load meters on CDUs and RPPs, and flow along the links while powered on (2026-09-17).
 
 **Credibility**
+- ✅ [Reviewed 12 network fields ahead of the December 21 check](network-review-2026-12-18.md). Two air-cooled Q3400-RA switches draw up to 14 kW with active cables. The estimated rack budget includes 144 twin-port optics (2026-12-18).
 - ✅ [Reviewed 15 fields for Kyber, Helios, MI355X and CloudMatrix 384](rack-review-2026-12-18.md). Helios now assigns 11% of its heat to air, and the 3D view and details use documented tray and shelf counts (2026-12-18).
 - ✅ [Reviewed 16 fields for GB200, GB300, Vera Rubin and DGX B200](nvidia-rack-review-2026-12-18.md). Vera Rubin uses 187 kW at MaxQ with 96% liquid cooling. Four DGX B200 systems cost an estimated $2.2M (2026-12-18).
 - ✅ [Reviewed 11 fields for CDUs, in-row coolers, power panels and storage](catalog-review-2026-12-18.md). Documented calculations and budget assumptions. Capacity and cost results are unchanged (2026-12-18).

@@ -325,14 +325,14 @@ def Xform "DataHall" (
         {
             string dchall:displayName = "Quantum-X800 IB"
             token dchall:category = "net"
-            double dchall:powerKw = 24.0
+            double dchall:powerKw = 14.0
             int dchall:gpuCount = 0
             double dchall:liquidCoolingKw = 0.0
             double dchall:airCoolingKw = 0.0
             double dchall:overheadKw = 0.0
             double dchall:distributionKw = 0.0
             int dchall:fabricPorts = 288
-            double dchall:capexMusd = 0.9
+            double dchall:capexMusd = 0.68
             bool dchall:roadmap = 0
             double dchall:heightM = 2.2
 
