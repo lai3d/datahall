@@ -30,6 +30,10 @@ html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4;
   display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #stage{position:relative;flex:1;min-height:42vh;background:var(--hall)}
+#pendingEditor{min-width:0;margin:0;padding:0;border:0;pointer-events:none}
+#sceneStatus{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;overflow:auto}
+#sceneStatus p{max-width:34ch;margin:0;font-size:17px;font-weight:600}
+#sceneRetry{margin-top:16px;background:var(--panel);border-color:var(--coolant)}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
 #stage canvas:focus-visible{outline:2px solid var(--coolant);outline-offset:-3px}
 #hud{position:absolute;left:12px;top:10px;display:flex;gap:14px;pointer-events:none;

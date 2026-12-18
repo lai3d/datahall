@@ -14,6 +14,10 @@ export default {
   hudIt: 'IT load',
   hudPue: 'Estimated PUE',
   // The 3D view is focusable: label and keyboard cursor readout (main.ts)
+  sceneLoading: 'Loading the 3D hall…',
+  sceneLoadFailed: 'The 3D view could not load. Check your connection and try again.',
+  sceneInitFailed: 'The 3D view could not start. Check that your browser supports WebGL 2 and try again.',
+  sceneRetry: 'Reload and retry',
   stageRegion: '3D view',
   stageLabel: 'Data hall, 3D view. Arrow keys move the cursor, Enter or Space places the chosen device or selects the one under the cursor, Esc leaves the view.',
   cursorEmpty: ({loc}: {loc: string}) => `Cursor on the empty cell at ${loc}`,
