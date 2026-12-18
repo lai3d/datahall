@@ -10,19 +10,16 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (parameter uncertainty)
+## Now (power chain)
 
-For upcoming racks, use sourced power and price ranges to show how different assumptions change GPU counts and costs.
+Show load and spare capacity from the utility through transformers, switchgear, UPS and PDUs to racks. Fail one A/B feed and explain whether the remaining path can carry the load and what 2N means.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Next (Q1 2027 candidates)
 
-Develop the power and cooling models separately, starting with power.
-
 | Work | Expected outcome |
 | --- | --- |
-| Power chain | Show load and spare capacity from the utility through transformers, switchgear, UPS and PDUs to racks. Fail one A/B feed and explain whether the remaining path can carry the load and what 2N means. |
 | Liquid cooling loops | Distinguish facility and equipment loops, show how supply and return temperatures and flow affect cooling capacity, and highlight bottlenecks in the diagram. |
 | Sharing metrics | Distinguish copying a link, opening a shared layout and reloading the page. Exclude reloads from new share opens and keep old links working. |
 | Panel performance and maintenance | Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after. |
@@ -53,6 +50,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Rack power and price sensitivity. Compare sourced endpoints with catalog values for six racks. See how GPU count, hardware cost, three-year cost and the next constraint change under the same budget, utility and cell limits. Kyber and DGX B200 vary only in price (2026-12-18).
 - ✅ Budget planner. Compare GB300 and Vera Rubin layouts under the same hardware budget, utility feed and cell limit. See GPU counts, hardware spend, three-year costs and every shortfall for the next rack. Apply a checked layout with undo (2026-12-18).
 - ✅ Local design library. Name, save, rename and duplicate designs. Restore earlier versions with undo or compare two saved designs directly. Saving a shared preview to the library preserves the local draft (2026-12-18).
 - ✅ Undo and redo a design swap. Both layouts, the pin source and timestamp survive a reload. A later explicit pin or unpin takes precedence (2026-12-18).
