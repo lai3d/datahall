@@ -300,3 +300,32 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 .chain-meter[data-short=true] i{background:var(--bad)}
 .chain-branch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px 0;border-top:1px solid var(--line)}
 .chain-branch>small{grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere;font-size:12px}
+
+#coolingLoops{font-size:13px;font-variant-numeric:tabular-nums}
+#coolingLoops table{table-layout:fixed;border-collapse:collapse;width:100%}
+#coolingLoops td,#coolingLoops th{padding:3px;overflow-wrap:anywhere}
+#coolingLoops th[scope=row]{text-align:left;font-weight:500;color:var(--muted)}
+#coolingLoops input{width:100%;font:inherit;padding:5px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink)}
+#coolingLoops input:invalid,#coolingLoops [role=alert]{color:var(--bad)}
+#coolReset{margin:4px 0}
+#coolStatus{display:grid;border-left:3px solid var(--ok);background:var(--bg);padding:7px 10px;margin:8px 0}
+#coolStatus[data-pass=false]{border-color:var(--bad)}
+#coolDiagram{margin:10px 0;text-align:center;overflow-wrap:anywhere}
+.loop-node{background:var(--bg);padding:6px;border:1px solid var(--line);border-radius:6px;font-weight:600}
+.loop-node.exchanger{font-weight:500;border-color:var(--coolant)}
+.loop-band{display:grid;grid-template-columns:24% 52% 24%;align-items:stretch}
+.loop-body{padding:8px 2px}
+.loop-body small{color:var(--muted);font-size:12px}
+.loop-pipe{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--coolant);isolation:isolate}
+.loop-pipe.return{color:var(--warn)}
+.loop-pipe::before{content:"";position:absolute;inset-block:0;left:50%;width:2px;transform:translateX(-50%);background:currentColor;z-index:-1}
+.loop-pipe>*{background:var(--panel);padding:0 3px}
+.loop-pipe i{font-size:18px;font-style:normal;line-height:1}
+.loop-pipe.return i{order:-1}
+#coolDiagram [data-short=true]{outline:2px solid var(--bad);outline-offset:-2px;border-radius:6px}
+#coolDiagram .loop-body b,#coolDiagram .loop-node b{display:block;color:var(--bad)}
+#coolDiagram figcaption{text-align:left;color:var(--muted);margin-top:6px}
+#coolingLoops details{border-top:1px solid var(--line)}
+#coolingLoops summary{cursor:pointer;padding:8px 0;color:var(--coolant);font-weight:600}
+.cool-unit{display:flex;justify-content:space-between;margin:4px 0}
+.cool-unit[data-short=true]{color:var(--bad)}

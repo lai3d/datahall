@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (liquid cooling loops)
+## Now (sharing metrics)
 
-Distinguish facility and equipment loops, show how supply and return temperatures and flow affect cooling capacity, and highlight bottlenecks in the diagram.
+Distinguish copying a link, opening a shared layout and reloading the page. Exclude reloads from new share opens and keep old links working.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -20,7 +20,6 @@ Distinguish facility and equipment loops, show how supply and return temperature
 
 | Work | Expected outcome |
 | --- | --- |
-| Sharing metrics | Distinguish copying a link, opening a shared layout and reloading the page. Exclude reloads from new share opens and keep old links working. |
 | Panel performance and maintenance | Preserve form drafts across tabs and compute and reuse N+1 and design comparisons on demand. Split `ui.tsx` and `main.ts` by feature and compare calculation counts on the same layouts before and after. |
 
 ## Later (directions)
@@ -41,6 +40,7 @@ Distinguish facility and equipment loops, show how supply and return temperature
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ Liquid cooling loops. Change supply temperatures, return limits and available flow on each side of the CDU. The diagram highlights flow limits, temperature conflicts and overloaded CDUs for the active deployment phase and failure drill (2026-12-18).
 - ✅ A/B power chain in Drill. Follow demand and spare capacity from the shared utility to individual rack feeds. Change stage limits, take either path offline and check downstream 2N capacity independently of the existing N+1 test (2026-12-18).
 - ✅ Capacity alerts while powered on. Desktop and mobile show shortfalls during drills and phase changes, keep power-off available and clear the alert on recovery (2026-12-18).
 - ✅ Scenario conclusions and sharing follow the current hall after undo, redo and power changes. Only the first completion per attempt counts (2026-12-18).
