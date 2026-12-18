@@ -562,6 +562,7 @@ test('compare designs: pin a hall, change it, swap back, and compare with a shar
   await expect(page.locator('#designs tr[data-metric="status"]')).toContainText('Passes');
   // The pinned hall survives a reload
   await page.reload();
+  await page.waitForFunction(() => !!window.__datahall);
   await expect(page.locator('#designs')).toHaveAttribute('data-pinned', '16');
   // Swap: the GB200 hall comes back for editing, the Rubin one is pinned, and undo reverses it
   const rubin = (await layout(page)).items;
@@ -570,6 +571,12 @@ test('compare designs: pin a hall, change it, swap back, and compare with a shar
   await expect(page.locator('#designs')).toHaveAttribute('data-pinned', String(rubin.length));
   await page.locator('#undo').click();
   expect((await layout(page)).items).toEqual(rubin);
+  await expect(page.locator('#designs')).toHaveAttribute('data-pinned', '16');
+  await expect(page.locator('#designsMsg')).toHaveCount(0);
+  await page.locator('#redo').click();
+  await expect(page.locator('#hGpu')).toHaveText('576');
+  await expect(page.locator('#designs')).toHaveAttribute('data-pinned', String(rubin.length));
+  await page.locator('#undo').click();
   // A share link can be the other side
   await page.locator('#designsLink').fill('https://example.org/#layout=1,5,vr200:3.3-4.3,cdu:3.5,rpp:4.5');
   await page.locator('#designsLinkGo').click();
@@ -629,4 +636,46 @@ test('a loaded hall is framed: the camera moves in on the devices, and an empty 
   expect(await span()).toBeCloseTo(whole, 0);
   await page.locator('#camReset').click();
   expect(await span()).toBeCloseTo(framed, 0);
+});
+
+test('a swap restores the linked pin, its metadata and both layouts through undo, redo and reload', async ({page}) => {
+  const errors = await openApp(page);
+  await openMode(page, 'design');
+  const savedPair = () => page.evaluate(() => ({
+    draft: JSON.parse(localStorage.getItem('dchall.v1')!),
+    pinned: JSON.parse(localStorage.getItem('datahall.pinned')!),
+  }));
+  await page.locator('#designsLink').fill('https://example.org/#layout=3,5,vr200:3.3,cdu:3.5,@c:3.3_3.5,@2:3.3');
+  await page.locator('#designsLinkGo').click();
+  const original = await savedPair();
+  expect(original.pinned.from).toBe('link');
+  await page.locator('#designsSwap').click();
+  const swapped = await savedPair();
+  expect(swapped.draft).toEqual(original.pinned.layout);
+  expect(swapped.pinned.layout).toEqual(original.draft);
+  expect(swapped.pinned.from).toBe('pin');
+
+  // Undo an ordinary edit first. Only the next undo should change the pin.
+  await page.locator('#utility button[data-u="10"]').click();
+  await page.locator('#undo').click();
+  expect(await savedPair()).toEqual(swapped);
+  await page.locator('#undo').click();
+  expect(await savedPair()).toEqual(original);
+  await expect(page.locator('#designsFrom')).toContainText('Pinned from a share link');
+  await page.locator('#redo').click();
+  expect(await savedPair()).toEqual(swapped);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__datahall);
+  expect(await savedPair()).toEqual(swapped);
+  await expect(page.locator('#designs')).toHaveAttribute('data-pinned', '16');
+  expect(await layout(page)).toMatchObject({utility: 5, extra: ['@c:3.3_3.5', '@2:3.3']});
+
+  // The reverse swap is a new edit. A later explicit unpin survives undo and redo.
+  await page.locator('#designsSwap').click();
+  await page.locator('#designsClear').click();
+  await page.locator('#undo').click();
+  expect(await savedPair()).toEqual({draft: swapped.draft, pinned: null});
+  await page.locator('#redo').click();
+  expect(await savedPair()).toEqual({draft: original.draft, pinned: null});
+  expect(errors).toEqual([]);
 });

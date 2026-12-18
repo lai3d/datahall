@@ -46,7 +46,12 @@ import type {EntryProps, FeedField, Layout, Pos} from './types.ts';
 
 // ---------- mutations ----------
 // Low-level operations only touch state and models; user edits are wrapped in edit(), and recorded in undo history only if the layout actually changed
-let undoStack = createHistory();   // Not named history, to avoid shadowing window.history
+interface LayoutEdit {
+  before: Layout;
+  after: Layout;
+  swap?: {before: PinnedDesign; after: PinnedDesign};
+}
+let undoStack = createHistory<LayoutEdit>();
 // extra: {feeds?, phase?}, from the snapshot entry
 function place(type: string, x: number, z: number, extra: EntryProps = {}){
   const key = keyOf(x, z);
@@ -69,11 +74,16 @@ function replaceLayout(p: Layout){
   clearAll(); state.utility = p.u;
   p.list.map(toItem).forEach(({type, x, z, ...extra}) => place(type, x, z, extra));
 }
-function edit(fn: () => void){
-  const before = snapshot();
-  fn();
+function edit(fn: (before: Layout) => void){
+  const before = snapshot(), pin = state.ui.pinned;
+  fn(before);
   pruneFeeds(state.items, CAT);   // After supply equipment is deleted or replaced, manual assignments pointing at it become invalid
-  if (!sameLayout(before, snapshot())){ undoStack.record(before); state.powered = false; }
+  const after = snapshot();
+  if (!sameLayout(before, after)){
+    const swap = pin && state.ui.pinned && pin !== state.ui.pinned ? {before: pin, after: state.ui.pinned} : undefined;
+    undoStack.record({before, after, swap});
+    state.powered = false;
+  }
   changed();
 }
 const removeItem = (key: string) => edit(() => remove(key));
@@ -86,11 +96,12 @@ function resetContext(keepScenario = false){
   state.failed.clear(); state.viewPhase = null; state.phase = 1; state.tutorial = null;
   if (!keepScenario) state.scenario = null;
 }
-const loadLayout = (p: Layout, keepScenario = false) => edit(() => {
+function switchHall(p: Layout, keepScenario = false){
   resetContext(keepScenario);
   replaceLayout(p);
   frameHall(false);
-});
+}
+const loadLayout = (p: Layout, keepScenario = false) => edit(() => switchHall(p, keepScenario));
 // Point the camera at the placed devices (viz.ts's frameFor), or at the whole floor when the hall is empty. Called when a
 // different hall is loaded and by "Reset view", never on an edit, so the view does not move under the user's hands.
 // The e2e build keeps the whole floor in view unless the page is opened with ?frame: its tests click cells all over the grid
@@ -100,8 +111,21 @@ function frameHall(resetAngles: boolean){
 }
 // Not recorded in undo history: loading at startup, and undo/redo themselves
 function showLayout(p: Layout){ replaceLayout(p); state.powered = false; state.rowAnchor = null; changed(); }
-function undo(){ if (drag) return; const p = undoStack.undo(snapshot()); if (p) showLayout(p); }
-function redo(){ if (drag) return; const p = undoStack.redo(snapshot()); if (p) showLayout(p); }
+function replay(direction: 'undo' | 'redo'){
+  if (drag) return;
+  const entry = undoStack[direction]();
+  if (!entry) return;
+  const target = direction === 'undo' ? 'before' : 'after';
+  const source = direction === 'undo' ? 'after' : 'before';
+  // A later manual pin or unpin takes precedence. Pin objects are replaced, never mutated.
+  if (entry.swap && state.ui.pinned === entry.swap[source]){
+    setPinned(entry.swap[target]);
+    state.ui.designs = {text: null, warnings: []};
+  }
+  showLayout(entry[target]);
+}
+const undo = () => replay('undo');
+const redo = () => replay('redo');
 
 function select(key: string | null){ state.selected = key; state.assignFrom = null; view.setOutline(); notify(); }
 // Sync the 3D scene's alert caps and dimming with the current model, then re-render the panel
@@ -161,10 +185,12 @@ function clearPinned(){ setPinned(null); state.ui.designs = {text: null, warning
 function swapPinned(){
   const p = state.ui.pinned;
   if (!p) return;
-  const current = snapshot();
-  setPinned({layout: current, at: stamp(), from: 'pin'});
-  state.ui.designs = {text: tr('designsSwapped'), warnings: []};
-  loadLayout(p.layout);
+  edit(current => {
+    if (sameLayout(current, p.layout)) return;
+    setPinned({layout: current, at: stamp(), from: 'pin'});
+    state.ui.designs = {text: tr('designsSwapped'), warnings: []};
+    switchHall(p.layout);
+  });
 }
 // Pin a design from a share link pasted into the comparison
 function pinFromLink(text: string){
@@ -288,7 +314,8 @@ const dragItem: DragHandlers = {
     const {before, moved} = drag;
     drag = null;
     if (!moved) return;
-    if (!sameLayout(before, snapshot())) undoStack.record(before);
+    const after = snapshot();
+    if (!sameLayout(before, after)) undoStack.record({before, after});
     changed();
   },
   cancel(){
@@ -458,7 +485,7 @@ function updateShareLink(){
 // adoption because another tab may have updated the draft while this tab was previewing a link.
 function openDesign(layout: Layout, preview: typeof state.ui.preview){
   state.ui.preview = preview;
-  undoStack = createHistory();
+  undoStack = createHistory<LayoutEdit>();
   drag = null;
   state.assignFrom = null;
   resetContext();
@@ -482,8 +509,8 @@ function savePreview(){
     return;
   }
   state.ui.preview = null;
-  undoStack = createHistory();
-  if (replacing) undoStack.record(draft);
+  undoStack = createHistory<LayoutEdit>();
+  if (replacing) undoStack.record({before: draft, after: current});
   state.ui.canUndo = undoStack.canUndo;
   state.ui.canRedo = false;
   updateShareLink();

@@ -16,7 +16,6 @@ The 2026-12-18 review identified the following open items. Fix the interactions 
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| High | Undo and redo a design swap | With A current and B pinned, swapping gives B/A, undo restores A/B and redo restores B/A. Both sides survive a reload. |
 | High | Show capacity alerts while powered on | After power-on, fail a CDU or switch to a phase with a shortfall. Both the main view and mobile status bar show the shortfall, and power-off remains available. Restoring capacity clears the alert. |
 | High | Keep scenario conclusions current | Undoing a repair after the power-on lesson updates the conclusion and share action to match the layout. Meeting the goal again counts only once per attempt. |
 | High | Handle input while 3D loads | On a slow connection, selecting a device or preset before the scene is ready causes no errors or lost drafts. Offer a retry if loading fails. |
@@ -63,6 +62,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Undo and redo a design swap. Both layouts, the pin source and timestamp survive a reload. A later explicit pin or unpin takes precedence (2026-12-18).
 - ✅ Shared design preview. Edit and reload without overwriting the local draft, return to the latest draft or explicitly replace it with undo support (2026-12-18).
 - ✅ Compare two designs (P3): pin a hall, change it, and see GPUs, power, PUE, hardware, energy, cost, the power-on check and redundancy side by side with the change marked; swap to edit the pinned one, or pin a hall from a share link. Local only, no accounts (2026-09-22).
 - ✅ Repair suggestions: what to add, a bigger feed or which racks to remove, each option re-checked and applied in one click (2026-09-18).
