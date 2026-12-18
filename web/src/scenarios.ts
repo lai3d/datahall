@@ -1,7 +1,7 @@
 // Scenario library: short lessons built on the same model as the rest of the app. Each scenario has a starting hall, a goal,
 // a completion condition read from the hall, and a conclusion with numbers from the finished hall. Pure, no DOM dependency.
 // main.ts loads the starting hall and checks completion inside refresh(); ui.tsx renders the card.
-import {singlePointsOfFailure} from './redundancy.ts';
+import {blockingReasons, singlePointsOfFailure, type FailureCheck} from './redundancy.ts';
 import {growthPlan, phaseOf} from './growth.ts';
 import {largestHall} from './compare.ts';
 import {generateLayout} from './goal.ts';
@@ -25,20 +25,21 @@ export interface ScenarioContext {
   phasesPass: boolean;                 // every phase of the growth plan passes
 }
 
-export function scenarioContext(all: Item[], active: Item[], CAT: Catalog, utility: number, powered: boolean): ScenarioContext{
+export function scenarioContext(all: Item[], active: Item[], CAT: Catalog, utility: number, powered: boolean,
+  check: FailureCheck = singlePointsOfFailure): ScenarioContext{
   const counts: Record<string, number> = {};
   for (const it of active) counts[it.type] = (counts[it.type] || 0) + 1;
-  const spof = singlePointsOfFailure(active, CAT, utility);
+  // Only the redundancy lesson needs a failure sweep and only the growth lesson needs every phase.
   return {
     counts,
     utility,
     racks: active.filter(i => CAT[i.type].gpus).length,
     plannedRacks: all.filter(i => CAT[i.type].gpus).length,
     racksInPhase2: all.filter(i => CAT[i.type].gpus && phaseOf(i) >= 2).length,
-    blocking: spof === null,
+    get blocking(){ return blockingReasons(active, CAT, utility).length > 0; },
     powered,
-    spof: spof && spof.length,
-    phasesPass: growthPlan(all, CAT, utility).every(p => !p.reasons.length),
+    get spof(){ return check(active, CAT, utility)?.length ?? null; },
+    get phasesPass(){ return growthPlan(all, CAT, utility).every(p => !p.reasons.length); },
   };
 }
 

@@ -2,6 +2,7 @@
 // Capacity issues, import warnings and similar text are produced in the current language, so pure functions like sim.ts and supply.ts also get their copy from here.
 import en from './locales/en.ts';
 import zh from './locales/zh.ts';
+import type {Reason} from './redundancy.ts';
 import type {CatalogItem} from './types.ts';
 
 export const REASON_TEXT = {dist: 'reasonDist', liquid: 'reasonLiquid', air: 'reasonAir', network: 'reasonNetwork', utility: 'reasonUtility'} as const;
@@ -32,6 +33,12 @@ export function tr<K extends MessageKey>(key: K, ...args: TrArgs<K>): string{
 
 // Location text, x and z start at 0
 export const loc = (x: number, z: number): string => tr('loc', {x: x + 1, z: z + 1});
+
+// Reasons for failing the capacity check (blockingReasons in redundancy.ts) as short phrases
+export function reasonText(r: Reason): string{
+  if (r.kind === 'overload') return tr('reasonOverload', {label: r.item.type.toUpperCase(), loc: loc(r.item.x, r.item.z)});
+  return tr(REASON_TEXT[r.kind]);
+}
 
 // Catalog names and notes: name and note in catalog.json are the Chinese originals (kept in exported USD and layout.json);
 // other languages go under i18n.<lang>, and missing fields fall back to the original

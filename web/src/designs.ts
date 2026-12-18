@@ -1,9 +1,9 @@
 // Compare two designs: the hall on screen against one the user pinned (or opened from a share link), pure functions.
 // A design is summarized from its whole layout, every phase and ignoring the failure drill, like the architecture report,
-// so the comparison never depends on what the panel is showing. Numbers only; ui.tsx formats them
+// so the comparison never depends on what the panel is showing. The design table formats the numbers
 import {compute} from './sim.ts';
 import {blockingReasons, singlePointsOfFailure} from './redundancy.ts';
-import type {Reason} from './redundancy.ts';
+import type {FailureCheck, Reason} from './redundancy.ts';
 import {annualEnergy} from './energy.ts';
 import type {EnergyInputs} from './energy.ts';
 import {toItems} from './edit.ts';
@@ -24,13 +24,13 @@ export interface DesignSummary {
   spof: number | null;                  // single points of failure; null when the hall is empty or cannot power on to begin with
 }
 
-export function summarize(layout: Layout, CAT: Catalog, energy: EnergyInputs): DesignSummary{
+export function summarize(layout: Layout, CAT: Catalog, energy: EnergyInputs, check: FailureCheck = singlePointsOfFailure): DesignSummary{
   const list = toItems(layout.list).filter(i => Object.hasOwn(CAT, i.type));
   const s = compute(list, CAT, layout.u);
   const e = annualEnergy(s, energy);
   const racks = new Map<string, number>();
   for (const i of list) if (CAT[i.type].gpus) racks.set(i.type, (racks.get(i.type) ?? 0) + 1);
-  const spof = singlePointsOfFailure(list, CAT, layout.u);
+  const spof = check(list, CAT, layout.u);
   return {
     devices: list.length,
     racks: [...racks].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),

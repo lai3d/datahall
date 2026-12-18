@@ -157,7 +157,7 @@ export function LibraryPanel({onOpen}: {onOpen(layout: Layout): boolean}){
                 {designs.filter(d => d !== selected).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </label>}
-            {other && <div id="libraryResults">
+            {other && state.ui.mode === 'design' && <div id="libraryResults">
               <DesignTable left={version.layout} right={other.versions.at(-1)!.layout} energy={state.energy}
                 leftName={selected.name} rightName={other.name} />
               <p className="sub">{tr('libraryDelta')}</p>

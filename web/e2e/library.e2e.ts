@@ -61,6 +61,9 @@ test('comparing two saved designs leaves the separate draft, pin and URL unchang
   await page.locator('#libraryCompare').selectOption({label: 'Rubin'});
   const table = page.locator('#libraryResults');
   await expect(table.locator('tr[data-metric="gpus"] td')).toHaveText(['GPU', '576', '720', '+144']);
+  await openMode(page, 'learn');
+  await expect(table).toHaveCount(0);
+  await openMode(page, 'design');
   await expect(table.locator('tr[data-metric="utilityMw"]')).toContainText('5 MW');
   await expect(table.locator('tr[data-metric="utilityMw"]')).not.toContainText('10 MW');
   expect([page.url(), await draft(page), await pin(page)]).toEqual(before);

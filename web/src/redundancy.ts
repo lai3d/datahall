@@ -30,6 +30,8 @@ export function capacityReasons<T extends Item>(s: Totals, loads: Loads<T>, util
   return reasons;
 }
 
+export type FailureCheck = typeof singlePointsOfFailure<Item>;
+
 // Fail each failable facility on its own and return the devices whose failure makes the hall fail the capacity check [{item, reasons}] (sorted by row, then column).
 // Returns null when the layout itself fails the capacity check: redundancy is moot then
 export function singlePointsOfFailure<T extends Item>(list: T[], CAT: Catalog, utility: number): {item: T; reasons: Reason<T>[]}[] | null{

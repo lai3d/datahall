@@ -1,7 +1,7 @@
 // Shared presentation for the editor pin and read-only comparisons in the local library.
-import {useMemo} from 'react';
+import {panelSummary} from './panel-analysis.ts';
 import {CAT} from './catalog.ts';
-import {delta, METRICS, summarize} from './designs.ts';
+import {delta, METRICS} from './designs.ts';
 import type {DesignSummary, Metric} from './designs.ts';
 import {fmtEnergy, fmtMoney} from './energy.ts';
 import type {EnergyInputs} from './energy.ts';
@@ -33,8 +33,8 @@ const spofText = (s: DesignSummary) => s.spof === null ? '–' : s.spof ? tr('de
 interface Props {left: Layout; right: Layout; leftName: string; rightName: string; energy: EnergyInputs}
 
 export function DesignTable({left, right, leftName, rightName, energy}: Props){
-  const pin = useMemo(() => summarize(left, CAT, energy), [left, energy]);
-  const cur = useMemo(() => summarize(right, CAT, energy), [right, energy]);
+  const pin = panelSummary(left, energy);
+  const cur = panelSummary(right, energy);
   return (
     <table className="designs">
       <thead><tr><th></th><th scope="col">{leftName}</th><th scope="col">{rightName}</th><th>{tr('designsChange')}</th></tr></thead>

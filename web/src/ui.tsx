@@ -23,22 +23,23 @@ import {BANDS, MAINT_RANGE, YEAR_OPTIONS, ownership} from './ownership.ts';
 import type {OwnershipInputs} from './ownership.ts';
 import {scaleRefs} from './scale.ts';
 import {GRID, keyOf, nearest, FEEDS} from './grid.ts';
-import {canFail, singlePointsOfFailure} from './redundancy.ts';
-import {state, snapshot as snapshotLayout} from './state.ts';
+import {canFail} from './redundancy.ts';
+import {state} from './state.ts';
 import {PANEL_MODES} from './state.ts';
 import type {Notice, PanelMode} from './state.ts';
 import {phasesIn, growthPlan, headroom, MAX_PHASE} from './growth.ts';
-import {REASON_TEXT, LANGS, getLang, htmlLang, tr, loc, catName, catNote, catSpec} from './i18n.ts';
+import {reasonText, LANGS, getLang, htmlLang, tr, loc, catName, catNote, catSpec} from './i18n.ts';
 import type {MessageKey} from './i18n.ts';
 import {useStateVersion} from './store.ts';
 import {hallModel} from './model.ts';
-import {DesignTable} from './design-table.tsx';
+import {PinnedPanel} from './pinned-panel.tsx';
+import {DrillPanel} from './drill-panel.tsx';
 import {CoolingPanel} from './cooling-panel.tsx';
 import {PowerChainPanel} from './power-chain-panel.tsx';
 import {BudgetPanel} from './budget-panel.tsx';
 import {LibraryPanel} from './library-panel.tsx';
 import type {HallModel, SupplyInfo} from './model.ts';
-import type {Reason, ReasonKind} from './redundancy.ts';
+import type {ReasonKind} from './redundancy.ts';
 import type {PresetName} from './layout.ts';
 import type {CatalogItem, FeedField, Item, Layout, Part} from './types.ts';
 import {STEPS, LAST, RACKS} from './tutorial.ts';
@@ -172,10 +173,10 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <Growth model={model} />
         <Energy model={model} />
         <Fabric model={model} />
-        <Designs />
+        <PinnedPanel actions={actions} />
       </ModePanel>
       <ModePanel mode="drill">
-        <Drill model={model} />
+        <DrillPanel model={model} onRestore={actions.restoreAll} />
         <PowerChainPanel model={model} />
         <CoolingPanel model={model} />
       </ModePanel>
@@ -545,12 +546,6 @@ function Repair({model}: {model: HallModel}){
   );
 }
 
-// Reasons for failing the capacity check (blockingReasons in redundancy.ts) as short phrases
-function reasonText(r: Reason): string{
-  if (r.kind === 'overload') return tr('reasonOverload', {label: r.item.type.toUpperCase(), loc: loc(r.item.x, r.item.z)});
-  return tr(REASON_TEXT[r.kind]);
-}
-
 type Row = [string, ReactNode];
 
 // Supply relations in the details panel: CDUs and RPPs show their load, other devices pick which unit supplies coolant and power.
@@ -775,37 +770,6 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
   return <div role="tabpanel" id={'mode-' + mode} aria-labelledby={'tab-' + mode} hidden={state.ui.mode !== mode}>{children}</div>;
 }
 
-function Designs(){
-  const {pinned, designs: notice} = state.ui;
-  const [link, setLink] = useState('');
-  return (
-    <>
-      <h2>{tr('hDesigns')}</h2>
-      <p className="sub">{tr('designsIntro')}</p>
-      <div className="energy" id="designs" data-pinned={pinned ? pinned.layout.list.length : undefined}>
-        {pinned ? (
-          <DesignTable left={pinned.layout} right={snapshotLayout()} energy={state.energy}
-            leftName={tr('designsPinnedCol')} rightName={tr('designsCurrentCol')} />
-        ) : <p className="sub">{tr('designsEmpty')}</p>}
-        {pinned && <p className="sub" id="designsFrom">{tr(pinned.from === 'link' ? 'designsFromLink' : 'designsFromPin', {at: pinned.at})}</p>}
-        <div className="row" style={{marginTop: 8}}>
-          <button type="button" id="designsPin" onClick={() => actions.pinDesign()} disabled={!state.items.size}>{tr(pinned ? 'designsRepin' : 'designsPin')}</button>
-          {pinned && <button type="button" id="designsSwap" onClick={() => actions.swapPinned()}>{tr('designsSwap')}</button>}
-          {pinned && <button type="button" id="designsClear" onClick={() => actions.clearPinned()}>{tr('designsClear')}</button>}
-        </div>
-        <form className="row" style={{marginTop: 8}} onSubmit={e => { e.preventDefault(); if (link.trim()){ actions.pinFromLink(link); setLink(''); } }}>
-          <input id="designsLink" type="url" inputMode="url" placeholder={tr('designsLinkPlaceholder')} aria-label={tr('designsLinkLabel')}
-            value={link} onChange={e => setLink(e.target.value)} style={{flex: 1, minWidth: 0}} />
-          <button type="submit" id="designsLinkGo" disabled={!link.trim()}>{tr('designsLinkGo')}</button>
-        </form>
-        {notice.text && <p className="sub" id="designsMsg" role="status">{notice.text}</p>}
-        {notice.warnings.length > 0 && <ul className="sub">{notice.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
-      </div>
-      <p className="sub" style={{marginTop: 6}}>{tr('designsNote')}</p>
-    </>
-  );
-}
-
 // Back-end fabric (fabric.ts): leaf and spine switches and cables for the GPU racks within the viewed phase. Informational;
 // the power-on check keeps counting one IB port per GPU. Options are view state
 function Fabric({model}: {model: HallModel}){
@@ -929,35 +893,6 @@ function Growth({model}: {model: HallModel}){
         </div>
       </div>
       <div id="growth">{body}</div>
-    </>
-  );
-}
-
-// Failure drill: current failure count, and the N+1 check of the planned layout ignoring the drill
-const MAX_SPOF = 5;
-function Drill({model}: {model: HallModel}){
-  const planned = model.planned;
-  let items: ReactNode = null;
-  if (planned.some(i => canFail(CAT[i.type]))){
-    const spof = singlePointsOfFailure(planned, CAT, state.utility);
-    if (spof === null) items = <li className="warn">{tr('n1Blocked')}</li>;
-    else if (!spof.length) items = <li className="ok">{tr('n1Ok')}</li>;
-    else items = <>
-      <li className="warn">{tr('n1Bad', {n: spof.length})}</li>
-      {spof.slice(0, MAX_SPOF).map(r =>
-        <li key={keyOf(r.item.x, r.item.z)} className="warn">{tr('n1Item', {name: catName(CAT[r.item.type]), loc: loc(r.item.x, r.item.z), reasons: r.reasons.map(reasonText).join(tr('listSep'))})}</li>)}
-      {spof.length > MAX_SPOF && <li className="warn">{tr('moreMessages', {n: spof.length - MAX_SPOF})}</li>}
-    </>;
-  }
-  return (
-    <>
-      <h2>{tr('hDrill')}</h2>
-      <p className="sub">{tr('drillIntro')}</p>
-      <div className="row" id="drillBar" style={{alignItems: 'center', marginBottom: 6}} hidden={!state.failed.size}>
-        <span id="drillStatus">{tr('drillActive', {n: state.failed.size})}</span>
-        <button type="button" id="drillRestoreAll" onClick={() => actions.restoreAll()}>{tr('drillRestoreAll')}</button>
-      </div>
-      <ul className="issues" id="n1">{items}</ul>
     </>
   );
 }
