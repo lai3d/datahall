@@ -55,6 +55,21 @@ describe('catalog', () => {
     expect(high * 1e6).toBeCloseTo(2 * 43775);
   });
 
+  it('keeps the MI355X rack estimate within its CDU rating and includes server costs', () => {
+    const rack = CAT.mi355;
+    expect(rack.gpus).toBe(8 * 8);
+    expect(rack.kw! * rack.liq!).toBeCloseTo(96);
+    expect(rack.kw! * rack.liq!).toBeLessThanOrEqual(100);
+    expect(rack.cap).toBeCloseTo((64 * 27500 + 8 * 80000) / 1e6);
+  });
+
+  it('allocates CloudMatrix system figures over compute racks only', () => {
+    const rack = CAT.cm384;
+    expect(rack.gpus! * 12).toBe(384);
+    expect(rack.kw).toBe(Math.round(559 / 12));
+    expect(rack.cap).toBe(Math.round(800 / 12) / 100);
+  });
+
   // Back-end fabric: every GPU rack says whether its fabric is modeled; a modeled one needs its NIC figures and a switch at its speed
   it('GPU racks declare their back-end fabric', () => {
     const sw = CATALOG.filter(t => t.radix);

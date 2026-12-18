@@ -38,8 +38,8 @@ export type SourceType = 'official' | 'reported' | 'estimate';
 // ItemField adds the back-end fabric fields; maxM is a cable class's reach (catalog `cables`)
 export type RangeField = 'kw' | 'gpus' | 'liq' | 'liqCool' | 'airCool' | 'dist' | 'ports' | 'ovh' | 'cap';
 export type ItemField = RangeField | 'radix' | 'portGbps' | 'fabric' | 'nics' | 'rails' | 'planes' | 'nicGbps' | 'parts';
-// One kind of unit in a rack: compute tray, NVLink switch tray, power shelf, whole server, NPU node or InfiniBand switch
-export type PartKind = 'compute' | 'nvswitch' | 'power' | 'system' | 'npunode' | 'ibswitch';
+// One kind of unit in a rack: compute tray, NVLink or other scale-up switch tray, power shelf, whole server, NPU node or InfiniBand switch
+export type PartKind = 'compute' | 'nvswitch' | 'scaleup' | 'power' | 'system' | 'npunode' | 'ibswitch';
 export interface Part {kind: PartKind; n: number; u?: number; gpus?: number; cpus?: number; psus?: number; kw?: number; ports?: number}
 export type SourcedField = ItemField | 'maxM';
 // x800: back-end fabric modeled on Quantum-X800 InfiniBand; the others say why it is not

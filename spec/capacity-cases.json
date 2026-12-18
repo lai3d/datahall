@@ -1034,7 +1034,7 @@
             "category": "gpu",
             "powerKw": 235,
             "gpuCount": 72,
-            "liquidFraction": 1,
+            "liquidFraction": 0.89,
             "liquidCoolingKw": 0,
             "airCoolingKw": 0,
             "overheadKw": 0,
@@ -1280,16 +1280,16 @@
       "expected": {
         "itKw": 1553,
         "gpus": 560,
-        "liquidHeatKw": 1375.67,
-        "airHeatKw": 177.32999999999998,
+        "liquidHeatKw": 1349.8200000000002,
+        "airHeatKw": 203.17999999999998,
         "liquidCapacityKw": 800,
         "airCapacityKw": 120,
         "distributionKw": 800,
         "fabricPorts": 288,
         "overheadKw": 21,
         "capexMusd": 34.8,
-        "facilityKw": 1814.9026000000001,
-        "pue": 1.1686430135222152,
+        "facilityKw": 1820.5896,
+        "pue": 1.1723049581455247,
         "blocking": true,
         "issues": [
           {
@@ -1298,11 +1298,11 @@
           },
           {
             "level": "bad",
-            "text": "液冷不足：1.38 MW 热量，CDU 只能带走 800 kW。加 CDU。"
+            "text": "液冷不足：1.35 MW 热量，CDU 只能带走 800 kW。加 CDU。"
           },
           {
             "level": "bad",
-            "text": "风冷不足：177 kW 热量，空调只能带走 120 kW。加列间空调。"
+            "text": "风冷不足：203 kW 热量，空调只能带走 120 kW。加列间空调。"
           },
           {
             "level": "bad",

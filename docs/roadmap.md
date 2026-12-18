@@ -10,13 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. The current `/shared` count includes reloads of layout URLs, so it only approximates sharing activity. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (catalog review)
+## Now (catalog maintenance)
 
-| Priority | Work | Acceptance criteria |
-| --- | --- | --- |
-| High | Finish the GPU rack review | Verify power, liquid share and price for Kyber, Helios, MI355X and CloudMatrix 384. Recheck GPU counts for the first three. Keep sources, ranges and labels for official figures, reports and estimates. |
-
-**Review progress** — On 2026-12-18, the support equipment and NVIDIA reviews cut the overdue count from 42 fields across 12 device types to 15 across four GPU rack types. Each remaining field was last checked on 2026-09-18.
+All 42 fields flagged on 2026-12-18 have been reviewed. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates. The next group includes cable reach, back-end fabric and IB switch rack estimates.
 
 ## Next (Q1 2027 candidates)
 
@@ -42,7 +38,7 @@ Start with local design management and mobile teaching, then tackle budget plann
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
-- Unity app stays paused (see `docs/unity-options.md`) unless an on-site showcase or VR need appears.
+- Unity app stays paused (see `docs/unity-options.md`) unless an on-site showcase or VR need appears. When work resumes, import the missing Helios, MI355X and CloudMatrix 384 prefab variants and run the equipment library tests.
 - Accounts, cloud saves and collaboration stay off the list until share links, local snapshots and exports show a real limitation.
 
 ## Shipped
@@ -69,6 +65,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Load visualization: load meters on CDUs and RPPs, and flow along the links while powered on (2026-09-17).
 
 **Credibility**
+- ✅ [Reviewed 15 fields for Kyber, Helios, MI355X and CloudMatrix 384](rack-review-2026-12-18.md). Helios now assigns 11% of its heat to air, and the 3D view and details use documented tray and shelf counts (2026-12-18).
 - ✅ [Reviewed 16 fields for GB200, GB300, Vera Rubin and DGX B200](nvidia-rack-review-2026-12-18.md). Vera Rubin uses 187 kW at MaxQ with 96% liquid cooling. Four DGX B200 systems cost an estimated $2.2M (2026-12-18).
 - ✅ [Reviewed 11 fields for CDUs, in-row coolers, power panels and storage](catalog-review-2026-12-18.md). Documented calculations and budget assumptions. Capacity and cost results are unchanged (2026-12-18).
 - ✅ [Weekly catalog check](../.github/workflows/catalog-freshness.yml) lists each field last checked over 90 days ago. Updating rack contents leaves the power check date unchanged (2026-12-18).

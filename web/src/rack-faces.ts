@@ -14,19 +14,19 @@ type Kind = 'compute' | 'switch' | 'psu' | 'blank' | 'grill' | 'bays' | 'ports' 
 export type Stack = [kind: Kind, units: number, repeat?: number][];
 
 // Racks whose makers document what they hold (catalog `parts`) are drawn from those counts, so the picture and the
-// details panel agree: NVL72 racks as power shelves, compute trays split around the NVLink switch trays, power shelves
-// (the documented order); servers, NPU nodes and switches as stacked units. Unsourced unit heights use a nominal
+// details panel agree: compute trays split around scale-up switch trays, power shelves at both ends.
+// Servers, NPU nodes and IB switches are stacked units. Unsourced unit heights use a nominal
 // size, and blank panels fill the rest of the rack (about 44U usable). The stacks below are only for racks without parts
-const UNIT_KIND = {compute: 'compute', nvswitch: 'switch', power: 'psu', system: 'grill', npunode: 'compute', ibswitch: 'ports'} as const;
+const UNIT_KIND = {compute: 'compute', nvswitch: 'switch', scaleup: 'switch', power: 'psu', system: 'grill', npunode: 'compute', ibswitch: 'ports'} as const;
 const RACK_U = 44;
 export function partsStack(parts: Part[]): Stack{
   const get = (k: Part['kind']) => parts.find(p => p.kind === k);
-  const compute = get('compute'), nvswitch = get('nvswitch'), power = get('power');
+  const compute = get('compute'), switches = get('nvswitch') ?? get('scaleup'), power = get('power');
   const stack: Stack = [];
-  if (compute && nvswitch){
-    const top = Math.ceil(compute.n / 2) + 1, powerTop = Math.ceil((power?.n ?? 0) / 2);
+  if (compute && switches){
+    const top = Math.ceil(compute.n / 2) + (switches.kind === 'nvswitch' ? 1 : 0), powerTop = Math.ceil((power?.n ?? 0) / 2);
     if (power) stack.push(['psu', power.u ?? 1, powerTop]);
-    stack.push(['compute', compute.u ?? 1, top], ['switch', nvswitch.u ?? 1, nvswitch.n], ['compute', compute.u ?? 1, compute.n - top]);
+    stack.push(['compute', compute.u ?? 1, top], ['switch', switches.u ?? 1, switches.n], ['compute', compute.u ?? 1, compute.n - top]);
     if (power && power.n > powerTop) stack.push(['psu', power.u ?? 1, power.n - powerTop]);
   } else {
     for (const p of parts){
@@ -47,7 +47,6 @@ export function partsStack(parts: Part[]): Stack{
 const NVL72: Stack = [['switch', 1], ['psu', 1, 4], ['compute', 1, 10], ['switch', 1, 9], ['compute', 1, 8], ['psu', 1, 4], ['blank', 2]];
 const STACKS: Record<string, Stack> = {
   kyber: [['psu', 1, 3], ['blades', 9], ['blank', .5], ['blades', 9], ['blank', .5], ['blades', 9], ['blank', .5], ['blades', 9], ['psu', 1, 3]],
-  helios: [['switch', 1], ['psu', 1, 3], ['compute', 1, 9], ['switch', 1, 6], ['compute', 1, 9], ['psu', 1, 3], ['blank', 2]],
   stor: [['switch', 1], ['bays', 2, 14], ['blank', 3], ['psu', 1, 2]],
 };
 

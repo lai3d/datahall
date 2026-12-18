@@ -369,12 +369,13 @@
           "enum": [
             "compute",
             "nvswitch",
+            "scaleup",
             "power",
             "system",
             "npunode",
             "ibswitch"
           ],
-          "description": "compute: compute tray; nvswitch: NVLink switch tray; power: power shelf; system: a whole server; npunode: an NPU server node; ibswitch: InfiniBand switch"
+          "description": "compute: compute tray; nvswitch: NVLink switch tray; scaleup: scale-up switch tray; power: power shelf; system: a whole server; npunode: an NPU server node; ibswitch: InfiniBand switch"
         },
         "n": {
           "type": "integer",

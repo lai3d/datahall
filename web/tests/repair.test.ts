@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {CAT, CATALOG} from '../src/catalog.ts';
 import {GRID, keyOf} from '../src/grid.ts';
-import {UTILITY_OPTIONS} from '../src/sim.ts';
+import {compute, UTILITY_OPTIONS} from '../src/sim.ts';
 import {blockingReasons} from '../src/redundancy.ts';
 import {toItems} from '../src/edit.ts';
 import {PRESETS} from '../src/layout.ts';
@@ -15,6 +15,19 @@ const row = (type: string, n: number, z = 3, x0 = 0): Item[] => Array.from({leng
 const apply = (list: Item[], o: RepairOption) => [...list.filter(i => !o.remove.includes(i)), ...o.add];
 
 describe('repair suggestions', () => {
+  it('adds air cooling for the residual heat from three Helios racks', () => {
+    const hall = [...row('helios', 3), ...row('ib', 2, 4),
+      ...row('rpp', 1, 5), ...row('cdu', 1, 6), ...row('crah', 1, 7)];
+    const totals = compute(hall, CAT, 2);
+    expect(totals.it).toBe(753);
+    expect(totals.liqHeat).toBeCloseTo(627.45);
+    expect(totals.airHeat).toBeCloseTo(125.55);
+    expect(blockingReasons(hall, CAT, 2)).toEqual([{kind: 'air'}]);
+    const [fix] = plan(hall, 2)!;
+    expect(fix).toMatchObject({utility: null, remove: [], passes: true, add: [{type: 'crah'}]});
+    expect(blockingReasons(apply(hall, fix), CAT, 2)).toEqual([]);
+  });
+
   it('suggest nothing for a hall that already passes', () => {
     for (const p of Object.values(PRESETS)) if (p.list.length) expect(plan(toItems(p.list), p.u)).toBeNull();
   });

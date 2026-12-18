@@ -618,7 +618,8 @@ function partText(p: Part): string{
   switch (p.kind){
     case 'compute': return tr('partCompute', {n: p.n, u, gpus, cpus});
     case 'nvswitch': return tr('partNvswitch', {n: p.n, u});
-    case 'power': return tr('partPower', {n: p.n, psus: p.psus ?? 0, kw: p.kw ?? 0});
+    case 'scaleup': return tr('partScaleUp', {n: p.n, u});
+    case 'power': return tr('partPower', {n: p.n, psus: p.psus, kw: p.kw ?? 0});
     case 'system': return tr('partSystem', {n: p.n, u, gpus});
     case 'npunode': return tr('partNpunode', {n: p.n, gpus, cpus});
     case 'ibswitch': return tr('partIbswitch', {n: p.n, u, ports: p.ports ?? 0});
