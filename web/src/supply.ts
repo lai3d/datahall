@@ -21,6 +21,7 @@ const KINDS: Record<SupplyKind, {link: FeedField; load: (t: CatalogItem) => numb
   cdu: {link: 'coolantSource', load: t => (t.kw || 0) * (t.liq || 0), capacity: 'liqCool', label: 'CDU', message: 'overloadCdu'},
   rpp: {link: 'powerFeed', load: t => t.kw || 0, capacity: 'dist', label: 'RPP', message: 'overloadRpp'},
 };
+export const supplyDemand = (kind: SupplyKind, device: CatalogItem) => KINDS[kind].load(device);
 const KIND_IDS = Object.keys(KINDS) as SupplyKind[];
 const isSupplyKind = (type: string): type is SupplyKind => type in KINDS;
 const MAX_LISTED = 3;
@@ -40,7 +41,7 @@ export function supplyLoads<T extends Item>(list: T[], CAT: Catalog): Loads<T>{
   for (const it of placed){
     const t = CAT[it.type];
     for (const id of KIND_IDS){
-      const kind = KINDS[id], load = kind.load(t);
+      const kind = KINDS[id], load = supplyDemand(id, t);
       if (!(load > 0)) continue;
       const source = links.get(it)![kind.link];
       if (!source){ unconnected.push({item: it, needs: id}); continue; }

@@ -1,3 +1,4 @@
+import type {DrillStep} from './drill.ts';
 import type {Group} from 'three';
 import {toItem, toEntry} from './edit.ts';
 import type {Item, Layout, Pos} from './types.ts';
@@ -60,6 +61,7 @@ export interface AppState {
   phase: number;
   viewPhase: number | null;
   headroomType: string | null;
+  drill: DrillStep[];     // Reversible steps for this layout and viewed phase only
   failed: Set<string>;
   powered: boolean;
   powerStart: number;
@@ -83,6 +85,7 @@ export const state: AppState = {
   phase: 1,           // Growth planning: phase that newly placed devices go into
   viewPhase: null,    // Growth planning: view only up to this phase (null for all); devices in later phases are excluded from computation
   headroomType: null, // Growth planning: rack type for the headroom estimate (auto-picked when null)
+  drill: [],
   failed: new Set(),  // Failure drill: keys of facilities marked failed. Not part of the layout, undo history or share links
   powered: false,
   powerStart: 0,

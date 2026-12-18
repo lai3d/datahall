@@ -6,20 +6,21 @@ DataHall helps people understand how AI data halls work and explore early design
 
 ## Goal and measures
 
-- **Teaching** — Within five minutes, a first-time visitor can explain why a hall cannot power on, fix it and see how a failure affects capacity.
+- **Teaching**
+- ✅ Step through equipment failures, trace CDU and RPP transfers and lost feeds, and compare capacity margins. Optionally take newly overloaded units offline together, step back or restore equipment. Drill history stays in memory (2026-12-18). — Within five minutes, a first-time visitor can explain why a hall cannot power on, fix it and see how a failure affects capacity.
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (dynamic failure drills)
+## Now (back-end fabric failures)
 
-Use the power and cooling models to show load transfers, overloads and cascading effects step by step. Let users restore equipment and compare the hall before and after failure.
+Simulate switch and link failures and check N+1 in the Quantum-X800 InfiniBand plan. Keep the power-on check based on available port counts.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Back-end fabric. Keep Quantum-X800 InfiniBand planning and port counts for the power-on check for now. Later work covers switch and link failure drills, N+1, leaf and spine links in 3D, and fabric data in `layout.json`, USD, share links and growth plans.
+- Back-end fabric visualization and export. Show leaf and spine links in 3D and add fabric data to `layout.json`, USD, share links and growth plans.
 - Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - Multi-cell footprints: AMD Helios is a 1.2 m wide Open Rack Wide but occupies one 0.6 m cell today; supporting 2-cell devices touches placement, drag, share links, USD and layout.json.
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
@@ -33,6 +34,7 @@ Use the power and cooling models to show load transfers, overloads and cascading
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ Step through equipment failures, trace CDU and RPP transfers and lost feeds, and compare capacity margins. Optionally take newly overloaded units offline together, step back or restore equipment. Drill history stays in memory (2026-12-18).
 - ✅ Liquid cooling loops. Change supply temperatures, return limits and available flow on each side of the CDU. The diagram highlights flow limits, temperature conflicts and overloaded CDUs for the active deployment phase and failure drill (2026-12-18).
 - ✅ A/B power chain in Drill. Follow demand and spare capacity from the shared utility to individual rack feeds. Change stage limits, take either path offline and check downstream 2N capacity independently of the existing N+1 test (2026-12-18).
 - ✅ Capacity alerts while powered on. Desktop and mobile show shortfalls during drills and phase changes, keep power-off available and clear the alert on recovery (2026-12-18).

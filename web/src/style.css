@@ -329,3 +329,27 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #coolingLoops summary{cursor:pointer;padding:8px 0;color:var(--coolant);font-weight:600}
 .cool-unit{display:flex;justify-content:space-between;margin:4px 0}
 .cool-unit[data-short=true]{color:var(--bad)}
+
+/* Live failure drill. Keep the changing equipment name inside the panel. */
+#drillControls,#drillImpact{font-size:14px;font-variant-numeric:tabular-nums}
+#drillUnit{flex:1;min-width:0;padding:5px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;color:inherit;background:var(--panel)}
+#drillToggle{background:var(--ink);color:var(--panel);font-weight:600}
+#drillBar{align-items:center;margin:8px 0;font-size:13px}
+#drillStatus{flex:1;min-width:100px}
+#drillImpact{border:1px solid var(--line);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+#drillResult{padding:6px 8px;background:var(--bg);border-left:3px solid var(--bad)}
+#drillResult[data-pass=idle]{border-color:var(--muted)}
+#drillResult[data-pass=true]{border-color:var(--ok)}
+#drillTransfers,.drill-over,#drillCascade,#drillMargins{margin-top:8px}
+#drillImpact summary{color:var(--coolant);font-weight:600;cursor:pointer;padding:4px 0}
+#drillImpact details{font-size:13px;display:flow-root}
+#drillTransfers summary span,.drill-over strong{float:right}
+#drillTransfers details[data-lost=true] summary,.drill-over,#drillMargins td[data-short=true]{color:var(--bad)}
+.drill-over{display:flow-root;font-size:13px}
+#drillCascade{width:100%;font-weight:600;border-color:var(--warn)}
+#drillImpact .sub{margin:6px 0 0}
+#drillMargins{width:100%;border-collapse:collapse;font-size:13px}
+#drillMargins th,#drillMargins td{border-bottom:1px solid var(--line);text-align:right;padding:4px 2px}
+#drillMargins th:first-child{text-align:left;font-weight:500}
+#drillMargins td:last-child{font-weight:700;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+#drillHistory ol{padding-left:20px;margin:0}
