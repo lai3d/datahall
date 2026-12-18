@@ -234,3 +234,24 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
   body.panel-collapsed #panel > :not(#panelBar){display:none}
   body.panel-collapsed #panelBar{margin-bottom:0;border-bottom:0}
 }
+
+/* Local designs stay in the existing narrow panel, including long user-entered names. */
+#library .energy{border-top:3px solid var(--coolant)}
+#library input,#library select{min-width:0;width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
+#library input{flex:1 1 120px}
+#library label{gap:4px;margin-bottom:6px}
+#library .primary{background:var(--ink);color:var(--panel);font-weight:600}
+#library .library-pick{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+#library .library-pick p{font-variant-numeric:tabular-nums;margin-bottom:8px}
+#library .library-manage{margin:4px 0 0;gap:12px}
+#library .library-manage button{padding:6px 0;border:none;color:var(--coolant);text-decoration:underline;text-underline-offset:3px}
+#library .library-manage + label{border-top:1px solid var(--line);padding-top:10px;margin:6px 0 0}
+#library #libraryDelete,#library [role=alert]{color:var(--bad)}
+#library [role=status],#library [role=alert],#libraryResults p{margin:8px 0 0;font-size:13px}
+#library [role=status]{color:var(--ok)}
+#libraryResults{margin-top:10px;overflow-x:auto}
+#libraryResults th[scope=col]{overflow-wrap:anywhere;color:var(--ink)}
+@media (max-width:899px){
+  #library input,#library select{font-size:16px}
+  #library button{min-height:38px}
+}

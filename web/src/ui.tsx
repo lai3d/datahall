@@ -28,16 +28,16 @@ import {state, snapshot as snapshotLayout} from './state.ts';
 import {PANEL_MODES} from './state.ts';
 import type {Notice, PanelMode} from './state.ts';
 import {phasesIn, growthPlan, headroom, MAX_PHASE} from './growth.ts';
-import {LANGS, getLang, htmlLang, tr, loc, catName, catNote, catSpec, srcTitle} from './i18n.ts';
+import {REASON_TEXT, LANGS, getLang, htmlLang, tr, loc, catName, catNote, catSpec, srcTitle} from './i18n.ts';
 import type {MessageKey} from './i18n.ts';
 import {useStateVersion} from './store.ts';
 import {hallModel} from './model.ts';
-import {delta, METRICS, summarize} from './designs.ts';
-import type {DesignSummary, Metric} from './designs.ts';
+import {DesignTable} from './design-table.tsx';
+import {LibraryPanel} from './library-panel.tsx';
 import type {HallModel, SupplyInfo} from './model.ts';
 import type {Reason, ReasonKind} from './redundancy.ts';
 import type {PresetName} from './layout.ts';
-import type {CatalogItem, FeedField, Item, Part} from './types.ts';
+import type {CatalogItem, FeedField, Item, Layout, Part} from './types.ts';
 import {STEPS, LAST, RACKS} from './tutorial.ts';
 import type {TutorialStep} from './tutorial.ts';
 
@@ -52,6 +52,7 @@ export interface Actions {
   setPlaceMode(mode: 'one' | 'row'): void;
   togglePower(): void;
   loadPreset(name: PresetName): void;
+  openSaved(layout: Layout): void;
   toggleFailed(key: string): void;
   setPlacePhase(n: number): void;
   setViewPhase(n: number | null): void;
@@ -162,6 +163,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <Compare model={model} />
       </ModePanel>
       <ModePanel mode="design">
+        <LibraryPanel onOpen={actions.openSaved} />
         <GoalForm />
         <Growth model={model} />
         <Energy model={model} />
@@ -569,7 +571,6 @@ function Repair({model}: {model: HallModel}){
 }
 
 // Reasons for failing the capacity check (blockingReasons in redundancy.ts) as short phrases
-const REASON_TEXT = {dist: 'reasonDist', liquid: 'reasonLiquid', air: 'reasonAir', network: 'reasonNetwork', utility: 'reasonUtility'} as const;
 function reasonText(r: Reason): string{
   if (r.kind === 'overload') return tr('reasonOverload', {label: r.item.type.toUpperCase(), loc: loc(r.item.x, r.item.z)});
   return tr(REASON_TEXT[r.kind]);
@@ -799,53 +800,17 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
   return <div role="tabpanel" id={'mode-' + mode} aria-labelledby={'tab-' + mode} hidden={state.ui.mode !== mode}>{children}</div>;
 }
 
-// Compare two designs (designs.ts): the hall on screen against a pinned one, both summarized from their whole layout.
-// Changes that are clearly better or worse (more GPUs, a lower PUE) are marked; the others are context
-const METRIC_LABEL = {gpus: 'rowGpu', devices: 'designsDevices', itKw: 'hudIt', facilityKw: 'repFacility', pue: 'hudPue',
-  utilityMw: 'hUtility', capexM: 'gaugeCapex', energyMWh: 'designsEnergy', costUsd: 'rowCost'} as const satisfies Record<Metric, MessageKey>;
-function metricText(key: Metric, v: number): string{
-  switch (key){
-    case 'itKw': case 'facilityKw': return fmt(v);
-    case 'pue': return v ? v.toFixed(2) : '–';
-    case 'utilityMw': return `${v} MW`;
-    case 'capexM': return tr('capex', {m: v.toFixed(1)});
-    case 'energyMWh': return fmtEnergy(v);
-    case 'costUsd': return fmtMoney(v);
-    default: return v.toLocaleString();
-  }
-}
-const deltaText = (key: Metric, d: number): string =>
-  d === 0 ? '=' : (d > 0 ? '+' : '−') + (key === 'pue' ? Math.abs(d).toFixed(2) : key === 'capexM' ? `$${Math.abs(d).toFixed(1)}M` : metricText(key, Math.abs(d)));
-const racksText = (s: DesignSummary) => s.racks.length ? s.racks.map(([t, n]) => `${n} × ${catName(CAT[t])}`).join(tr('listSep')) : '–';
-const statusText = (s: DesignSummary) => !s.devices ? '–' : !s.problems.length ? tr('designsOk')
-  : tr('designsBlocked', {reasons: s.problems.map(k => k === 'overload' ? tr('designsOverload') : tr(REASON_TEXT[k])).join(tr('listSep'))});
-const spofText = (s: DesignSummary) => s.spof === null ? '–' : s.spof ? tr('designsSpof', {n: s.spof}) : tr('designsN1');
-
 function Designs(){
   const {pinned, designs: notice} = state.ui;
   const [link, setLink] = useState('');
-  const version = useStateVersion();
-  const cur = useMemo(() => summarize(snapshotLayout(), CAT, state.energy), [version]);
-  const pin = useMemo(() => pinned && summarize(pinned.layout, CAT, state.energy), [pinned, version]);
   return (
     <>
       <h2>{tr('hDesigns')}</h2>
       <p className="sub">{tr('designsIntro')}</p>
       <div className="energy" id="designs" data-pinned={pinned ? pinned.layout.list.length : undefined}>
-        {pin ? (
-          <table className="designs">
-            <thead><tr><th></th><th>{tr('designsPinnedCol')}</th><th>{tr('designsCurrentCol')}</th><th>{tr('designsChange')}</th></tr></thead>
-            <tbody>
-              <tr><td>{tr('designsRacks')}</td><td>{racksText(pin)}</td><td>{racksText(cur)}</td><td></td></tr>
-              {METRICS.map(({key}) => {
-                const {d, verdict} = delta(pin, cur, key);
-                return <tr key={key} data-metric={key}><td>{tr(METRIC_LABEL[key])}</td><td>{metricText(key, pin[key])}</td><td>{metricText(key, cur[key])}</td>
-                  <td className={'delta ' + verdict} data-verdict={verdict}>{deltaText(key, d)}</td></tr>;
-              })}
-              <tr data-metric="status"><td>{tr('designsStatus')}</td><td>{statusText(pin)}</td><td>{statusText(cur)}</td><td></td></tr>
-              <tr data-metric="spof"><td>{tr('designsRedundancy')}</td><td>{spofText(pin)}</td><td>{spofText(cur)}</td><td></td></tr>
-            </tbody>
-          </table>
+        {pinned ? (
+          <DesignTable left={pinned.layout} right={snapshotLayout()} energy={state.energy}
+            leftName={tr('designsPinnedCol')} rightName={tr('designsCurrentCol')} />
         ) : <p className="sub">{tr('designsEmpty')}</p>}
         {pinned && <p className="sub" id="designsFrom">{tr(pinned.from === 'link' ? 'designsFromLink' : 'designsFromPin', {at: pinned.at})}</p>}
         <div className="row" style={{marginTop: 8}}>

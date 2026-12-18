@@ -4,6 +4,8 @@ import en from './locales/en.ts';
 import zh from './locales/zh.ts';
 import type {CatalogItem} from './types.ts';
 
+export const REASON_TEXT = {dist: 'reasonDist', liquid: 'reasonLiquid', air: 'reasonAir', network: 'reasonNetwork', utility: 'reasonUtility'} as const;
+
 export type Messages = typeof en;
 export type MessageKey = keyof Messages;
 // Variables a message needs; plain-text messages have none
