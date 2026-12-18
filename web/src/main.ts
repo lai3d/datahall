@@ -257,8 +257,9 @@ function changed(){
   state.phase = Math.min(state.phase, maxPhase + 1, MAX_PHASE);
   if (state.viewPhase !== null && state.viewPhase >= maxPhase) state.viewPhase = null;
   view.rebuildLinks(); view.setOutline(); updateGhost();
-  if (!state.ui.preview) saveLayout(snapshot());
-  updateShareLink();
+  // Boot builds a hall too. Leave its draft and incoming URL untouched until the first frame succeeds.
+  state.ui.share = {text: null, warnings: []};
+  if (state.ui.scene === 'ready') persistLayout();
   state.ui.goal = null;
   state.ui.canUndo = undoStack.canUndo;
   state.ui.canRedo = undoStack.canRedo;
@@ -474,10 +475,13 @@ function initKeyboard(view3d: HTMLElement){
 
 // ---------- share link ----------
 // Every change writes the layout into the URL hash; replaceState adds no history entry and does not fire hashchange.
-// Also reset the share section's message to the default hint; later load or copy results overwrite it
-function updateShareLink(){
-  state.ui.share = {text: null, warnings: []};
-  const hash = encodeLayout(snapshot(), !!state.ui.preview);
+function persistLayout(){
+  const layout = snapshot();
+  if (!state.ui.preview) saveLayout(layout);
+  updateShareLink(layout);
+}
+function updateShareLink(layout = snapshot()){
+  const hash = encodeLayout(layout, !!state.ui.preview);
   // History state stays in this browser entry. A copied URL never carries permission to autosave.
   const entry = state.ui.preview ? null : {datahallDraft: true};
   try { history.replaceState(entry, '', hash ? '#' + hash : location.pathname + location.search); } catch (e) {}   // May be disallowed in the claude.ai sandbox
@@ -515,7 +519,8 @@ function savePreview(){
   if (replacing) undoStack.record({before: draft, after: current});
   state.ui.canUndo = undoStack.canUndo;
   state.ui.canRedo = false;
-  updateShareLink();
+  state.ui.share = {text: null, warnings: []};
+  updateShareLink(current);
   notify();
 }
 
@@ -685,7 +690,8 @@ function applyLang(id: string, persist: boolean){
 function switchLang(id: string){
   applyLang(id, true);
   labelStage();
-  updateShareLink();
+  if (state.ui.scene !== 'ready'){ notify(); return; }
+  state.ui.share = {text: null, warnings: []};
   state.ui.usd = {text: null, warnings: []};
   refresh();
 }
@@ -727,7 +733,7 @@ function toggleTheme(){
     try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
   }
   state.ui.dark = isDark();
-  if (view){ view.retheme(); refresh(); } else notify();
+  if (state.ui.scene === 'ready'){ view.retheme(); refresh(); } else notify();
 }
 
 // ---------- boot ----------
@@ -790,8 +796,6 @@ const actions: Actions = {
   saveImage: () => { void saveImage(); },
   exportHint,
 };
-// The 3D code starts downloading right away; the panel renders while it is on its way
-const scene = import('./scene.ts'), sceneControls = import('./controls.ts');
 
 // First visit (no share link, nothing saved, tutorial never started or dismissed): offer the tutorial.
 // Read before the panel mounts, so the offer is not missing from its first render
@@ -806,16 +810,17 @@ mountUI(actions, stage, $('#panel'));
 void initExport();
 initAnalytics(openedFromShareLink);
 
-// Everything that needs the scene, in the order it used to run at module scope
-void (async () => {
-  view = await scene;
+// Observe both imports immediately. Neither module may start handling input on its own.
+async function bootScene(){
+  const [scene, sceneControls] = await Promise.all([import('./scene.ts'), import('./controls.ts')]);
+  view = scene;
   const el = view.initScene(stage);
   // Keyboard path into the 3D view (see the keyboard section); the labels are re-read when the language changes
   el.tabIndex = 0;
   el.setAttribute('role', 'application');
   labelStage = () => { stage.setAttribute('aria-label', tr('stageRegion')); el.setAttribute('aria-label', tr('stageLabel')); };
   labelStage();
-  controls = (await sceneControls).initControls(el, view.camera, {
+  controls = sceneControls.initControls(el, view.camera, {
     onTap: tap,
     onHover: e => { hoverCell = view.pickCell(e); updateGhost(); showTip(e); },
     onLeave: () => { hoverCell = null; updateGhost(); hideTip(); },
@@ -826,18 +831,29 @@ void (async () => {
   stage.append(tip);
   // A press starts a drag, an orbit or a tap; the label would only be in the way
   el.addEventListener('pointerdown', hideTip);
-  initKeyboard(el);
-  const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  mq.addEventListener?.('change', () => { state.ui.dark = isDark(); view.retheme(); refresh(); });
   // A first visit lands on the first scenario's starting hall, a bare row of racks that cannot power on: the reasons
   // on screen are what the app is about. It is only the starting layout, the scenario itself is not running
   if (!loadFromLink()) showLayout(restoreLayout(CAT, GRID) || startLayout('powerOn', CAT, GRID));
+  frameHall(true);
+  view.startLoop();
+  initKeyboard(el);
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  mq.addEventListener?.('change', () => { state.ui.dark = isDark(); view.retheme(); refresh(); });
   window.addEventListener('hashchange', () => {
     if (loadFromLink()) frameHall(false);
     else if (!location.hash) returnToDraft();
   });
-  frameHall(true);
+  persistLayout();
+  state.ui.scene = 'ready';
+  notify();
   // Hook for browser automation: dev server and the e2e build (vite build --mode e2e), never in production
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') (window as unknown as {__datahall: object}).__datahall = {state, cellToScreen: view.cellToScreen, visibleGhosts: view.visibleGhosts, renderOnce: view.renderOnce, meters: view.meters, flowDots: view.flowDots};
-  view.startLoop();
-})();
+}
+
+void bootScene().catch(error => {
+  // Retrying with a fresh page also clears failed module imports and any partial WebGL setup.
+  state.ui.scene = view ? 'initFailed' : 'loadFailed';
+  stage.querySelector('canvas')?.remove();
+  console.warn('3D startup failed', error);
+  notify();
+});

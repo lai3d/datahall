@@ -12,11 +12,10 @@ DataHall helps people understand how AI data halls work and explore early design
 
 ## Now (fixes and catalog review)
 
-The 2026-12-18 review identified the following open items. Fix the interactions and add regression tests. The catalog review can proceed alongside these changes.
+The remaining items from the 2026-12-18 review cover data freshness and catalog verification.
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| High | Handle input while 3D loads | On a slow connection, selecting a device or preset before the scene is ready causes no errors or lost drafts. Offer a retry if loading fails. |
 | High | Track freshness per field | Use each source's `supports` and `checked` to track power, liquid share, price and other fields separately. Updating rack contents leaves the power check date unchanged. Run `npm run catalog-check` weekly and list fields overdue by the 90-day rule. |
 | High | Recheck the catalog | Start with CDUs, in-row coolers, RPPs and storage racks, then verify power, liquid share and price for all eight GPU rack types. Keep sources, ranges and labels for official figures, reports and estimates. |
 
@@ -78,6 +77,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
 
 **Reach and craft**
+- ✅ The editor waits for the first 3D frame before enabling edits or saving the layout. Language, theme and help remain available while loading. If loading or rendering fails at startup, retry reloads the current URL and preserves the local draft (2026-12-18).
 - ✅ First screen (review of 2026-11-16): a first visit lands on a row of racks that cannot power on, the 3D view carries the verdict, the reasons and the power button, powering on turns the hall lights down, devices are named on hover, a loaded hall is framed by the camera, and there is a dark theme switch. The web font is self-hosted, so the page loads nothing from another origin before it paints (2026-11-16).
 - ✅ Panel groups: the builder (feed, devices, checks, details) stays on top, and the rest sits in three tabs, Learn (scenarios, examples, rack comparison), Design (goal, growth plan, energy and cost, back-end fabric) and Drill (failure drill, N+1); a scenario opens the tab with the tools it needs (2026-09-22).
 - ✅ Cold load: three.js loads after the panel (first paint 820–976 ms → about 350 ms on a throttled profile) and fingerprinted assets carry an immutable cache header (2026-09-20).

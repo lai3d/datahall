@@ -435,5 +435,6 @@ export function startLoop(): void{
     }
     requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+  // Render the first frame inside bootScene so startup can catch renderer failures before enabling edits.
+  frame(last);
 }

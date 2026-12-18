@@ -108,6 +108,7 @@ const muted: CSSProperties = {color: 'var(--muted)'};
 function App({stage}: {stage: HTMLElement}){
   const version = useStateVersion();
   const lang = getLang();
+  const ready = state.ui.scene === 'ready';
   const model = useMemo(hallModel, [version, lang]);
   useEffect(() => {
     document.title = tr('title');
@@ -115,17 +116,41 @@ function App({stage}: {stage: HTMLElement}){
   }, [lang]);
   return (
     <>
-      {createPortal(<StageOverlay model={model} />, stage)}
-      <PanelBar model={model} />
+      {createPortal(ready ? <StageOverlay model={model} /> : <SceneStatus />, stage)}
+      {ready && <PanelBar model={model} />}
       <Header />
+      {ready ? <Editor model={model} version={version} /> : (
+        <fieldset id="pendingEditor" disabled inert>
+          <Builder />
+          <Presets />
+        </fieldset>
+      )}
+      <Method />
+    </>
+  );
+}
+
+function SceneStatus(){
+  const status = state.ui.scene;
+  return (
+    <div id="sceneStatus">
+      {status === 'loading'
+        ? <p role="status">{tr('sceneLoading')}</p>
+        : <div>
+            <p role="alert">{tr(status === 'loadFailed' ? 'sceneLoadFailed' : 'sceneInitFailed')}</p>
+            <button type="button" id="sceneRetry" onClick={() => location.reload()}>{tr('sceneRetry')}</button>
+          </div>}
+    </div>
+  );
+}
+
+function Editor({model, version}: {model: HallModel; version: number}){
+  return (
+    <>
       <SharePreview />
       <Tutorial model={model} version={version} />
       <ScenarioCard model={model} />
-      <h2>{tr('hUtility')}</h2>
-      <div className="row seg" id="utility" role="group" aria-label={tr('hUtility')}>
-        {UTILITY_OPTIONS.map(u => <button key={u} type="button" data-u={u} aria-pressed={u === state.utility} onClick={() => actions.setUtility(u)}>{u} MW</button>)}
-      </div>
-      <Devices />
+      <Builder />
       <Capacity model={model} />
       <h2 id="hInfo">{tr('hInfo')}</h2>
       <Info model={model} />
@@ -149,7 +174,6 @@ function App({stage}: {stage: HTMLElement}){
       <Share notice={state.ui.share} />
       <Usd notice={state.ui.usd} />
       <p className="foot">{tr('foot')}</p>
-      <Method />
     </>
   );
 }
@@ -423,13 +447,17 @@ function Method(){
   );
 }
 
-function Devices(){
+function Builder(){
   // Phase buttons: existing phases plus a "next phase" one shown as "+", up to MAX_PHASE
   const phases = phasesIn([...state.items.values()]), next = (phases.at(-1) || 1) + 1;
   const phaseButtons = [...new Set([...phases, 1, state.phase])].sort((a, b) => a - b).concat(state.phase === next || next > MAX_PHASE ? [] : [next]);
   const hint = state.placeMode !== 'row' ? '' : !state.tool ? tr('rowHintTool') : tr(state.rowAnchor ? 'rowHintEnd' : 'rowHintStart');
   return (
     <>
+      <h2>{tr('hUtility')}</h2>
+      <div className="row seg" id="utility" role="group" aria-label={tr('hUtility')}>
+        {UTILITY_OPTIONS.map(u => <button key={u} type="button" data-u={u} aria-pressed={u === state.utility} onClick={() => actions.setUtility(u)}>{u} MW</button>)}
+      </div>
       <div className="h2row">
         <h2>{tr('hDevices')}</h2>
         <div className="row seg mini" id="placeMode" role="group" aria-label={tr('placeMode')}>
