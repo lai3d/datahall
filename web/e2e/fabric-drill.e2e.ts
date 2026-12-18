@@ -1,0 +1,81 @@
+import {expect, test} from '@playwright/test';
+import {openApp, openMode} from './helpers.ts';
+
+const gb = 'gb300:3.3,ib:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5';
+
+test('switch partitions and individual cable failures leave the powered GB300 hall unchanged', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en#layout=1,2,' + gb);
+  await openMode(page, 'drill');
+  await page.locator('#stagePower').click();
+  const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
+  const before = await saved();
+  const metric = (name: string) => page.locator(`#ibResults [data-metric="${name}"] td`);
+  const run = page.locator('#ibToggle');
+  await expect(page.locator('#ibN1 [data-kind="spine"] td')).toHaveText(['1 / 1', 'Fail']);
+  await expect(page.locator('#ibN1 [data-kind="trunk"] td')).toHaveText(['0 / 72', 'Pass']);
+  await page.locator('#ibSwitch').selectOption('4');
+  await run.click();
+  await expect(metric('attached')).toHaveText(['72', '72']);
+  await expect(metric('largest')).toHaveText(['72', '18']);
+  await expect(metric('groups')).toHaveText(['1', '4']);
+  await expect(page.locator('#ibStatus')).toHaveAttribute('data-connected', 'false');
+  await expect(page.locator('#verdictStatus')).toHaveText('Powered on');
+  await openMode(page, 'learn');
+  await openMode(page, 'drill');
+  await expect(metric('largest')).toHaveText(['72', '18']);
+  await run.click();
+  await expect(metric('largest')).toHaveText(['72']);
+  await page.locator('#ibSwitch').selectOption('0');
+  await page.locator('#ibFault').selectOption('2');
+  await run.click();
+  await expect(metric('links')).toHaveText(['72', '71']);
+  await expect(page.locator('#ibStatus')).toHaveAttribute('data-connected', 'true');
+  await page.locator('#ibFault').selectOption('1');
+  await run.click();
+  await expect(metric('attached')).toHaveText(['72', '71']);
+  await expect(page.locator('#issues')).toContainText('All checks pass');
+  await expect(page.locator('#drillImpact')).toHaveCount(0);
+  expect(await saved()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('failed physical IB racks keep their slots and the full-plan assumption is explicit', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh#layout=1,2,' + gb);
+  await openMode(page, 'drill');
+  await page.locator('#drillUnit').selectOption('6,5');
+  await page.locator('#drillToggle').click();
+  await expect(page.locator('#ibUnavailable')).toContainText('1 台位于故障 IB 机柜中');
+  await expect(page.locator('#ibN1')).toHaveCount(0);
+  await expect(page.locator('#ibResults [data-metric="groups"] td')).toHaveText('4');
+  await page.locator('#ibAssume').check();
+  await expect(page.locator('#ibStatus')).toContainText('完整规划');
+  await page.locator('#ibToggle').click();
+  await expect(page.locator('#ibResults [data-metric="attached"] td')).toHaveText(['72', '54']);
+  await expect(page.locator('#drillStatus')).toContainText('1 台');
+  await page.locator('#drillRestoreAll').click();
+  await expect(page.locator('#ibUnavailable')).toHaveCount(0);
+  await expect(page.locator('#ibStatus')).toContainText('已安装设备 · 全部端点互通');
+  expect(await page.locator('#ibDrill').evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('Rubin planes share physical slots and react to Design options and phases', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en#layout=3,2,vr200:2.2,ib:1.5-2.5-3.5,@2:2.2');
+  await openMode(page, 'drill');
+  await expect(page.locator('#ibPlane option')).toHaveCount(2);
+  await expect(page.locator('#ibN1')).toBeVisible();
+  await page.locator('#ibPlane').selectOption('1');
+  await expect(page.locator('#ibUnavailable')).toContainText('4 switches lack rack slots');
+  await expect(page.locator('#ibN1')).toHaveCount(0);
+  await openMode(page, 'design');
+  await page.locator('#fabricRails').uncheck();
+  await openMode(page, 'drill');
+  await expect(page.locator('#ibSwitch option')).toHaveCount(1);
+  await expect(page.locator('#ibUnavailable')).toHaveCount(0);
+  await openMode(page, 'design');
+  await page.locator('#viewPhase button[data-phase="1"]').click();
+  await openMode(page, 'drill');
+  await expect(page.locator('#ibEmpty')).toBeVisible();
+  await expect(page.locator('#ibN1')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

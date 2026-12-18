@@ -7,7 +7,8 @@ import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {CABLES, CATALOG, CAT, CATALOG_VERSION} from './catalog.ts';
 import {cableLabel, fabricText, hallFabric, IN_RACK_M, OVERSUBSCRIPTION, RUN} from './fabric.ts';
-import type {FabricOptions} from './fabric.ts';
+import type {FabricOptions, HallFabric} from './fabric.ts';
+import {FabricDrillPanel} from './fabric-drill-panel.tsx';
 import {toItems} from './edit.ts';
 import {fmt, MODEL_VERSION, PUE_FACTORS, UTILITY_OPTIONS} from './sim.ts';
 import {compareRacks} from './compare.ts';
@@ -152,6 +153,13 @@ function SceneStatus(){
 }
 
 function Editor({model, version}: {model: HallModel; version: number}){
+  // The two tabs share the exact wiring. A failed IB rack takes its original
+  // slots offline without moving the remaining switches to different racks.
+  const network = model.planned.filter(i => CAT[i.type].gpus || CAT[i.type].radix);
+  const wiring = JSON.stringify([state.fabric, network.map(i => [i.type, i.x, i.z])]);
+  const fabric = useMemo(() => hallFabric(network, CAT, CABLES, state.fabric), [wiring]);
+  const offline = network.filter(i => CAT[i.type].radix && state.failed.has(keyOf(i.x, i.z))).map(i => keyOf(i.x, i.z));
+  const drillKey = JSON.stringify([wiring, state.viewPhase, offline]);
   return (
     <>
       <SharePreview />
@@ -174,13 +182,14 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <GoalForm />
         <Growth model={model} />
         <Energy model={model} />
-        <Fabric model={model} />
+        <Fabric fabric={fabric} />
         <PinnedPanel actions={actions} />
       </ModePanel>
       <ModePanel mode="drill">
         <DrillPanel model={model} actions={actions} />
         <PowerChainPanel model={model} />
         <CoolingPanel model={model} />
+        <FabricDrillPanel key={drillKey} fabric={fabric} />
       </ModePanel>
       <Share notice={state.ui.share} />
       <Usd notice={state.ui.usd} />
@@ -774,11 +783,10 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
 
 // Back-end fabric (fabric.ts): leaf and spine switches and cables for the GPU racks within the viewed phase. Informational;
 // the power-on check keeps counting one IB port per GPU. Options are view state
-function Fabric({model}: {model: HallModel}){
+function Fabric({fabric: f}: {fabric: HallFabric}){
   const {oversubscription, railOptimized} = state.fabric;
-  const f = useMemo(() => hallFabric(model.planned, CAT, CABLES, state.fabric), [model, oversubscription, railOptimized]);
   const text = fabricText(f, CAT, CABLES);
-  const hasGpus = model.planned.some(i => CAT[i.type].gpus);
+  const hasGpus = f.gpuPorts > 0;
   return (
     <>
       <h2>{tr('hFabric')}</h2>
