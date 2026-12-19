@@ -16,7 +16,7 @@ test('the Share button produces a working article iframe in the current language
   const article = await context.newPage();
   article.on('pageerror', error => errors.push(error.message));
   await article.route('**/article', route => route.fulfill({
-    contentType: 'text/html', body: '<!doctype html><article style="width:640px">' + code + '</article>',
+    contentType: 'text/html; charset=utf-8', body: '<!doctype html><article style="width:640px">' + code + '</article>',
   }));
   await article.goto('/article');
   const frame = article.locator('iframe');

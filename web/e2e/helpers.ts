@@ -25,10 +25,10 @@ export async function openApp(page: Page, path = '/?lang=en', {fresh = false} = 
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/favicon\.ico/.test(m.text()) && !/Failed to load resource.*404/.test(m.text())) errors.push(m.text()); });
-  await page.goto('/?lang=en');
+  // Seed storage on a same-origin static document. Booting the editor here can
+  // autosave a layout between localStorage.clear() and the next navigation.
+  await page.goto('/favicon.svg');
   await page.evaluate(saved => { localStorage.clear(); if (saved) localStorage.setItem('dchall.v1', saved); }, fresh ? null : JSON.stringify(SAVED_GB200));
-  // A real navigation, so a path that only adds a hash still reloads the page
-  await page.goto('about:blank');
   await page.goto(path);
   await expect(page.locator('#issues li').first()).toBeVisible();
   await page.waitForFunction(() => !!window.__datahall);
