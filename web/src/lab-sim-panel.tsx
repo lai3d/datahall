@@ -409,16 +409,19 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     return {at, width};
   }, [lab]);
 
-  function restart(next: PracticeMode, redraw = false, v = variant){
+  function restart(next: PracticeMode, action: 'reset' | 'next' | 'retry' = 'reset', v = variant){
     let session: MixedSession | undefined;
     if (next === 'mixed' && first){
-      if (!mixed || (redraw && progress?.score)) session = startMixed(first);
-      else if (!redraw) session = mixed;
+      if (action === 'retry'){
+        if (!progress?.retry) return;
+        session = progress.retry();
+      } else if (!mixed || (action === 'next' && progress?.score)) session = startMixed(first);
+      else if (action === 'reset') session = mixed;
       else if (progress?.canAdvance) session = {...mixed, index: mixed.index + 1};
       else return;
     }
     setMixed(session);
-    const setup = next === 'mixed' ? session?.rounds[session.index] : roundSetup(lab, next, mixed ? undefined : challenge, redraw);
+    const setup = next === 'mixed' ? session?.rounds[session.index] : roundSetup(lab, next, mixed ? undefined : challenge, action === 'next');
     const fresh = buildSim(lab, setup, v);
     setVariant(v);
     const id = fresh.challenge && starterCaseId(fresh.challenge);
@@ -513,11 +516,13 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 {lab.nodes.filter(n => n.role === 'host').length > 1 && <option value="evpn">{tr('simEvpn')}</option>}
                 <option value="empty">{tr('simEmpty')}</option>
               </select>
-              <button type="button" id="simRestart" onClick={() => restart(practiceMode)}>{tr(mixed ? 'simRetryRound' : 'simRestart')}</button>
+              {!progress?.score && <button type="button" id="simRestart" onClick={() => restart(practiceMode)}>
+                {tr(mixed ? 'simRetryRound' : 'simRestart')}
+              </button>}
               {challenge && <button type="button" id="simNext" disabled={!!mixed && !checks?.complete}
-                onClick={() => restart(practiceMode, true)}>{tr(progress?.score ? 'simNewSet' : 'simNext')}</button>}
+                onClick={() => restart(practiceMode, 'next')}>{tr(progress?.score ? 'simNewSet' : 'simNext')}</button>}
             </div>
-            {mixed && progress ? <MixedResults session={mixed} progress={progress} /> :
+            {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
@@ -527,7 +532,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
-            {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} next={() => restart('evpn', false, variant + 1)}
+            {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} next={() => restart('evpn', 'reset', variant + 1)}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
             {mode === 'roce' && <RoceExercise key={round} sim={sim} inspect={cmd => {
               // These are switch commands: from a host terminal, run them on the first leaf

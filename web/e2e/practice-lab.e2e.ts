@@ -1,5 +1,5 @@
 // The in-browser practice lab: topology, terminal and link failures, through the real panel
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import {openApp, openMode} from './helpers.ts';
 
 const HALL = '#layout=4,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,cdu:8.5,rpp:9.5,@f:1_rail_sx';
@@ -194,15 +194,58 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
   expect(errors).toEqual([]);
 });
 
+function mixedActions(page: Page){
+  const probe = page.locator('#simProbe button'), log = page.locator('#simOut');
+  const input = page.locator('#simInput'), next = page.locator('#simNext');
+  const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+  const inspect = async () => {
+    if ((await page.locator('#simGoal').innerText()).includes('Waiting for peer')){
+      await probe.nth(2).click();
+      return (await log.innerText()).includes('No local AS') ? 'missing-local-as' : 'missing-peer';
+    }
+    await probe.last().click();
+    return (await log.innerText()).includes('Network is unreachable') ? 'forward-route' : 'missing-route';
+  };
+  const repair = async (fault: string) => {
+    if (fault === 'forward-route') await probe.nth(1).click();
+    await send(fault === 'missing-local-as' ? 'nv set router bgp autonomous-system 65200' :
+      fault === 'missing-peer' ? 'nv set vrf default router bgp neighbor swp1 remote-as external' :
+        'nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+    await expect(next).toBeDisabled();
+    await send('nv config apply');
+    await expect(next).toBeEnabled();
+    await expect(page.locator('#simReview')).toBeVisible();
+  };
+  return {inspect, repair};
+}
+
+test('a perfect mixed set offers only a fresh set and no missed diagnoses', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=mixed');
+  const {inspect, repair} = mixedActions(page);
+  const next = page.locator('#simNext');
+  for (let i = 0; i < 4; i++){
+    const fault = await inspect();
+    await page.locator(`#simMixedDiagnosis button[value="${fault}"]`).click();
+    await repair(fault);
+    if (i < 3) await next.click();
+  }
+  await expect(page.locator('#simMixedResults caption')).toContainText('100% (4/4)');
+  await expect(page.locator('#simRetryMissed, #simRestart, #simOriginalScore')).toHaveCount(0);
+  await expect(next).toHaveText('New set');
+  await next.click();
+  await expect(page.locator('#simMixedProgress strong')).toContainText('0/4');
+  expect(errors).toEqual([]);
+});
+
 for (const lang of ['en', 'zh']){
   test(`mixed practice verifies all four faults and keeps first diagnoses in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=mixed`);
     const mode = page.locator('#simMode'), next = page.locator('#simNext'), progress = page.locator('#simMixedProgress strong');
     const results = page.locator('#simMixedResults'), guesses = page.locator('#simMixedDiagnosis button');
-    const probe = page.locator('#simProbe button'), log = page.locator('#simOut'), input = page.locator('#simInput');
+    const {inspect, repair} = mixedActions(page);
+    const input = page.locator('#simInput'), retry = page.locator('#simRetryMissed');
     const faults: string[] = [], predictions: string[] = [];
-    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
     for (let i = 0; i < 4; i++){
       await expect(mode).toHaveValue('mixed');
       expect(new URL(page.url()).searchParams.get('lab')).toBe('mixed');
@@ -211,15 +254,6 @@ for (const lang of ['en', 'zh']){
       await expect(next).toBeDisabled();
       await expect(page.locator('#simMixedResults, #simReview, #simCaseId, #simChecks, #simConnectivity, .sim-link.bgp')).toHaveCount(0);
       await expect(guesses).toHaveCount(2);
-      const peer = (await page.locator('#simGoal').innerText()).includes('Waiting for peer');
-      const inspect = async () => {
-        if (peer){
-          await probe.nth(2).click();
-          return (await log.innerText()).includes('No local AS') ? 'missing-local-as' : 'missing-peer';
-        }
-        await probe.last().click();
-        return (await log.innerText()).includes('Network is unreachable') ? 'forward-route' : 'missing-route';
-      };
       const fault = await inspect();
       const correct = page.locator(`#simMixedDiagnosis button[value="${fault}"]`);
       faults.push(await correct.innerText());
@@ -238,18 +272,12 @@ for (const lang of ['en', 'zh']){
         await expect(page.locator('#simMixedDiagnosis')).toContainText(predictions[0]);
         expect(await inspect()).toBe(fault);
       }
-      if (fault === 'forward-route') await probe.nth(1).click();
-      await send(fault === 'missing-local-as' ? 'nv set router bgp autonomous-system 65200' :
-        fault === 'missing-peer' ? 'nv set vrf default router bgp neighbor swp1 remote-as external' :
-          'nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
-      await expect(next).toBeDisabled();
-      await send('nv config apply');
-      await expect(next).toBeEnabled();
-      await expect(page.locator('#simReview')).toBeVisible();
+      await repair(fault);
       if (i === 1 || i === 3){
         await page.locator('[data-link="leaf01:swp3"]').press('Enter');
         await expect(next).toBeDisabled();
         await expect(results).toHaveCount(0);
+        await expect(retry).toHaveCount(0);
         await expect(guesses).toHaveCount(0);
         await page.locator('#simReconnect').click();
         await expect(next).toBeEnabled();
@@ -269,7 +297,54 @@ for (const lang of ['en', 'zh']){
     await expect(results.locator('tbody td:nth-child(2)')).toHaveText(predictions);
     await expect(results.locator('tbody td:nth-child(3)')).toHaveText(faults);
     await expect(next).toHaveText(zh ? '再练一组' : 'New set');
+    await expect(retry).toContainText(zh ? '复练错题和未作答题（2 题）' : 'Retry incorrect and skipped diagnoses (2)');
+    await input.fill('draft from completed set');
+    await retry.click();
+    await expect(input).toHaveValue('');
+    const prior = page.locator('#simOriginalScore'), original = page.locator('#simOriginalResults');
+    const retried: string[] = [];
+    for (let i = 0; i < 2; i++){
+      await expect(progress).toContainText(zh ? '专项复练' : 'Follow-up');
+      await expect(progress).toContainText(`${i + 1}/2`);
+      await expect(prior).toContainText('67%');
+      await expect(page.locator('#simOriginalResults, #simMixedResults, #simReview, #simRetryMissed, #simDebrief')).toHaveCount(0);
+      await expect(next).toBeDisabled();
+      await expect(guesses).toHaveCount(2);
+      const fault = await inspect();
+      const correct = page.locator(`#simMixedDiagnosis button[value="${fault}"]`);
+      retried.push(await correct.innerText());
+      await correct.click();
+      if (i === 0){
+        await page.locator('#simClose').click();
+        await page.locator('#practiceOpen').click();
+        await expect(prior).toContainText('67%');
+        await expect(page.locator('#simMixedDiagnosis')).toContainText(retried[0]);
+        await expect(guesses).toHaveCount(0);
+        await page.locator('#simRestart').click();
+        await expect(guesses).toHaveCount(0);
+        expect(await inspect()).toBe(fault);
+      }
+      await repair(fault);
+      if (i === 0) await next.click();
+    }
+    expect([...retried].sort()).toEqual(faults.slice(0, 2).sort());
+    await expect(results.locator('caption')).toContainText('100%');
+    await expect(results.locator('tbody td:nth-child(3)')).toHaveText(retried);
+    await expect(prior.locator('summary')).toContainText('67%');
+    await prior.locator('summary').click();
+    await expect(original).toBeVisible();
+    await expect(original.locator('tbody td:nth-child(2)')).toHaveText(predictions);
+    await expect(original.locator('tbody td:nth-child(3)')).toHaveText(faults);
+    await expect(retry).toHaveCount(0);
+    await page.locator('[data-link="leaf01:swp3"]').press('Enter');
+    await expect(next).toBeDisabled();
+    await expect(prior).toContainText('67%');
+    await expect(original).toHaveCount(0);
+    await expect(results).toHaveCount(0);
+    await page.locator('#simReconnect').click();
+    await expect(results.locator('caption')).toContainText('100%');
     await next.click();
+    await expect(prior).toHaveCount(0);
     await expect(progress).toContainText('0/4');
     await expect(guesses).toHaveCount(2);
     await expect(results).toHaveCount(0);
