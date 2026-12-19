@@ -62,11 +62,13 @@ test('practice lab: inspection commands answer from the fabric, and a cut link s
   await expect(sim).toHaveAttribute('data-sessions', '16');
   await expect(page.locator('#simReconnect')).toBeDisabled();
 
-  // Closing discards the session and leaves the hall alone
+  // Closing keeps the session and leaves the hall alone; Restart clears it
   await page.keyboard.press('Escape');
   await expect(page.locator('#sim')).toHaveCount(0);
   expect(page.url()).toContain('@f:1_rail_sx');
   await page.locator('#simOpen').click();
+  await expect(log).toContainText(/swp3 +65200 +idle/);
+  await page.locator('#simRestart').click();
   await expect(log).toContainText('Connected to leaf01');
   await expect(log).not.toContainText('swp3');
   // Custom planes can have the same switch names as the starter.
@@ -181,10 +183,13 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
   await input.press('Enter');
   await apply.click();
   await expect(page.locator('#simGoal')).toContainText('0/8 BGP sessions');
+  // Closing keeps the session; switching exercises clears it
   await page.locator('#simClose').click();
   await page.locator('#simOpen').click();
+  await expect(page.locator('#simMode')).toHaveValue('empty');
+  await expect(page.locator('#simGoal')).toContainText('0/8 BGP sessions');
+  await page.locator('#simMode').selectOption('ready');
   await expect(page.locator('#sim')).toHaveAttribute('data-sessions', '16');
-  await expect(page.locator('#simMode')).toHaveValue('ready');
   expect(page.url()).toContain('@f:1_rail_sx');
   expect(errors).toEqual([]);
 });
@@ -1084,7 +1089,7 @@ test('terminal drafts and history stay with each device across checks and shortc
   expect(errors).toEqual([]);
 });
 
-test('guided fill names the draft it replaces and exercise boundaries clear all device inputs', async ({page}) => {
+test('guided fill names the draft it replaces, exercise boundaries clear all device inputs and closing keeps them', async ({page}) => {
   const errors = await openApp(page, '/?lang=zh&lab=repair');
   const input = page.locator('#simInput'), spine = page.locator('[data-sim-node="spine01"]');
   const leaf = page.locator('[data-sim-node="leaf01"]');
@@ -1114,6 +1119,42 @@ test('guided fill names the draft it replaces and exercise boundaries clear all 
   await page.locator('#simClose').click();
   await expect(page.locator('#sim')).toHaveCount(0);
   await page.locator('#practiceOpen').click();
+  await expect(input).toHaveValue('session draft');
+  await expect(page.locator('#simMode')).toHaveValue('challenge');
+  // Only a reload ends the session
+  await page.reload();
+  await page.locator('#practiceOpen').click();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('#simMode')).toHaveValue('ready');
+  expect(errors).toEqual([]);
+});
+
+test('closing the practice lab keeps configuration, cut links, scrollback and the case until Restart', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=evpn');
+  const sim = page.locator('#sim'), input = page.locator('#simInput'), out = page.locator('#simOut'), goal = page.locator('#simGoal');
+  await page.locator('#simEvpnNext').click();
+  await expect(goal).toContainText('Case 2 of 5');
+  await page.locator('[data-sim-node="leaf01"]').click();
+  await input.fill('nv set router bgp autonomous-system 65199'); await input.press('Enter');
+  await input.fill('nv config apply'); await input.press('Enter');
+  await page.locator('.sim-link').first().click();
+  await expect(sim).toHaveAttribute('data-links-down', '1');
+  await input.fill('half typed');
+  await page.locator('#simClose').click();
+  await expect(sim).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('lab')).toBe(false);
+  await page.locator('#practiceOpen').click();
+  await expect(page.locator('#simMode')).toHaveValue('evpn');
+  await expect(goal).toContainText('Case 2 of 5');
+  await expect(sim).toHaveAttribute('data-node', 'leaf01');
+  await expect(sim).toHaveAttribute('data-links-down', '1');
+  await expect(out).toContainText('nv set router bgp autonomous-system 65199');
+  await expect(input).toHaveValue('half typed');
+  await input.fill('nv show router bgp'); await input.press('Enter');
+  await expect(out).toContainText('65199');
+  await page.locator('#simRestart').click();
+  await expect(sim).toHaveAttribute('data-links-down', '0');
+  await expect(goal).toContainText('Case 2 of 5');
   await expect(input).toHaveValue('');
   expect(errors).toEqual([]);
 });
