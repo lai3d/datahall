@@ -346,7 +346,11 @@ const tree = (rows: [string, string?, string?][]): string[] => table(['', 'opera
 const clock = (s: number): string => { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
 
 export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'noRoce' | 'noVni' | 'help';
-export interface Result {out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean}
+export interface Result {
+  out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean;
+  // Successful inspections can advance the starter walkthrough without parsing terminal text.
+  observation?: {kind: 'neighbors'} | {kind: 'reply'; dst: string};
+}
 interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
 const text = (out: string[]): Result => ({out});
@@ -403,12 +407,12 @@ function showAddress({d}: Ctx, [name]: string[]): Result{
 
 const NEIGHBOR_LEGEND = ['AS - Remote Autonomous System, Uptime - BGP session up time, ResetTime - Last', 'reset time, Afi-Safi - Address family, PfxSent - Transmitted prefix counter,', 'PfxRcvd - Received prefix counter', ''];
 function showNeighbors({net, d, now}: Ctx): Result{
-  return text([...NEIGHBOR_LEGEND, ...table(['Neighbor', 'AS', 'State', 'Uptime', 'ResetTime', 'MsgRcvd', 'MsgSent', 'Afi-Safi', 'PfxSent', 'PfxRcvd'],
+  return {observation: {kind: 'neighbors'}, out: [...NEIGHBOR_LEGEND, ...table(['Neighbor', 'AS', 'State', 'Uptime', 'ResetTime', 'MsgRcvd', 'MsgSent', 'Afi-Safi', 'PfxSent', 'PfxRcvd'],
     net.sessions[d.name]!.map(s => {
       const age = now - s.since, msgs = String(s.up ? Math.floor(age / 3) + 4 : 0);
       return [s.iface, s.peerAs === null ? '' : String(s.peerAs), s.up ? 'established' : 'idle', s.up ? clock(age) : '', s.since ? clock(age) : 'never',
         msgs, msgs, 'ipv4-unicast', s.up ? String(s.sent) : '', s.up ? String(s.received) : ''];
-    }))]);
+    }))]};
 }
 function showNeighbor({net, d, now}: Ctx, [name]: string[]): Result{
   const s = net.sessions[d.name]!.find(x => x.iface === name);
@@ -635,7 +639,8 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
   if (p.fail === 'noroute') return text(['ping: connect: Network is unreachable']);
   const head = `PING ${target} (${dst})${iface ? ` from ${p.source} ${iface}:` : ''} 56(84) bytes of data.`;
   const tail = (got: number) => ['', `--- ${target} ping statistics ---`, `3 packets transmitted, ${got} received, ${got ? 0 : 100}% packet loss, time 2003ms`];
-  if (p.replied) return text([head, ...[0, 1, 2].map(i => `64 bytes from ${dst}: icmp_seq=${i + 1} ttl=${64 - Math.max(0, p.hops.length - 1)} time=${ms(p.hops.length, i)} ms`), ...tail(3)]);
+  if (p.replied) return {observation: {kind: 'reply', dst},
+    out: [head, ...[0, 1, 2].map(i => `64 bytes from ${dst}: icmp_seq=${i + 1} ttl=${64 - Math.max(0, p.hops.length - 1)} time=${ms(p.hops.length, i)} ms`), ...tail(3)]};
   if (p.fail === 'nohost') return text([head, ...[1, 2, 3].map(i => `From ${p.source} icmp_seq=${i} Destination Host Unreachable`), '', `--- ${target} ping statistics ---`, '3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms']);
   const last = p.hops.at(-1);
   return text([head, ...(!p.ok && last ? [1, 2, 3].map(i => `From ${last.ip} icmp_seq=${i} Destination Net Unreachable`) : []), ...tail(0)]);
