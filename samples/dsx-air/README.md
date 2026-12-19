@@ -6,6 +6,8 @@ Both Spectrum-X exports passed offline checks. Live import is on hold until DSX 
 
 [Open the two-rack GB300 lab](https://datahall.qfc.network/?lang=en&lab) and stay on `leaf01`. The browser starts with a configured teaching model. No JSON upload is needed.
 
+Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting, changing exercises or cases, and closing the lab clear all drafts.
+
 Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
 | Action | BGP on swp3 / swp4 | Ping result |
@@ -100,6 +102,8 @@ The first command after `cd` checks both committed files. The second compares a 
 想和别人练同一道题，可以直接打开[第 18 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-18)，也可以在双柜 GB300 示例的 24 道挑战中点击「复制本题链接」。如果浏览器阻止复制，点击按钮下方的链接框即可全选，手动复制。链接只带语言和题号。即使已经修好，打开时仍从原始故障开始，不带命令、配置改动、断链状态或机房布局。自定义网络的挑战仅供本地练习。
 
 修好示例挑战后，点击「复制复盘摘要」，即可分享原始故障原因、BGP 会话、回程路由、ping 往返和本地 AS 号的验证结果，以及同题链接。点击时按当前界面语言生成，不含命令、终端记录或个人机房信息。若浏览器阻止复制，点击文本框即可全选，手动复制。想让对方独立排查时，只需点击「复制本题链接」。
+
+**终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习、换题或关闭窗口时，所有草稿都会清空。
 
 **免账号练习**　[打开两柜 GB300 练习环境](https://datahall.qfc.network/?lang=zh&lab)，在 `leaf01` 上分别运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。每一步都重新运行这两条命令。
 

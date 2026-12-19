@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (terminal drafts per device)
+## Now (return to unfinished work)
 
-Keep unfinished commands on each device while learners switch terminals or run diagnostic checks. Restore the draft when they return. Clear drafts on restart, case change or close and keep them out of links and debriefs.
+List devices with unfinished commands or staged configuration changes in the practice lab. Distinguish the two states and let learners select a device to resume work in its terminal. Show only device names and status in the list.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Keep unfinished commands on each device while learners switch terminals or run d
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Terminal drafts per device](../samples/dsx-air/#practice-without-an-account). Switching devices, running checks and browsing history preserve unfinished input. Drafts stay out of links and debriefs and clear on restart, case change or close (2026-12-19).
 - ✅ [Optional troubleshooting hints](https://datahall.qfc.network/?lang=en&lab=challenge). First identify the switch and fields to inspect, then interpret the current output. Hints start closed, omit repair commands and reset on restart or case change (2026-12-19).
 - ✅ [Troubleshooting debrief](../samples/dsx-air/#random-fault-challenge). After a two-rack GB300 challenge passes, copy the original cause, four verification results and the case link in the current UI language. The text excludes commands, terminal history and personal hall details (2026-12-19).
 - ✅ [Repeatable challenge links](https://datahall.qfc.network/?lang=en&lab=case-v1-18). The two-rack GB300 starter has 24 numbered cases. **Copy case link** shares only the language and case number. Everyone starts with the original fault and keeps their own hall (2026-12-19).
