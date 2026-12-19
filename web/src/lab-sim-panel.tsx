@@ -60,7 +60,7 @@ function ExerciseHints({target, checks, inspect}: {
             {hints.explain}
             {hints.probes && <div className="row">
               {hints.probes.map(({node, command, label}) =>
-                <button key={node} type="button" onClick={() => inspect(node, command)}>{label}</button>)}
+                <button key={node + ' ' + command} type="button" onClick={() => inspect(node, command)}>{label}</button>)}
             </div>}
           </>}
         </div>
