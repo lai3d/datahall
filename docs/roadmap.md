@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (start a guided forward route exercise)
+## Now (diagnose a disabled uplink)
 
-Add a guided exercise with a direct link. Start with BGP established and a working return route, but the spine is not advertising its loopback prefix. Let learners check the forward path, restore connected route redistribution on the spine and verify ping. Preserve the numbers and original faults of all 24 challenge cases.
+Add a guided exercise with a direct link. Keep both BGP neighbors configured and the cable connected. Disable only the spine port on the first uplink. Let learners compare the administrative and operational states at both ends, distinguish a disabled port from a disconnected cable, re-enable the port and verify BGP and ping. Preserve the numbers and original faults of all 24 challenge cases.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Add a guided exercise with a direct link. Start with BGP established and a worki
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Missing forward route](https://datahall.qfc.network/?lang=en&lab=forward-route). With BGP and the return route working, inspect the leaf’s forward route and the spine’s loopback, preview and restore connected redistribution on the spine, then verify ping (2026-12-19).
 - ✅ [Check the forward path](../samples/dsx-air/#practice-without-an-account). When the session and return route are up but ping fails, use **How to read the output** to look up the planned spine /32 on the leaf and inspect the actual loopback on the spine (2026-12-19).
 - ✅ [EVPN over VXLAN exercise](https://datahall.qfc.network/?lang=en&lab=evpn). Two hosts share a subnet through one layer-2 VNI on top of the BGP fabric. Configure access VLANs, the VNI mapping, the tunnel source and the EVPN address family, and inspect VNIs, the MAC table and EVPN routes. The back-end itself stays routed. The overlay exists for practice only (2026-12-19).
 - ✅ [Trace a missing return route](../samples/dsx-air/#practice-without-an-account). When the session is established but the spine lacks a return route, compare the leaf loopback address with the planned /32 in the local BGP table to distinguish a missing address from an unadvertised route (2026-12-19).
