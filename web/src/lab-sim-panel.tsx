@@ -8,6 +8,7 @@ import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Pre
 import {mixedDebrief} from './lab-mixed-review.ts';
 import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
 import {firstNetwork, observeFirstWalk, syncFirstWalk, type FirstWalk} from './lab-first-checks.ts';
+import {firstDebrief} from './lab-first-review.ts';
 import {uplinkDebrief} from './lab-uplink-review.ts';
 import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
@@ -228,6 +229,7 @@ const debriefOptions = {
   blind: {...singleDebrief, label: 'simCopyDebrief', hint: 'simBlindLink'},
   round: {...singleDebrief, label: 'simCopyRound', hint: 'simBlindLink'},
   set: {id: 'simMixedDebrief', button: 'simCopyMixed', label: 'simCopyMixed', hint: 'simMixedLink', rows: 10},
+  first: {id: 'simFirstDebrief', button: 'simCopyFirst', label: 'simCopyFirst', hint: 'simFirstSummaryHint', rows: 15},
   uplink: {id: 'simUplinkDebrief', button: 'simCopyUplink', label: 'simCopyUplink', hint: 'simUplinkSummaryHint', rows: 12},
 } as const;
 
@@ -427,6 +429,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
   const summary = mixed && progress && mixedDebrief(mixed, progress);
+  const firstSummary = network && walk && 'step' in walk && firstDebrief(walk, network);
   const uplinkSummary = network && walk && 'rows' in walk && uplinkDebrief(walk, network);
   // Once the solution is visible, even an unanswered round is final for scoring.
   useEffect(() => {
@@ -563,6 +566,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
             {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle}
               inspect={command => { pick('leaf01'); exec(command, 'leaf01'); }} />}
+            {firstSummary && <ShareDebrief kind="first" debrief={firstSummary} />}
             {uplinkSummary && <ShareDebrief kind="uplink" debrief={uplinkSummary} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}

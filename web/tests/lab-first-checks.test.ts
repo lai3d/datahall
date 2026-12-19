@@ -1,5 +1,6 @@
 import {afterEach, expect, it} from 'vitest';
 import {DEFAULT_LANG, setLang} from '../src/i18n.ts';
+import {firstDebrief} from '../src/lab-first-review.ts';
 import {uplinkDebrief} from '../src/lab-uplink-review.ts';
 import {CAT, CABLES} from '../src/catalog.ts';
 import {starterLab} from '../src/lab-export.ts';
@@ -98,7 +99,7 @@ it('retains actual traceroute hops and the installed alternatives at each probe 
   const repeat = inspect(after, single, NEIGHBORS);
   const restore = inspect(repeat, single, FIRST_PING);
   const done = syncFirstWalk(restore, read());
-  expect(done).toEqual({...after, step: 'done'});
+  expect(done).toEqual({...after, step: 'done', afterChecks: {primaryUp: false, backupUp: true, replied: true}});
   expect(inspect(done, START)).toBe(done);
   expect(syncFirstWalk(repeat, read())).toEqual(before);
   expect(syncFirstWalk(restore, read(cut('spine01', 'spine02')))).toEqual({step: 'neighbors'});
@@ -112,13 +113,69 @@ it('records only successful leaf01 to leaf02 probes in the active phase and neve
   expect(inspect(walk, cut('spine02'))).toBe(walk);
   expect(inspect({step: 'neighbors'}, single)).toEqual({step: 'neighbors'});
   const cutStep = inspect(walk, START, FIRST_PING);
-  expect(cutStep).toEqual({step: 'cut'});
+  expect(cutStep).toEqual({step: 'cut', beforeChecks: {primaryUp: true, backupUp: true, replied: true}});
   const onlyAfter = inspect(syncFirstWalk(cutStep, read(single)), single);
   expect(onlyAfter.before).toBeUndefined();
   expect(onlyAfter.after?.peers).toEqual(['spine02']);
   const early = inspect({step: 'neighbors'}, START);
   expect(early.before).toBeDefined();
   expect(syncFirstWalk(early, read(single))).toEqual({step: 'neighbors'});
+});
+
+function firstRound(before: boolean, after: boolean){
+  let walk = inspect({step: 'neighbors'}, START, NEIGHBORS);
+  if (before) walk = inspect(walk, START);
+  walk = inspect(walk, START, FIRST_PING);
+  walk = syncFirstWalk(walk, read(single));
+  walk = inspect(walk, single, NEIGHBORS);
+  walk = inspect(walk, single, FIRST_PING);
+  if (after) walk = inspect(walk, single, 'traceroute 10.255.1.2');
+  return walk;
+}
+
+it.each(['en', 'zh'])('copies only observed paths and verified first checks in %s', lang => {
+  setLang(lang);
+  const zh = lang === 'zh';
+  const href = 'https://user:secret@example.test/editor/?campaign=private&lab=dual-uplink#layout=private';
+  const passed = zh ? '通' : 'passed';
+  const both = 'BGP swp3 established | BGP swp4 established | ping · ' + passed;
+  const one = 'BGP swp3 idle | BGP swp4 established | ping · ' + passed;
+  const skipped = zh ? 'traceroute · 已跳过' : 'traceroute · Skipped';
+  const peers = zh ? '路由表中的下一跳' : 'Routing table next hops';
+  for (const before of [true, false]) for (const after of [true, false]){
+    const restore = firstRound(before, after);
+    expect(firstDebrief(restore, read(single))).toBeUndefined();
+    const done = syncFirstWalk(restore, read());
+    const text = firstDebrief(done, read())!(href);
+    const [title, initial, cut, recovery, link] = text.split('\n\n');
+    expect(title).toContain(zh ? '首次网络检查' : 'First network checks');
+    expect(title).toContain('leaf01 → leaf02 · 10.255.1.2/32');
+    expect(initial.split('\n')).toEqual([zh ? '断链前' : 'Before the cut', both, ...(before
+      ? ['traceroute · leaf01 → spine01 (10.255.2.1) → leaf02 (10.255.1.2)', peers + ' · spine01, spine02'] : [skipped])]);
+    expect(cut.split('\n')).toEqual([zh ? '断链后' : 'After the cut', one, ...(after
+      ? ['traceroute · leaf01 → spine02 (10.255.2.2) → leaf02 (10.255.1.2)', peers + ' · spine02'] : [skipped])]);
+    expect(recovery).toContain(zh ? '自动检查' : 'automatic check');
+    expect(recovery).toContain(both);
+    expect(recovery).not.toContain('traceroute');
+    expect(link.split('\n').at(-1)).toBe(`https://example.test/editor/?lang=${lang}&lab=first-checks`);
+    expect(text).not.toMatch(/private|secret|campaign|layout|dual-uplink|nv show/);
+    expect(firstDebrief(done, read(single))).toBeUndefined();
+    expect(syncFirstWalk(done, read(single))).toEqual({step: 'neighbors'});
+  }
+});
+
+it('requires complete evidence and discards traces from an interrupted cut', () => {
+  expect(firstDebrief({step: 'done'}, read())).toBeUndefined();
+  const before = inspect(inspect({step: 'neighbors'}, START, NEIGHBORS), START, FIRST_PING);
+  const early = inspect(syncFirstWalk(before, read(single)), single);
+  expect(early.after).toBeDefined();
+  const reset = syncFirstWalk(early, read());
+  expect(reset).toEqual(before);
+  const retry = inspect(syncFirstWalk(reset, read(single)), single, NEIGHBORS);
+  const done = syncFirstWalk(inspect(retry, single, FIRST_PING), read());
+  const text = firstDebrief(done, read())!('https://example.test/');
+  expect(text.match(/traceroute · Skipped/g)).toHaveLength(2);
+  expect(text).not.toContain('10.255.2.2');
 });
 
 const isolated = cut('spine01', 'spine02');

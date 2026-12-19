@@ -35,6 +35,8 @@ The recipient starts at the first step, even if you copied the link during the q
 
 **Optional path comparison.** After each successful ping, before you change the cable, click `traceroute leaf02` or run it on `leaf01`. The first trace goes through `spine01`, even though the routing table also lists `spine02`. With the link down, the trace goes through `spine02` and the table lists only that next hop. Each trace shows one probe. Compare the next hops saved alongside it to check for alternatives. You can skip either trace and still finish all six steps.
 
+**Copy first checks summary** becomes available after you reconnect the uplink and both paths recover. It includes the two rounds of BGP and ping checks, the automatic recovery check and a link to start over. Each recorded trace includes the hops and the routing table next hops at probe time. A skipped trace is marked **Skipped**. The summary omits the hall layout and terminal contents. If clipboard access is blocked, select the text below the button to copy it manually.
+
 Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or changing exercises clears the guide and your edits.
 
 ### Dual uplink outage drill
@@ -271,6 +273,8 @@ The first command after `cd` checks both committed files. The second compares a 
 3. 恢复这条上联。引导会核对两条路径和 ping 往返是否恢复。仅凭 ping 成功，无法判断是否还有备用路径。
 
 **可选的路径对比**　每次 ping 成功后，先点击 `traceroute leaf02` 或在 `leaf01` 输入这条命令，再断开或恢复上联。断链前，探测经过 `spine01`，路由表里还列有 `spine02`。断链后，探测经过 `spine02`，路由表里也只剩这一个下一跳。每次探测只能看到本次经过的路径，可对照旁边记录的路由表下一跳判断是否还有其他选择。跳过任一次探测都能完成六步引导。
+
+**复制首次检查复盘**　接回上联并确认两条路径都恢复后，点击「复制首次检查复盘」。摘要列出断链前后的 BGP 和 ping 结果、恢复后的自动检查结果及从头开始的练习链接。已执行的 traceroute 会列出跳点和探测时的路由表下一跳，跳过的探测标为「已跳过」。摘要不含机房设计和终端内容。浏览器限制剪贴板访问时，可选中按钮下方的文本手动复制。
 
 关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或切换练习会清空引导进度和改动。
 
