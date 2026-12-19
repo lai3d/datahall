@@ -6,7 +6,7 @@ import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview} from './lab-review.ts';
-import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, type TerminalInput} from './lab-terminal.ts';
+import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
 import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
@@ -231,7 +231,15 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
       ...(other('leaf') ? [`ping ${other('leaf')!.name}`] : [])];
 
   const up = Object.values(net.sessions).flat().filter(s => s.up).length;
-  const pending = Object.keys(sim.pending);
+  const unfinished = unfinishedDevices(sim.names, inputs, sim.pending);
+  const stagedCount = Object.keys(sim.pending).length;
+  function resume(name: string){
+    // A draft shortcut returns directly to the unfinished line, even while browsing history.
+    // Ordinary topology navigation still preserves the history cursor.
+    const saved = inputs[name];
+    if (saved?.recall && saved.draft.trim()) setDraft(name, saved.draft);
+    pick(name);
+  }
 
   return (
     <dialog ref={dialog} id="sim" className="sim" aria-labelledby="simTitle" data-node={node} data-starter={!!starter} data-links-down={cut}
@@ -262,7 +270,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
-              hasDraft={!!inputs[exercise.a.node]?.draft}
+              hasDraft={!!inputs[exercise.a.node]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {mode === 'empty' && <p id="simGoal" role="status">{tr('simBuildHint',
@@ -304,8 +312,17 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
           </div>
         </div>
         <div className="sim-term">
-          <div className="sim-pending" role="status">
-            <span id="simPending">{pending.length ? tr('simPending', {names: pending.join(', ')}) : tr(challenge ? 'simChallengeStage' : 'simStageHint')}</span>
+          <div className="sim-pending">
+            <div role="status">{stagedCount ? tr('simPending', {n: stagedCount}) : tr(challenge ? 'simChallengeStage' : 'simStageHint')}</div>
+            {unfinished.length > 0 && <div id="simPending" role="group" aria-labelledby="simResume">
+              <strong id="simResume">{tr('simResume')}</strong>
+              {unfinished.map(({name, draft, staged}) =>
+                <button key={name} type="button" data-resume={name} aria-current={node === name || undefined} onClick={() => resume(name)}>
+                  <strong>{name}</strong>
+                  {draft && <span className="sim-draft">{tr('simDraft')}</span>}
+                  {staged && <span className="sim-staged">{tr('simStagedConfig')}</span>}
+                </button>)}
+            </div>}
             {sim.pending[node] && <div className="row">
               {['nv config diff', 'nv config apply'].map(cmd =>
                 <button type="button" key={cmd} onClick={() => { exec(cmd); input.current?.focus(); }}>{cmd}</button>)}
