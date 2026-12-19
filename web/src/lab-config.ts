@@ -7,7 +7,7 @@ import type {SimDevice} from './lab-sim.ts';
 
 const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
 type Fault = typeof FAULTS[number];
-export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | 'disabled-uplink' | 'missing-peer' | Fault | 'challenge';
+export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | 'disabled-uplink' | 'missing-peer' | 'missing-local-as' | Fault | 'challenge';
 export interface Challenge {fault: Fault; target: LabLink}
 
 // Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
@@ -59,7 +59,7 @@ export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
   return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
-    || param === 'forward-route' || param === 'disabled-uplink' || param === 'missing-peer'
+    || param === 'forward-route' || param === 'disabled-uplink' || param === 'missing-peer' || param === 'missing-local-as'
     || param === 'empty' || param === 'roce' || param === 'evpn' ? param : 'ready';
 }
 
@@ -76,6 +76,10 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, '
   if (mode === 'roce') return roceStart(lab, node);
   if (mode === 'evpn') return evpnStart(lab, node, variant);
   if (!target) return reference;
+
+  if (mode === 'missing-local-as'){
+    return node === target.b.node ? reference.filter(line => !line.startsWith('nv set router bgp autonomous-system ')) : reference;
+  }
 
   // An unnumbered uplink has a separate interface command and BGP neighbor.
   if (mode === 'disabled-uplink'){

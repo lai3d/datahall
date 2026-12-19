@@ -190,6 +190,66 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 });
 
 for (const lang of ['en', 'zh']){
+  test(`missing local AS exercise grades every planned spine session in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=missing-local-as`);
+    const mode = page.locator('#simMode'), checks = page.locator('#simChecks button'), goal = page.locator('#simGoal');
+    const input = page.locator('#simInput'), log = page.locator('#simOut'), sessions = page.locator('#simSpineSessions');
+    const cable = page.locator('[data-link="leaf04:swp3"]'), preview = page.locator('#simPreviewSpine td');
+    await expect(mode).toHaveValue('missing-local-as');
+    await expect(goal).toContainText('Waiting for peer');
+    await expect(checks.nth(2)).toHaveText('BGP · spine01 swp1 · idle');
+    await expect(checks.nth(3)).toHaveText('spine01 · AS ' + (zh ? '未配置' : 'Not set'));
+    await expect(sessions).toContainText('0/4');
+    await input.fill('leaf draft');
+    await checks.first().click();
+    await expect(log).toContainText(/last-reset-reason +Waiting for peer/);
+    await checks.nth(2).click();
+    await expect(log).toContainText(/last-reset-reason +No local AS/);
+    await checks.nth(3).click();
+    await expect(log).toContainText('nv show router bgp');
+    await sessions.click();
+    await expect(log).toContainText(/swp4 +65104 +idle/);
+    await checks.first().click();
+    await expect(input).toHaveValue('leaf draft');
+    await page.locator('#sim details summary').click();
+    await page.locator('#simFill').click();
+    await expect(page.locator('#sim')).toHaveAttribute('data-node', 'spine01');
+    await expect(input).toHaveValue('nv set router bgp autonomous-system 65200');
+    await input.press('Enter');
+    await page.locator('#simPreviewSessions').click();
+    await expect(preview).toHaveText(['0/4', '4/4']);
+    await expect(page.locator('[data-session-change="up"]')).toHaveCount(4);
+    await expect(sessions).toContainText('0/4');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await cable.press('Enter');
+    await expect(preview).toHaveText(['0/4', '3/4']);
+    await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+    await expect(sessions).toContainText('3/4');
+    await expect(checks.last()).toHaveAttribute('data-ok', 'true');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    const down = page.locator('#simDownPeers button');
+    await expect(down).toHaveText(['spine01 swp4 ↔ leaf04 swp3']);
+    await down.click();
+    await expect(log).toContainText(/last-reset-reason +Interface down/);
+    await cable.press('Enter');
+    await expect(down).toHaveCount(0);
+    await expect(goal).toHaveAttribute('data-complete', 'true');
+    await expect(sessions).toContainText('4/4');
+    await checks.last().click();
+    await expect(log).toContainText('3 received');
+    await expect(input).toHaveValue('leaf draft');
+    await page.locator('#simRestart').click();
+    await expect(sessions).toContainText('0/4');
+    await mode.selectOption('missing-peer');
+    await expect(sessions).toHaveCount(0);
+    await expect(checks.nth(2)).toHaveText('BGP · spine01 swp1 · ' + (zh ? '缺失' : 'missing'));
+    await mode.selectOption('missing-local-as');
+    expect(new URL(page.url()).searchParams.get('lab')).toBe('missing-local-as');
+    await expect(sessions).toContainText('0/4');
+    expect(errors).toEqual([]);
+  });
+
   test(`guided missing peer exercise compares both neighbors and local AS numbers in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=missing-peer`);
