@@ -416,6 +416,9 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simDebriefText{resize:vertical;font:inherit}
 #simCaseUrl,#simDebriefText{display:block;width:100%;margin-top:6px;padding:5px 7px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px}
 #simInvalidCase{color:var(--bad)}
+#simHints button.link{padding:4px 0;margin-top:4px}
+#simHintSteps{border-left:3px solid var(--net);padding-left:9px}
+#simHintReading{margin-top:2px}
 #simReview{border-left:3px solid var(--ok);padding-left:9px}
 #simNext{background:var(--net);border-color:var(--net);color:var(--panel)}
 #simChecks button{font-variant-numeric:tabular-nums}
