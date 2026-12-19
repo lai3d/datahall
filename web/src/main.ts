@@ -722,6 +722,21 @@ async function saveImage(){
   }
 }
 
+// ---------- practice lab ----------
+// ?lab opens the practice lab on the starter plan when the page loads, so the lab has a link of its own.
+// Closing it drops the parameter: a reload should then show the hall
+const LAB_PARAM = 'lab';
+function closePractice(){
+  state.ui.practice = false;
+  const url = new URL(location.href);
+  if (url.searchParams.has(LAB_PARAM)){
+    url.searchParams.delete(LAB_PARAM);
+    history.replaceState(history.state, '', url);
+  }
+  notify();
+}
+state.ui.practice = new URLSearchParams(location.search).has(LAB_PARAM);
+
 // ---------- language ----------
 // English by default; the choice is stored in localStorage. ?lang=zh selects directly (not written into the share link hash)
 const LANG_KEY = 'datahall.lang';
@@ -830,6 +845,8 @@ const actions: Actions = {
   generateGoal,
   openMethod: section => { state.ui.method = section; notify(); },
   closeMethod: () => { state.ui.method = null; notify(); },
+  openPractice: () => { state.ui.practice = true; notify(); },
+  closePractice,
   setItemPhase,
   setFeedChoice,
   toggleAssignMode,

@@ -1,0 +1,115 @@
+// The in-browser practice lab: topology, terminal and link failures, through the real panel
+import {expect, test} from '@playwright/test';
+import {openApp, openMode} from './helpers.ts';
+
+const HALL = '#layout=4,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,cdu:8.5,rpp:9.5,@f:1_rail_sx';
+
+test('practice lab: read-only commands answer from the fabric, and a cut link shows in the neighbors', async ({page}) => {
+  const errors = await openApp(page, `/?lang=en${HALL}`);
+  await openMode(page, 'design');
+  await expect(page.locator('#sim')).toHaveCount(0);
+  await page.locator('#simOpen').click();
+  const sim = page.locator('#sim'), log = page.locator('#simOut'), input = page.locator('#simInput');
+  await expect(sim).toBeVisible();
+  await expect(page.locator('#simTitle')).toHaveText('Practice lab: datahall-gb300-plane1');
+  // Four leaves, two spines and two hosts; every leaf–spine link carries a session at both ends
+  await expect(page.locator('[data-sim-node]')).toHaveCount(8);
+  await expect(page.locator('[data-link]')).toHaveCount(16);
+  await expect(sim).toHaveAttribute('data-sessions', '16');
+  await expect(sim).toHaveAttribute('data-node', 'leaf01');
+  await expect(page.locator('#simPrompt')).toHaveText('cumulus@leaf01:mgmt:~$');
+  await expect(log).toContainText('Connected to leaf01');
+
+  await input.fill('nv show vrf default router bgp neighbor');
+  await input.press('Enter');
+  await expect(log).toContainText(/swp3 +65200 +established/);
+  // Tab completes a shortened keyword, and the up arrow brings a command back
+  await input.fill('nv sh');
+  await input.press('Tab');
+  await expect(input).toHaveValue('nv show ');
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('nv show vrf default router bgp neighbor');
+  await input.fill('nv set interface swp9');
+  await input.press('Enter');
+  await expect(log).toContainText('the configuration is read-only here');
+  await page.locator('#simTry button', {hasText: 'ping leaf02'}).click();
+  await expect(log).toContainText('3 packets transmitted, 3 received, 0% packet loss');
+
+  // Disconnect leaf01's first uplink from the keyboard: one link, two sessions
+  const uplink = page.locator('[data-link="leaf01:swp3"]');
+  await uplink.focus();
+  await page.keyboard.press('Enter');
+  await expect(uplink).toHaveAttribute('data-down', 'true');
+  await expect(sim).toHaveAttribute('data-sessions', '14');
+  await expect(page.locator('#simCut')).toHaveText('1 link disconnected.');
+  await input.fill('nv show vrf default router bgp neighbor');
+  await input.press('Enter');
+  await expect(log).toContainText(/swp3 +65200 +idle/);
+
+  // Each device keeps its own terminal
+  await page.locator('[data-sim-node="r04c01n1"]').click();
+  await expect(sim).toHaveAttribute('data-node', 'r04c01n1');
+  await expect(page.locator('#simPrompt')).toHaveText('ubuntu@r04c01n1:~$');
+  await expect(log).not.toContainText('swp3');
+  await expect(input).toBeFocused();
+  await input.fill('ip route');
+  await input.press('Enter');
+  await expect(log).toContainText('10.255.0.0/16 via 10.1.0.0 dev eth1 proto static metric 101');
+  await page.locator('[data-sim-node="leaf01"]').click();
+  await expect(log).toContainText(/swp3 +65200 +idle/);
+
+  await page.locator('#simReconnect').click();
+  await expect(sim).toHaveAttribute('data-sessions', '16');
+  await expect(page.locator('#simReconnect')).toBeDisabled();
+
+  // Closing discards the session and leaves the hall alone
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sim')).toHaveCount(0);
+  expect(page.url()).toContain('@f:1_rail_sx');
+  await page.locator('#simOpen').click();
+  await expect(log).toContainText('Connected to leaf01');
+  await expect(log).not.toContainText('swp3');
+  expect(errors).toEqual([]);
+});
+
+test('practice lab in Chinese keeps device output in English and its own messages translated', async ({page}) => {
+  const errors = await openApp(page, `/?lang=zh${HALL}`);
+  await openMode(page, 'design');
+  await page.locator('#simOpen').click();
+  await expect(page.locator('#simTitle')).toHaveText('练习环境：datahall-gb300-plane1');
+  const input = page.locator('#simInput'), log = page.locator('#simOut');
+  await input.fill('nv show interface');
+  await input.press('Enter');
+  await expect(log).toContainText('Admin Status');
+  await input.fill('vtysh');
+  await input.press('Enter');
+  await expect(log).toContainText('练习环境：这里不支持“vtysh”');
+  expect(errors).toEqual([]);
+});
+
+test('practice lab opens from the header and from ?lab without a Spectrum-X hall', async ({page}) => {
+  const errors = await openApp(page);
+  await page.locator('#practiceOpen').click();
+  const sim = page.locator('#sim');
+  await expect(sim).toHaveAttribute('data-starter', 'true');
+  await expect(sim).toHaveAttribute('data-sessions', '16');
+  await expect(sim).toContainText('This is the reference plan for two GB300 racks.');
+  await page.locator('#simInput').fill('hostname');
+  await page.locator('#simInput').press('Enter');
+  await expect(page.locator('#simOut')).toContainText('leaf01');
+  await page.locator('#simClose').click();
+  await expect(sim).toHaveCount(0);
+
+  // The link form: open on load, and gone from the address once closed, with the hall untouched
+  await page.goto('/?lang=en&lab');
+  await expect(page.locator('#sim')).toBeVisible();
+  // The dialog can open before the 3D scene is up; the hall's link is written once it is
+  await page.waitForFunction(() => !!window.__datahall && location.hash.startsWith('#layout='));
+  const hash = new URL(page.url()).hash;
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sim')).toHaveCount(0);
+  expect(new URL(page.url()).search).toBe('?lang=en');
+  expect(new URL(page.url()).hash).toBe(hash);
+  expect(hash).toContain('gb200:4.3');
+  expect(errors).toEqual([]);
+});

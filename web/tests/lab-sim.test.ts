@@ -1,0 +1,171 @@
+import {describe, expect, it} from 'vitest';
+import {CABLES, CAT} from '../src/catalog.ts';
+import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
+import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
+import {buildSim, complete, HELP, ping, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
+import type {Item} from '../src/types.ts';
+
+const row = (type: string, z: number, n: number): Item[] => Array.from({length: n}, (_, i) => ({type, x: i, z}));
+const lab = (racks: number, options = {}): Lab => {
+  const f = hallFabric([...row('gb300', 2, racks), ...row('sx', 4, 11)], CAT, CABLES, {...DEFAULT_FABRIC, network: 'spectrumx'});
+  const built = buildLab(f.planes[0]!, f.modeled[0]!.rails, {...DEFAULT_LAB, ...options});
+  if (typeof built === 'string') throw new Error(built);
+  return built;
+};
+// Two racks: four leaves (one per rail), two spines, one host per rack with a NIC on every rail
+const L = lab(2), sim = buildSim(L);
+const link = (a: string, b: string) => L.links.findIndex(l => l.a.node === a && l.b.node === b);
+const cut = (...pairs: [string, string][]): SimState => ({links: Object.fromEntries(pairs.map(([a, b], i) => [link(a, b), {down: true, at: 650 + i}]))});
+const out = (node: string, line: string, state = START) => run(sim, solve(sim, state), node, line, 700);
+const lines = (node: string, line: string, state = START) => out(node, line, state).out.join('\n');
+
+describe('fabric state follows the configuration and the links', () => {
+  it('brings up every session and learns every prefix on a healthy fabric', () => {
+    const net = solve(sim, START);
+    expect(Object.values(net.sessions).flat().filter(s => s.up)).toHaveLength(16);
+    // A leaf reaches another leaf through both spines, and the spines directly
+    const rib = net.rib.leaf01!;
+    expect(rib.find(r => r.prefix === '10.255.1.2/32')!.hops.map(h => h.iface)).toEqual(['swp3', 'swp4']);
+    expect(rib.find(r => r.prefix === '10.255.2.1/32')!.hops.map(h => h.iface)).toEqual(['swp3']);
+    expect(rib.filter(r => r.proto === 'connected').map(r => r.prefix)).toEqual(['10.1.0.0/31', '10.1.0.8/31', '10.255.1.1/32']);
+    expect(net.bgp.leaf01!.get('10.255.1.2/32')!.map(p => [p.iface, p.asPath.join(' '), p.best, p.multipath])).toEqual([
+      ['swp3', '65200 65102', true, true], ['swp4', '65200 65102', false, true]]);
+    // The spines share one AS, so a spine rejects the other's routes and cannot reach it
+    expect(net.rib.spine01!.some(r => r.prefix === '10.255.2.2/32')).toBe(false);
+    expect(lines('spine01', 'ping spine02')).toBe('ping: connect: Network is unreachable');
+  });
+
+  it('counts advertised prefixes the way the session table shows them', () => {
+    const s = solve(sim, START).sessions.leaf01!;
+    // A leaf sends its loopback and two host subnets; a spine holds 13 prefixes, 3 of them learned from this leaf
+    expect(s.map(x => [x.iface, x.peer, x.peerAs, x.sent, x.received])).toEqual([['swp3', 'spine01', 65200, 3, 10], ['swp4', 'spine02', 65200, 3, 10]]);
+  });
+
+  it('lets every host address reach every other, on every rail', () => {
+    const net = solve(sim, START), hosts = L.nodes.filter(n => n.role === 'host').map(n => sim.devices[n.name]!);
+    for (const from of hosts) for (const to of hosts) for (const port of from.ports) for (const list of Object.values(to.addresses)){
+      const p = ping(sim, net, from.name, list[0]!.split('/')[0]!, port.name);
+      expect(p.replied, `${from.name} ${port.name} → ${list[0]}`).toBe(true);
+    }
+  });
+
+  it('takes a session down with its link and keeps forwarding over the other spine', () => {
+    const state = cut(['leaf01', 'spine01']), net = solve(sim, state);
+    expect(net.sessions.leaf01!.map(s => [s.iface, s.up, s.reason])).toEqual([['swp3', false, 'Interface down'], ['swp4', true, '']]);
+    expect(net.sessions.spine01!.find(s => s.peer === 'leaf01')).toMatchObject({up: false, since: 650});
+    expect(net.rib.leaf01!.find(r => r.prefix === '10.255.1.2/32')!.hops.map(h => h.iface)).toEqual(['swp4']);
+    // spine01 no longer hears leaf01, and cannot learn its prefixes from spine02's AS either
+    expect(net.rib.spine01!.some(r => r.prefix === '10.255.1.1/32')).toBe(false);
+    expect(lines('leaf01', 'ping leaf02', state)).toContain('3 packets transmitted, 3 received, 0% packet loss');
+    expect(lines('leaf01', 'nv show vrf default router bgp neighbor', state)).toMatch(/swp3 +65200 +idle +0:00:50/);
+    expect(lines('spine01', 'nv show vrf default router bgp neighbor swp1', state)).toMatch(/last-reset-reason +Interface down/);
+  });
+
+  it('isolates a leaf that loses both uplinks and fails a host over to another rail', () => {
+    const state = cut(['leaf01', 'spine01'], ['leaf01', 'spine02'], ['leaf01', 'r03c01n1']), net = solve(sim, state);
+    expect(net.rib.leaf01!.map(r => r.prefix)).toEqual(['10.1.0.8/31', '10.255.1.1/32']);
+    expect(lines('leaf02', 'ping leaf01', state)).toBe('ping: connect: Network is unreachable');
+    // The host's first rail is gone, so its lowest remaining metric is the second rail
+    expect(lines('r03c01n1', 'ip route', state).split('\n')[0]).toBe('10.1.0.0/16 via 10.1.0.2 dev eth2 proto static metric 102');
+    expect(trace(sim, net, 'r03c01n1', '10.255.1.3').hops.map(h => h.node)).toEqual(['leaf02', 'spine01', 'leaf03']);
+    // The other rack's first-rail address sits behind the isolated leaf
+    expect(lines('r03c01n1', 'ping r03c02n1', state)).toContain('From 10.1.0.2 icmp_seq=1 Destination Net Unreachable');
+    expect(lines('r03c01n1', 'ping 10.1.0.11', state)).toContain('3 received');
+  });
+
+  it('converges on the eight-rack plan with every leaf loopback reachable from every leaf', () => {
+    const big = lab(8), s = buildSim(big), net = solve(s, START);
+    const leaves = big.nodes.filter(n => n.role === 'leaf'), spines = big.nodes.filter(n => n.role === 'spine');
+    expect([leaves.length, spines.length]).toEqual([16, 6]);
+    expect(Object.values(net.sessions).flat().every(x => x.up)).toBe(true);
+    for (const a of leaves) for (const b of leaves) if (a !== b){
+      expect(net.rib[a.name]!.find(r => r.prefix === `${b.loopback}/32`)!.hops).toHaveLength(spines.length);
+      expect(ping(s, net, a.name, b.loopback!).replied).toBe(true);
+    }
+  });
+});
+
+describe('commands', () => {
+  it('prints tables whose header, rule and rows share their columns', () => {
+    for (const cmd of ['nv show interface', 'nv show vrf default router bgp neighbor', 'nv show vrf default router rib ipv4 route', 'nv show vrf default router bgp address-family ipv4-unicast route']){
+      const o = out('leaf01', cmd).out, rule = o.findIndex(l => /^-+( +-+)+$/.test(l));
+      expect(rule, cmd).toBeGreaterThan(0);
+      const starts = [...o[rule]!.matchAll(/-+/g)].map(m => m.index);
+      for (const l of [o[rule - 1]!, ...o.slice(rule + 1)]) for (const at of starts.slice(1)) if (l.length > at) expect(l[at - 1], `${cmd}: ${l}`).toBe(' ');
+    }
+    expect(lines('leaf01', 'nv show interface')).toMatch(/swp3 +up +up +1G +9216 +swp +spine01 +swp1/);
+    expect(lines('leaf01', 'nv show vrf default router rib ipv4 route 10.255.1.2/32')).toMatch(/1 +bgp +254 +\d+ +20 +0 +fe80::\S+ +swp3 +1 +iA\n +fe80::\S+ +swp4/);
+    expect(lines('leaf01', 'nv show router bgp')).toMatch(/autonomous-system +65101 +65101/);
+    expect(lines('leaf01', 'nv show system')).toMatch(/product-release +5\.16\.1/);
+  });
+
+  it('shows the applied configuration as the commands that built it', () => {
+    expect(out('leaf01', 'nv config show -o commands').out).toEqual(L.commands.leaf01);
+    expect(out('leaf01', `cat /home/cumulus/datahall/fabric.txt`).out).toEqual(L.commands.leaf01);
+    expect(out('leaf01', 'cat datahall/roce-practice.txt').out).toEqual(L.practice.leaf01);
+    const yaml = lines('leaf01', 'nv config show');
+    expect(yaml).toContain('        autonomous-system: 65101');
+    expect(yaml).toContain('              swp3:\n                remote-as: external');
+    expect(lines('r03c01n1', 'cat /etc/netplan/60-datahall.yaml')).toBe(L.netplan.r03c01n1!.trimEnd());
+  });
+
+  it('accepts shortened keywords and sudo, and names what it does not do', () => {
+    expect(out('leaf01', 'nv sh int swp1 ip addr').out).toEqual(['-----------', '10.1.0.0/31']);
+    expect(out('leaf01', 'sudo nv show interface lo ip address').out).toEqual(['-------------', '10.255.1.1/32', '127.0.0.1/8']);
+    expect(out('leaf01', 'nv s')).toMatchObject({out: ['Error: Ambiguous Command:', '  show', '  set'], note: {key: 'ambiguous'}});
+    expect(out('leaf01', 'nv set interface swp9 ip address 10.0.0.1/31').note).toEqual({key: 'readOnly', arg: 'nv set interface swp9 ip address 10.0.0.1/31'});
+    expect(out('leaf01', 'nv config apply -y').note!.key).toBe('readOnly');
+    expect(out('leaf01', 'nv show interface swp99').note).toEqual({key: 'noInterface', arg: 'swp99'});
+    expect(out('leaf01', 'nv show vrf default router bgp neighbor swp1').note!.key).toBe('noNeighbor');
+    expect(out('leaf01', 'nv show vrf default router rib ipv4 route 10.9.9.9/32').note!.key).toBe('noRoute');
+    expect(out('leaf01', 'nv show vrf default router')).toMatchObject({out: ['  bgp', '  rib'], note: {key: 'incomplete'}});
+    expect(out('leaf01', 'nv show interface -o json').note!.key).toBe('unsupported');
+    expect(out('leaf01', 'vtysh').note).toEqual({key: 'unsupported', arg: 'vtysh'});
+    expect(out('leaf01', 'ping nowhere').note).toEqual({key: 'noHost', arg: 'nowhere'});
+    expect(out('leaf01', 'cat /etc/shadow').note!.key).toBe('noFile');
+    expect(out('r03c01n1', 'nv show interface').out).toEqual(['nv: command not found']);
+    expect(out('leaf01', 'clear')).toEqual({out: [], clear: true});
+    expect(out('leaf01', '   ')).toEqual({out: []});
+    // An inherited property name is not a keyword, a device or a file
+    for (const word of ['constructor', 'toString', '__proto__']){
+      expect(out('leaf01', `nv show ${word}`).note!.key, word).toBe('unsupported');
+      expect(out('leaf01', `ping ${word}`).note!.key, word).toBe('noHost');
+      expect(out('leaf01', `cat ${word}`).note!.key, word).toBe('noFile');
+    }
+  });
+
+  it('answers every command its help lists', () => {
+    const fill = (h: string, host: boolean) => h.replace('<interface>', host ? 'eth1' : 'swp3').replace('<prefix>', '10.255.1.2/32').replace('<address or device>', 'leaf02');
+    for (const [node, list] of [['leaf01', HELP.switch], ['r03c01n1', HELP.host]] as const) for (const h of list){
+      const r = out(node, fill(h, node !== 'leaf01'));
+      expect(r.note, h).toBeUndefined();
+      if (h !== 'clear') expect(r.out.length, h).toBeGreaterThan(0);
+    }
+    expect(out('leaf01', 'help')).toMatchObject({note: {key: 'help'}, out: HELP.switch.map(h => `  ${h}`)});
+  });
+
+  it('pings and traces by address or name', () => {
+    expect(lines('r03c01n1', 'ping -I eth2 10.1.0.11')).toContain('PING 10.1.0.11 (10.1.0.11) from 10.1.0.3 eth2: 56(84) bytes of data.\n64 bytes from 10.1.0.11: icmp_seq=1 ttl=63');
+    expect(out('r03c01n1', 'traceroute 10.1.0.11').out.slice(1).map(l => l.trim().split(/\s+/)[1])).toEqual(['10.1.0.0', '10.255.2.1', '10.255.1.2', '10.1.0.11']);
+    expect(lines('leaf01', 'ping leaf01')).toContain('ttl=64');
+    expect(out('r03c01n1', 'ping -I eth9 leaf01').note).toEqual({key: 'noInterface', arg: 'eth9'});
+  });
+
+  it('completes keywords, interfaces and prefixes', () => {
+    const net = solve(sim, START), c = (node: string, line: string) => complete(sim, net, node, line);
+    expect(c('leaf01', 'nv sh')).toEqual({line: 'nv show ', options: []});
+    expect(c('leaf01', 'nv s')).toEqual({line: 'nv s', options: ['set', 'show']});
+    expect(c('leaf01', 'nv show interface s')).toEqual({line: 'nv show interface swp', options: []});
+    expect(c('leaf01', 'nv show interface swp')).toEqual({line: 'nv show interface swp', options: ['swp1', 'swp2', 'swp3', 'swp4']});
+    expect(c('leaf01', 'nv show vrf default router bgp neighbor swp')).toEqual({line: 'nv show vrf default router bgp neighbor swp', options: ['swp3', 'swp4']});
+    expect(c('leaf01', 'nv show vrf default router rib ipv4 route 10.255.2')).toEqual({line: 'nv show vrf default router rib ipv4 route 10.255.2.', options: []});
+    expect(c('leaf01', 'tr')).toEqual({line: 'traceroute ', options: []});
+    expect(c('r03c01n1', 'n')).toEqual({line: 'n', options: []});
+    expect(c('r03c01n1', 'ping -I eth')).toMatchObject({options: ['eth1', 'eth2', 'eth3', 'eth4']});
+    expect(c('leaf01', 'ping sp')).toEqual({line: 'ping spine0', options: []});
+  });
+
+  it('uses each system’s prompt', () => {
+    expect([prompt(sim.devices.leaf01!), prompt(sim.devices.r03c01n1!)]).toEqual(['cumulus@leaf01:mgmt:~$', 'ubuntu@r03c01n1:~$']);
+  });
+});

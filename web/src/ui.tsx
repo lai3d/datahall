@@ -11,7 +11,9 @@ import type {FabricOptions, HallFabric} from './fabric.ts';
 import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
 import {DesignLinks, type LinkControls} from './fabric-links-panel.tsx';
 import {FabricDrillPanel} from './fabric-drill-panel.tsx';
+import {starterLab} from './lab-export.ts';
 import {LabPanel} from './lab-panel.tsx';
+import {LabSim} from './lab-sim-panel.tsx';
 import {toItems} from './edit.ts';
 import {fmt, MODEL_VERSION, PUE_FACTORS, UTILITY_OPTIONS} from './sim.ts';
 import {compareRacks, hallCells} from './compare.ts';
@@ -83,6 +85,8 @@ export interface Actions {
   exitScenario(): void;
   openMethod(section: MethodSection): void;
   closeMethod(): void;
+  openPractice(): void;
+  closePractice(): void;
   setItemPhase(key: string, phase: number): void;
   setFeedChoice(key: string, field: FeedField, value: string): void;
   toggleAssignMode(key: string): void;
@@ -140,6 +144,7 @@ function App({stage}: {stage: HTMLElement}){
         </fieldset>
       )}
       <Method />
+      <Practice />
     </>
   );
 }
@@ -362,7 +367,10 @@ function Header(){
       </div>
       <p className="sub">{tr('subtitle')}</p>
       <div className="sub method-open">
-        <button type="button" className="link" id="methodOpen" onClick={() => actions.openMethod('intro')}>{tr('methodOpen')}</button>
+        <span className="head-links">
+          <button type="button" className="link" id="methodOpen" onClick={() => actions.openMethod('intro')}>{tr('methodOpen')}</button>
+          <button type="button" className="link" id="practiceOpen" onClick={() => actions.openPractice()}>{tr('practiceOpen')}</button>
+        </span>
         {/* Dark theme switch (main.ts's toggleTheme): pressed while the dark theme shows, whether chosen here or by the system */}
         <span className="seg"><button type="button" id="theme" aria-pressed={state.ui.dark} onClick={() => actions.toggleTheme()}>{tr('themeDark')}</button></span>
       </div>
@@ -375,6 +383,13 @@ function Header(){
 export type MethodSection = 'intro' | 'checks' | 'pue' | 'cost' | 'planning' | 'fabric' | 'devices';
 const MethodLink = ({section, label = 'methodMore'}: {section: MethodSection; label?: 'methodMore' | 'methodHow'}) =>
   <button type="button" className="link" data-method={section} onClick={() => actions.openMethod(section)}>{tr(label)}</button>;
+
+// The practice lab on the starter plan (header link `#practiceOpen`, or ?lab). The lab section in Design opens the
+// same dialog on the hall's own fabric
+function Practice(){
+  const lab = useMemo(() => starterLab(CAT, CABLES), []);
+  return state.ui.practice && lab ? <LabSim lab={lab} starter onClose={() => actions.closePractice()} /> : null;
+}
 
 function Method(){
   const ref = useRef<HTMLDialogElement>(null), section = state.ui.method;

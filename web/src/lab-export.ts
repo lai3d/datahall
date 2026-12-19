@@ -6,8 +6,9 @@
 // Addresses, AS numbers and interface numbering are this project's choices in the style of the Cumulus Linux
 // documentation (eBGP unnumbered between switches, one AS per leaf, one shared by the spines); NVIDIA's
 // Spectrum-X deployment guide is not public, so nothing here claims to reproduce it.
-import type {FabricPlane} from './fabric.ts';
+import {DEFAULT_FABRIC, hallFabric, type FabricPlane} from './fabric.ts';
 import {equipmentName} from './grid.ts';
+import type {CableClass, Catalog} from './types.ts';
 
 export interface LabOptions {
   hostsPerRack: number;   // compute trays simulated per GPU rack, 1 to MAX_HOSTS_PER_RACK
@@ -128,12 +129,15 @@ export function buildLab(plane: FabricPlane, rails: number, options: LabOptions)
       ...routed.map(e => `nv set interface ${e.iface} router adaptive-routing ${state ? 'state enabled' : 'enable on'}`),
     ];
   }
-  // Hosts keep their default route on the management port and reach the fabric through every leaf they attach to
+  // Hosts keep their default route on the management port and reach the fabric through every leaf they attach to.
   const netplan: Record<string, string> = {};
   for (const [host, nics] of hostRoutes){
-    netplan[host] = ['network:', '  version: 2', '  ethernets:', ...nics.flatMap(n => [
+    // One metric and one routing table per interface. Two routes to the same destination with the same metric
+    // cannot both be installed, and the table makes a host answer on the rail a packet came in on
+    netplan[host] = ['network:', '  version: 2', '  ethernets:', ...nics.flatMap((n, i) => [
       `    ${n.iface}:`, `      addresses: [${n.ip}]`, '      routes:',
-      `        - {to: 10.1.0.0/16, via: ${n.via}}`, `        - {to: 10.255.0.0/16, via: ${n.via}}`,
+      ...['10.1.0.0/16', '10.255.0.0/16'].flatMap(to => [`        - {to: ${to}, via: ${n.via}, metric: ${101 + i}}`, `        - {to: ${to}, via: ${n.via}, table: ${101 + i}}`]),
+      '      routing-policy:', `        - {from: ${n.ip.split('/')[0]}, table: ${101 + i}}`,
     ]), ''].join('\n');
   }
   const switches = nodes.filter(n => n.role !== 'host').length, hosts = nodes.length - switches;
@@ -142,6 +146,15 @@ export function buildLab(plane: FabricPlane, rails: number, options: LabOptions)
     cpu: switches * SWITCH_SIZE.cpu + hosts * HOST_SIZE.cpu,
     memoryGiB: (switches * SWITCH_SIZE.memoryMiB + hosts * HOST_SIZE.memoryMiB) / 1024,
   };
+}
+
+// The lab the page offers without a hall: one plane of the reference plan for two GB300 racks on Spectrum-X,
+// planned by the same code as a hall with those racks. Null if the catalog no longer has that design
+export function starterLab(cat: Catalog, cables: CableClass[]): Lab | null{
+  const items = [...[0, 1].map(x => ({type: 'gb300', x, z: 3})), ...[0, 1, 2].map(x => ({type: 'sx', x, z: 5}))];
+  const fabric = hallFabric(items, cat, cables, {...DEFAULT_FABRIC, network: 'spectrumx'});
+  const plane = fabric.planes[0], lab = plane && buildLab(plane, fabric.modeled[0]?.rails ?? 1, DEFAULT_LAB);
+  return lab && typeof lab === 'object' ? lab : null;
 }
 
 // The JSON topology NVIDIA DSX Air imports (docs.nvidia.com/dsx-air/custom-topology). Each switch gets its two

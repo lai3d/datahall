@@ -188,6 +188,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .energy p.band{margin:8px 0 0}
 button.link{border:0;padding:0;background:none;color:var(--coolant);text-decoration:underline;text-underline-offset:2px;font-size:inherit;cursor:pointer}
 .h2row button.link{font-size:13px}
+.head-links{display:flex;flex-wrap:wrap;gap:2px 14px}
 .method-open{margin:-6px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 dialog.method{width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);overflow:auto}
 dialog.method::backdrop{background:rgb(0 0 0 / .45)}
@@ -394,3 +395,46 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #ibN1 caption{font-weight:600;text-align:left;margin-top:12px}
 #ibN1 td[data-pass=true]{color:var(--ok)}
 #ibN1 td[data-pass=false],#ibResults td[data-changed=true]{font-weight:600;color:var(--bad)}
+
+/* Practice lab: topology beside a terminal. The terminal keeps one dark surface in both themes, like a real one */
+dialog.sim{width:min(1280px,calc(100% - 24px));height:calc(100dvh - 32px);max-height:none;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);overflow:hidden}
+dialog.sim[open]{display:flex;flex-direction:column}
+dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
+.sim-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;padding:12px 18px 14px}
+.sim-map{min-width:0;overflow:auto}
+.sim-body.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}   /* a plane too wide for half the dialog: map above the terminal */
+.sim-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.sim-scroll svg{display:block;margin:0 auto}
+.sim-link line{stroke:var(--muted);stroke-width:1.5}
+.sim-link .hit{stroke:transparent;stroke-width:9}
+.sim-link.bgp line:not(.hit){stroke:var(--ok)}
+.sim-link.mine line:not(.hit){stroke-width:3}
+.sim-link.down line:not(.hit){stroke:var(--bad);stroke-dasharray:5 4}
+.sim-link,.sim-node{cursor:pointer}
+.sim-link:hover line:not(.hit){stroke-width:3.5}
+.sim-link:focus-visible,.sim-node:focus-visible{outline:none}
+.sim-link:focus-visible line:not(.hit){stroke-width:4.5}
+.sim-node rect{fill:var(--panel);stroke:var(--net);stroke-width:1.5}
+.sim-node.host rect{stroke:var(--gpu)}
+.sim-node text{fill:var(--ink);font-size:12px;font-weight:600;pointer-events:none}
+.sim-node.on rect{fill:var(--net);stroke:var(--ink)}
+.sim-node.host.on rect{fill:var(--gpu)}
+.sim-node.on text{fill:var(--panel)}
+.sim-node:focus-visible rect{stroke:var(--ink);stroke-width:3}
+.sim-term{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+.sim-term pre{flex:1;min-height:160px;margin:0;padding:10px 12px;overflow:auto;border-radius:8px;background:#11171D;color:#D6DEE5;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;tab-size:8}
+.sim-term pre .cmd{color:#8FD14F}
+.sim-term pre .note{color:#E5C07B;white-space:pre-wrap}
+.sim-term form{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:#11171D}
+.sim-term form label{color:#8FD14F;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+#simInput{flex:1;min-width:0;width:auto;border:0;border-radius:0;background:none;color:#D6DEE5;caret-color:#8FD14F;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:4px 0}
+#simInput:focus{outline:none}
+.sim-term form:focus-within{outline:2px solid var(--net);outline-offset:1px}
+.sim-try .sub{margin:0}
+.sim-try{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:13px}
+.sim-try button.link{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;min-height:0;line-height:1.5}
+@media (max-width:899px){
+  dialog.sim{height:calc(100dvh - 16px)}
+  .sim-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:auto;padding:10px 12px}
+  .sim-term pre{min-height:220px}
+}
