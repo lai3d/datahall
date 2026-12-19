@@ -525,7 +525,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </ExerciseMenu>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
-            {network && <FirstChecks network={network} walk={walk} change={setWalk} toggle={toggle}
+            {network && <FirstChecks lab={lab} network={network} walk={walk} change={setWalk} toggle={toggle}
               inspect={command => { pick('leaf01'); exec(command, 'leaf01'); }} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}

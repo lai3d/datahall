@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts';
+import type {Lab} from './lab-export.ts';
 import {UplinkChecks} from './lab-uplink-panel.tsx';
 import type {UplinkDrill} from './lab-uplinks.ts';
 import {FIRST_PING, FIRST_TRACE, NEIGHBORS, type FirstNetwork, type FirstWalk} from './lab-first-checks.ts';
@@ -22,15 +23,15 @@ function TraceComparison({walk}: {walk: FirstWalk}){
   </div>;
 }
 
-export function FirstChecks({network, walk, change, inspect, toggle}: {
-  network: FirstNetwork; walk?: FirstWalk | UplinkDrill; change(walk?: FirstWalk | UplinkDrill): void;
+export function FirstChecks({lab, network, walk, change, inspect, toggle}: {
+  lab: Lab; network: FirstNetwork; walk?: FirstWalk | UplinkDrill; change(walk?: FirstWalk | UplinkDrill): void;
   inspect(command: string): void; toggle(link: number): void;
 }){
   if (!walk) return <div className="row" id="simGuides">
     <button type="button" id="simFirstStart" onClick={() => change({step: 'neighbors'})}>{tr('simFirstStart')}</button>
     <button type="button" id="simUplinkStart" onClick={() => change({rows: []})}>{tr('simUplinkTitle')}</button>
   </div>;
-  if ('rows' in walk) return <UplinkChecks network={network} drill={walk} toggle={toggle} inspect={inspect} exit={() => change()} />;
+  if ('rows' in walk) return <UplinkChecks lab={lab} network={network} drill={walk} toggle={toggle} inspect={inspect} change={change} />;
 
   const {step} = walk;
   const {primaryPort, backupPort, cut} = network;

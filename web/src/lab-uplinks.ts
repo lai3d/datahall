@@ -1,7 +1,12 @@
-import type {FirstNetwork} from './lab-first-checks.ts';
+import type {Lab} from './lab-export.ts';
+import {firstNetwork, type FirstNetwork} from './lab-first-checks.ts';
+import {buildSim, solve} from './lab-sim.ts';
 
 interface Reading {primaryUp: boolean; backupUp: boolean; peers: string[]; replied: boolean}
-export interface UplinkDrill {rows: Reading[]}
+export const pathCounts = [2, 1, 0] as const;
+type PathCount = typeof pathCounts[number];
+export interface UplinkQuiz {example: Reading; choice?: PathCount; submitted: boolean; open: boolean}
+export interface UplinkDrill {rows: Reading[]; quiz?: UplinkQuiz}
 const phases = ['blocked', 'baseline', 'degraded', 'outage', 'reachable', 'done'] as const;
 export const uplinkPhase = ({rows}: UplinkDrill) => phases[rows.length];
 
@@ -45,4 +50,29 @@ export function nextUplink(drill: UplinkDrill, n: FirstNetwork){
   const reconnect = phase === 'blocked' || phase === 'outage' || phase === 'reachable';
   if (n.cut === reconnect) return {link: n.link, port: n.primaryPort, spine: 'spine01', reconnect};
   if (n.backupCut === reconnect) return {link: n.backup, port: n.backupPort, spine: 'spine02', reconnect};
+}
+
+// Draw only on request. Use the starter configuration in isolation so live edits,
+// terminal commands and the drill's five snapshots never become part of a question.
+export function startUplinkQuiz(drill: UplinkDrill, lab: Lab, network: FirstNetwork, random = Math.random): UplinkDrill{
+  if (uplinkPhase(drill) !== 'done') return drill;
+  const {quiz} = drill;
+  if (quiz && !quiz.open) return {...drill, quiz: {...quiz, open: true}};
+  if (quiz && !quiz.submitted) return drill;
+
+  const options = pathCounts.filter(count => count !== quiz?.example.peers.length);
+  const paths = options[Math.floor(random() * options.length)];
+  const {link, backup} = network;
+  const down = paths === 2 ? [] : paths === 0 ? [link, backup] : [random() < 0.5 ? link : backup];
+  const state = {links: Object.fromEntries(down.map(i => [i, {down: true, at: 0}]))};
+  const sim = buildSim(lab);
+  const sample = firstNetwork(sim, solve(sim, state), state);
+  const example = sample && reading(sample);
+  if (!example || example.peers.length !== paths) return drill;
+  return {...drill, quiz: {example, submitted: false, open: true}};
+}
+
+export function quizResult({example, choice, submitted}: UplinkQuiz){
+  if (!submitted || choice === undefined) return;
+  return {correct: choice === example.peers.length, paths: example.peers.length};
 }

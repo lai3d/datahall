@@ -4,7 +4,7 @@ import {starterLab} from '../src/lab-export.ts';
 import {REDISTRIBUTE} from '../src/lab-config.ts';
 import {FIRST_PING, FIRST_TRACE, firstNetwork, NEIGHBORS, observeFirstStep, observeFirstWalk,
   syncFirstStep, syncFirstWalk, type FirstStep, type FirstWalk} from '../src/lab-first-checks.ts';
-import {nextUplink, syncUplinks, type UplinkDrill} from '../src/lab-uplinks.ts';
+import {nextUplink, pathCounts, quizResult, startUplinkQuiz, syncUplinks, type UplinkDrill} from '../src/lab-uplinks.ts';
 import {buildSim, run, solve, START, type SimState} from '../src/lab-sim.ts';
 
 const lab = starterLab(CAT, CABLES)!;
@@ -175,4 +175,40 @@ it('blocks partial starts, absent neighbors, unrelated path failures and failed 
   const noReturn = firstNetwork(broken, solve(broken, START), START)!;
   expect(noReturn).toMatchObject({primaryUp: true, backupUp: true, replied: false});
   expect(syncUplinks(one, noReturn)).toEqual(blocked);
+});
+
+const completed = () => [single, isolated, cut('spine02'), START].reduce(
+  (drill, state) => syncUplinks(drill, read(state)), begin());
+
+it('draws separate quiz evidence for both links, either single link and neither link', () => {
+  const done = completed();
+  for (const [draw, side, state] of [[0, 0, START], [0.5, 0, single], [0.5, 0.9, cut('spine02')], [0.99, 0, isolated]] as const){
+    const values = [draw, side];
+    const question = startUplinkQuiz(done, lab, read(), () => values.shift()!);
+    const quiz = question.quiz!, {primaryUp, backupUp, peers, replied} = read(state);
+    expect(quiz.example).toEqual({primaryUp, backupUp, peers, replied});
+    expect(question.rows).toBe(done.rows);
+    expect(done.quiz).toBeUndefined();
+    expect(quizResult(quiz)).toBeUndefined();
+    for (const choice of pathCounts){
+      expect(quizResult({...quiz, choice})).toBeUndefined();
+      expect(quizResult({...quiz, choice, submitted: true})).toEqual({paths: peers.length, correct: choice === peers.length});
+    }
+  }
+});
+
+it('keeps a quiz stable until submission, changes the next case and clears it when the drill restarts', () => {
+  const initial = begin();
+  expect(startUplinkQuiz(initial, lab, read())).toBe(initial);
+  const question = startUplinkQuiz(completed(), lab, read(), () => 0.99);
+  expect(startUplinkQuiz(question, lab, read())).toBe(question);
+  expect(syncUplinks(question, read())).toBe(question);
+  const answered = {...question, quiz: {...question.quiz!, choice: 0 as const, submitted: true}};
+  const hidden = {...answered, quiz: {...answered.quiz, open: false}};
+  expect(startUplinkQuiz(hidden, lab, read())).toEqual(answered);
+  const next = startUplinkQuiz(answered, lab, read(), () => 0.99);
+  expect(next.quiz?.example.peers).toHaveLength(1);
+  expect(next.quiz?.choice).toBeUndefined();
+  expect(next.quiz?.submitted).toBe(false);
+  expect(syncUplinks(next, read(single)).quiz).toBeUndefined();
 });
