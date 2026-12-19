@@ -2,11 +2,12 @@
 // Keep names and address assignments tied to the plan. AS numbers may be changed to practice mismatches.
 import type {Lang} from './i18n.ts';
 import type {Lab, LabLink} from './lab-export.ts';
+import {evpnStart} from './lab-evpn.ts';
 import type {SimDevice} from './lab-sim.ts';
 
 const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
 type Fault = typeof FAULTS[number];
-export type LabMode = 'ready' | 'empty' | 'roce' | 'forward-route' | Fault | 'challenge';
+export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | Fault | 'challenge';
 export interface Challenge {fault: Fault; target: LabLink}
 
 // Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
@@ -58,7 +59,7 @@ export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
   return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
-    || param === 'forward-route' || param === 'empty' || param === 'roce' ? param : 'ready';
+    || param === 'forward-route' || param === 'empty' || param === 'roce' || param === 'evpn' ? param : 'ready';
 }
 
 export function repairLink(lab: Lab){
@@ -72,6 +73,7 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, '
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
   if (mode === 'roce') return roceStart(lab, node);
+  if (mode === 'evpn') return evpnStart(lab, node);
   if (!target) return reference;
 
   // Withdraw connected routes at the origin of the missing prefix, leaving the plan intact.

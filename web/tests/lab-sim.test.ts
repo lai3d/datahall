@@ -139,7 +139,7 @@ describe('commands', () => {
     const fill = (h: string, host: boolean) => h.replace('<setting>', 'interface swp3').replace('<interface>', host ? 'eth1' : 'swp3').replace('<prefix>', '10.255.1.2/32').replace('<address or device>', 'leaf02');
     for (const [node, list] of [['leaf01', HELP.switch], ['r03c01n1', HELP.host]] as const) for (const h of list){
       const r = out(node, fill(h, node !== 'leaf01'));
-      if (h.endsWith('/roce-practice.txt') && h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('staged');
+      if (h.endsWith('-practice.txt') && h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('staged');
       else if (h.startsWith('nv set ') || h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('unchanged');
       else if (h.startsWith('nv unset ')) expect(r.note?.key, h).toBe('staged');
       else if (h === 'nv config diff' || h === 'nv config apply') expect(r.note?.key, h).toBe('noPending');
@@ -351,7 +351,7 @@ describe('switch configuration practice', () => {
     expect(s.send('nv config show --pending -o commands').out).toContain(restore);
     expect(s.send('nv s router bgp autonomous-system 65150').note?.key).toBe('ambiguous');
     expect(s.send('nv set interface s ip address 10.1.0.0/31').note?.key).toBe('invalidEdit');
-    expect(s.send('nv config patch')).toMatchObject({out: ['  /home/cumulus/datahall/fabric.txt', '  /home/cumulus/datahall/roce-practice.txt'], note: {key: 'incomplete'}});
+    expect(s.send('nv config patch')).toMatchObject({out: ['  /home/cumulus/datahall/fabric.txt', '  /home/cumulus/datahall/roce-practice.txt', '  /home/cumulus/datahall/evpn-practice.txt'], note: {key: 'incomplete'}});
     expect(complete(s.sim, s.net, 'leaf01', 'nv se router bgp auto').line).toBe('nv se router bgp autonomous-system ');
     expect(s.send('nv sh int swp1').out.join(' ')).toContain('oper-status');
   });

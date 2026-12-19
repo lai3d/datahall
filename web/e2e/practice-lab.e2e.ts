@@ -1308,3 +1308,22 @@ test('RoCE exercise: finding the lossy spine and the uplink outside adaptive rou
   // The exercise leaves the BGP fabric alone
   await expect(sim).toHaveAttribute('data-sessions', '16');
 });
+
+test('EVPN exercise: the overlay ping fails until both leaves map the VLAN to the same VNI', async ({page}) => {
+  await openApp(page, '/?lang=en&lab=evpn');
+  const sim = page.locator('#sim'), input = page.locator('#simInput'), goal = page.locator('#simGoal'), out = page.locator('#simOut');
+  await expect(sim).toHaveAttribute('data-mode', 'evpn');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await page.locator('#simChecks button').first().click();
+  await expect(sim).toHaveAttribute('data-node', 'r04c01n1');
+  await expect(out).toContainText('3 packets transmitted, 0 received');
+  await page.locator('[data-sim-node="leaf02"]').click();
+  await input.fill('nv show evpn vni'); await input.press('Enter');
+  await expect(out).toContainText(/20 +1 +1 +0 +default +br_default +10/);
+  await input.fill('nv set bridge domain br_default vlan 10 vni 10'); await input.press('Enter');
+  await input.fill('nv config apply'); await input.press('Enter');
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  await page.locator('#simChecks button').first().click();
+  await expect(out).toContainText('3 packets transmitted, 3 received');
+  expect(new URL(page.url()).searchParams.get('lab')).toBe('evpn');
+});
