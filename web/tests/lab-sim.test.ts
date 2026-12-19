@@ -262,6 +262,21 @@ describe('switch configuration practice', () => {
     expect(checkRepair(restarted.sim, restarted.net, target).complete).toBe(false);
   });
 
+  it('names a missing local AS, originates nothing without one, and keeps a same-AS session down', () => {
+    const s = session();
+    s.send('nv unset router bgp autonomous-system'); s.send('nv config apply');
+    expect(s.net.sessions.leaf01.map(x => x.reason)).toEqual(['No local AS', 'No local AS']);
+    expect(s.net.sessions.spine01[0].reason).toBe('Waiting for peer');
+    expect(s.net.bgp.leaf01.size).toBe(0);
+    // Both ends name the shared AS: an iBGP session, which the model does not cover, so it must not look established
+    s.send('nv set router bgp autonomous-system 65200'); s.send(`nv set ${neighbor} remote-as 65200`); s.send('nv config apply');
+    s.send('nv set vrf default router bgp neighbor swp1 remote-as 65200', 'spine01'); s.send('nv config apply', 'spine01');
+    expect(s.net.sessions.leaf01[0]).toMatchObject({up: false, reason: 'Same AS (iBGP not modeled)'});
+    expect(s.net.sessions.spine01[0]).toMatchObject({up: false, reason: 'Same AS (iBGP not modeled)'});
+    expect(s.net.sessions.leaf01[1].reason).toBe('Bad peer AS');
+    expect(s.send('nv show vrf default router bgp neighbor swp3').out.join(' ')).toContain('Same AS (iBGP not modeled)');
+  });
+
   it('keeps the cable up but rejects the wrong remote AS until the leaf edit is applied', () => {
     const s = session('as-mismatch'), target = repairLink(L)!;
     const check = () => checkRepair(s.sim, s.net, target);

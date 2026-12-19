@@ -428,7 +428,7 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 .sim-pending{font-size:13px;overflow-wrap:anywhere;max-height:120px;overflow:auto;flex:none}
 .sim-pending .row{margin-top:5px}
 .sim-exercise button,.sim-pending button{font-size:13px;min-height:0;padding:5px 9px}
-.sim-body.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}   /* a plane too wide for half the dialog: map above the terminal */
+.sim-body.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:fit-content(58%) minmax(0,1fr)}   /* a plane too wide for half the dialog: map above the terminal, at its own height up to 58% and scrolling beyond */
 .sim-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .sim-scroll svg{display:block;margin:0 auto}
 .sim-link line{stroke:var(--muted);stroke-width:1.5}

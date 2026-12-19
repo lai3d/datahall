@@ -110,6 +110,7 @@ export interface Net {
 const adminUp = (d: SimDevice, iface: string) => d.role === 'host' || d.configured.has(iface);
 const byPrefix = (a: string, b: string) => { const x = cidr(a), y = cidr(b); return x.net - y.net || x.len - y.len; };
 
+export const NO_LOCAL_AS = 'No local AS', IBGP = 'Same AS (iBGP not modeled)';
 export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
   const devs = Object.values(sim.devices), switches = devs.filter(d => d.role !== 'host');
   const linkUp = sim.lab.links.map((l, i) => !state.links[i]?.down && adminUp(sim.devices[l.a.node]!, l.a.iface) && adminUp(sim.devices[l.b.node]!, l.b.iface));
@@ -130,9 +131,12 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
       const peer = sim.devices[p.peer.node]!, mine = d.neighbors[p.name]!, theirs = peer.neighbors[p.peer.iface];
       const accepts = (want: 'external' | number | undefined, local?: number, remote?: number) =>
         want !== undefined && local !== undefined && remote !== undefined && (want === 'external' ? local !== remote : want === remote);
+      // Both ends naming their own AS would be an iBGP session, which the path calculation does not cover: keep it down and say so
       const reason = !portUp[d.name]![p.name] ? 'Interface down'
-        : theirs === undefined || peer.asn === undefined ? 'Waiting for peer'
-          : !accepts(mine, d.asn, peer.asn) || !accepts(theirs, peer.asn, d.asn) ? 'Bad peer AS' : '';
+        : d.asn === undefined ? NO_LOCAL_AS
+          : theirs === undefined || peer.asn === undefined ? 'Waiting for peer'
+            : d.asn === peer.asn && mine === peer.asn && theirs === d.asn ? IBGP
+              : !accepts(mine, d.asn, peer.asn) || !accepts(theirs, peer.asn, d.asn) ? 'Bad peer AS' : '';
       return {iface: p.name, peer: peer.name, peerAs: peer.asn ?? null, peerId: peer.routerId ?? null, up: !reason,
         since: Math.max(since[d.name]![p.name]!, d.changedAt ?? 0, peer.changedAt ?? 0), reason, sent: 0, received: 0};
     });
@@ -143,7 +147,7 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
   type Best = Map<string, number[]>;
   let best: Record<string, Best> = {};
   const local: Record<string, Best> = {};
-  for (const d of switches) best[d.name] = local[d.name] = new Map(d.redistributeConnected ? connected(d).map(c => [c.prefix, []]) : []);
+  for (const d of switches) best[d.name] = local[d.name] = new Map(d.redistributeConnected && d.asn !== undefined ? connected(d).map(c => [c.prefix, []]) : []);
   const learned = (d: SimDevice, table: Record<string, Best>) => {
     const cands = new Map<string, {iface: string; peer: SimDevice; path: number[]}[]>();
     for (const s of sessions[d.name]!){
