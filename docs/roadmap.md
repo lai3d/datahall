@@ -1,6 +1,6 @@
 # Roadmap (December 2026 through Q1 2027)
 
-[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-19
+[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-20
 
 DataHall helps people understand how AI data halls work and explore early designs. The first priority is to make saving and sharing reliable. Then users can compare racks under the same budget, power and space constraints. The simulator provides educational estimates. Engineering designs need independent validation.
 
@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (read the network state from the evidence)
+## Now (links to the starter guides)
 
-Offer an optional quiz after the dual uplink drill. Show BGP neighbors, a route lookup and ping results from a separate example. Ask whether both paths are available, only one remains or the destination is unreachable. Explain the evidence after the answer and preserve the drill history and terminal drafts.
+Let learners open First network checks or the Dual uplink outage drill directly from a link. Include only the language and guide name. Keep hall layouts, cable changes, terminal drafts and quiz answers out of the link. Preserve the existing resume behavior for the general lab entry.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Offer an optional quiz after the dual uplink drill. Show BGP neighbors, a route 
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Network quiz](../samples/dsx-air/#network-quiz). After the dual uplink drill, interpret BGP neighbors, the route and ping from a separate example. Submit for an explanation, try another state or return to the drill history with terminal drafts intact (2026-12-20).
 - ✅ [Dual uplink outage drill](../samples/dsx-air/#dual-uplink-outage-drill). Disconnect and restore both leaf01 uplinks one at a time. Compare BGP neighbors, next hops and ping across five stages and verify the current state from the terminal (2026-12-19).
 - ✅ [Compare paths before and after a cut](../samples/dsx-air/#first-network-checks). Optional traceroutes in the first network checks show each hop and its address alongside the installed next hops at probe time. The six steps also work without tracing (2026-12-19).
 - ✅ [First network checks](../samples/dsx-air/#first-network-checks). Inspect BGP and ping on the starter fabric, disconnect one uplink, repeat the checks and restore it. The guide verifies the remaining path, accepts terminal or button probes and resumes after closing (2026-12-19).

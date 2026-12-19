@@ -222,6 +222,67 @@ for (const lang of ['en', 'zh']){
   });
 }
 
+for (const lang of ['en', 'zh']){
+  test(`uplink quiz keeps the live fabric and drill history separate in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab`), zh = lang === 'zh';
+    const start = page.locator('#simQuizStart'), quiz = page.locator('#simUplinkQuiz');
+    const input = page.locator('#simInput'), log = page.locator('#simOut'), history = page.locator('#simUplinks tbody');
+    const result = quiz.locator('#simQuizResult'), submit = quiz.locator('#simQuizSubmit');
+    const choice = (paths: number) => quiz.locator(`input[value="${paths}"]`);
+    const paths = async () => ((await quiz.locator('#simQuizRoute').innerText()).match(/spine0[12]/g) ?? []).length;
+    await input.fill('nv unset interface swp1');
+    await input.press('Enter');
+    await input.fill('unfinished command');
+    await page.locator('#simUplinkStart').click();
+    for (let i = 0; i < 4; i++){
+      await expect(start).toHaveCount(0);
+      await page.locator('#simUplinkLink').click();
+    }
+    const rows = await history.innerText(), output = await log.innerText();
+    await start.press('Enter');
+    await expect(quiz).toContainText(zh ? '独立示例' : 'separate example');
+    await expect(quiz).toContainText('10.255.1.2/32');
+    await expect(quiz.getByRole('radio')).toHaveCount(3);
+    await expect(submit).toBeDisabled();
+    const count = await paths(), wrong = (count + 1) % 3;
+    const evidence = await quiz.locator('dl').innerText();
+    expect(evidence.match(/established/g) ?? []).toHaveLength(count);
+    await choice(count).check();
+    await choice(wrong).check();
+    await expect(result).toHaveCount(0);
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    await expect(choice(wrong)).toBeChecked();
+    expect(await quiz.locator('dl').innerText()).toBe(evidence);
+    await submit.press('Enter');
+    await expect(result).toHaveAttribute('data-correct', 'false');
+    await expect(result).toContainText(zh ? '正确答案' : 'Correct answer');
+    await expect(result).toContainText('BGP');
+    await expect(choice(count)).toBeDisabled();
+    await quiz.locator('#simQuizBack').click();
+    expect(await history.innerText()).toBe(rows);
+    await start.click();
+    await expect(result).toHaveAttribute('data-correct', 'false');
+    await quiz.locator('#simQuizNext').click();
+    await expect(submit).toBeDisabled();
+    await expect(result).toHaveCount(0);
+    const next = await paths();
+    expect(next).not.toBe(count);
+    await choice(next).check();
+    await submit.click();
+    await expect(result).toHaveAttribute('data-correct', 'true');
+    await expect(result).toContainText(/ping/i);
+    await quiz.locator('#simQuizBack').click();
+    expect(await history.innerText()).toBe(rows);
+    await expect(page.locator('#sim')).toHaveAttribute('data-sessions', '16');
+    await expect(page.locator('[data-link][data-down=true]')).toHaveCount(0);
+    await expect(input).toHaveValue('unfinished command');
+    await expect(page.locator('#simDiscard')).toBeVisible();
+    expect(await log.innerText()).toBe(output);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('dual uplink drill follows topology changes and leaves manual cuts in place on exit', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
   const start = page.locator('#simUplinkStart'), drill = page.locator('#simUplinks');

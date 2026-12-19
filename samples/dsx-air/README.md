@@ -40,6 +40,14 @@ On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), c
 
 Reconnecting both links together starts a new baseline. Closing the window preserves the table until you reload. Exiting the drill leaves cables and configuration as they are.
 
+### Network quiz
+
+After restoring both links one at a time, choose **Optional network quiz**. The question uses a separate simulation. The topology and terminal still show your practice network.
+
+Read the BGP states on `swp3` and `swp4`, the next hops for `10.255.1.2/32` and the ping result. Decide whether both paths are available, only one remains or `leaf02` is unreachable. You can change your choice until you select **Submit answer**. The explanation then connects all three checks.
+
+Choose **Another example** for a different network state or **View drill history** to revisit the five stages. Returning to the quiz or reopening the lab on the same page preserves your current question and selection. Starting a new drill or reloading clears them.
+
 ### Using the terminal
 
 Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting and changing exercises or cases clear all drafts. Closing the lab keeps them until the page reloads.
@@ -256,6 +264,12 @@ The first command after `cd` checks both committed files. The second compares a 
 2. 先恢复一条上联。此时只有一个下一跳，已经能 ping 通。再恢复另一条上联，网络才重新具备冗余。
 
 一次恢复两条链路会从初始状态重新记录。关闭窗口后可继续练习，直到刷新页面。退出练习会保留当前接线和配置。
+
+**网络状态小测**　逐条恢复两条上联后，点击「选做网络状态小测」。小测使用独立的模拟网络，拓扑图和终端仍显示刚才的练习网络。
+
+查看 `swp3` 和 `swp4` 的 BGP 状态、到 `10.255.1.2/32` 的下一跳以及 ping 结果，判断两条路径是否都可用、只剩一条，或已无法到达 `leaf02`。点击「提交答案」前可以改选，提交后会解释判断依据。
+
+点击「再来一题」切换到另一种网络状态，或点「查看练习记录」回顾五个阶段。返回小测或在同一页面重新打开练习窗口时，题目和选择会保留。开始新练习或刷新页面会清空小测。
 
 **[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)**　也可在自定义网络的练习窗口选择「四题混合排障」。系统随机排列四种故障，每种出现一次。先看症状，再按下方说明检查路由或 BGP 邻居。
 
