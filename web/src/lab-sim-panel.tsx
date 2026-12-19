@@ -1,11 +1,12 @@
 // Practice lab (lab-sim.ts): a flat topology of one plane next to a terminal for the selected device.
 // Everything here is view state of the open dialog: which links are disconnected, the scrollback of every device and
-// the command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
+// the drafts and command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview} from './lab-review.ts';
+import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, type TerminalInput} from './lab-terminal.ts';
 import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
@@ -49,8 +50,8 @@ function ChallengeHints({target, checks}: {target: LabLink; checks: ReturnType<t
 }
 
 // The three checks run the same commands a learner can enter. The return route is on the spine.
-function RepairExercise({sim, net, target, caseId, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; caseId?: string; inspect(node: string, line: string): void; fill(node: string, line: string): void;
+function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; caseId?: string; hasDraft: boolean; inspect(node: string, line: string): void; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
@@ -84,7 +85,7 @@ function RepairExercise({sim, net, target, caseId, inspect, fill}: {
       <summary>{tr('simHint')}</summary>
       <p>{tr(hint, {leaf, port})}</p>
       <code>{answer}</code>
-      <button type="button" className="link" id="simFill" onClick={() => fill(leaf, answer)}>{tr('simFill', {name: leaf})}</button>
+      <button type="button" className="link" id="simFill" onClick={() => fill(leaf, answer)}>{tr(hasDraft ? 'simReplaceDraft' : 'simFill', {name: leaf})}</button>
     </details>}
   </>;
 }
@@ -155,9 +156,15 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
   const [node, setNode] = useState(() => target?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
   const [logs, setLogs] = useState<Record<string, Line[]>>({});
-  const [history, setHistory] = useState<Record<string, string[]>>({});
-  const [draft, setDraft] = useState('');
-  const [recall, setRecall] = useState(-1);
+  const [inputs, setInputs] = useState<Record<string, TerminalInput>>({});
+  const current = inputs[node] ?? EMPTY_INPUT;
+  const draft = inputLine(current);
+  function updateInput(name: string, change: (input: TerminalInput) => TerminalInput){
+    setInputs(prev => ({...prev, [name]: change(prev[name] ?? EMPTY_INPUT)}));
+  }
+  function setDraft(name: string, line: string){
+    updateInput(name, t => editLine(t, line));
+  }
   const now = () => 600 + (Date.now() - started.current) / 1000;   // the lab has been up for ten minutes when it opens
 
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
@@ -180,10 +187,10 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     setRound(n => n + 1);
     setInvalidCase(false); setMode(next); setSim(fresh); setState(START);
     setNode(fresh.challenge?.target.a.node ?? first?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
-    setLogs({}); setHistory({}); setDraft(''); setRecall(-1);
+    setLogs({}); setInputs({});
     input.current?.focus();
   }
-  const exec = (line: string, deviceName = node) => {
+  const exec = (line: string, deviceName = node, source: 'submit' | 'shortcut' = 'shortcut') => {
     const r = run(sim, net, deviceName, line, now());
     if (r.next) setSim(r.next);
     const lines: Line[] = [{text: `${prompt(devices[deviceName])} ${line}`, kind: 'cmd'},
@@ -191,27 +198,24 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
       ...r.out.map(text => ({text, kind: 'out' as const})),
       ...(r.note && r.note.key !== 'help' && noteText(r.note.key, r.note.arg) ? [{text: noteText(r.note.key, r.note.arg), kind: 'note' as const}] : [])];
     setLogs(l => ({...l, [deviceName]: r.clear ? [] : [...(l[deviceName] ?? []), ...lines].slice(-600)}));
-    if (line.trim()) setHistory(h => ({...h, [deviceName]: [...(h[deviceName] ?? []), line.trim()].slice(-50)}));
-    setDraft(''); setRecall(-1);
+    updateInput(deviceName, t => recordCommand(t, line, source));
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    const past = history[node] ?? [];
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Tab' && draft.trim() && !e.shiftKey){
       e.preventDefault();
       const c = complete(sim, net, node, draft);
-      setDraft(c.line);
+      if (c.line !== draft) setDraft(node, c.line);
       if (c.options.length) setLogs(l => ({...l, [node]: [...(l[node] ?? []), {text: `${prompt(device)} ${draft}`, kind: 'cmd'}, {text: c.options.join('  '), kind: 'out'}]}));
-    } else if (e.key === 'ArrowUp' && past.length){
+    } else if (e.key === 'ArrowUp' && current.history.length){
       e.preventDefault();
-      const i = recall < 0 ? past.length - 1 : Math.max(0, recall - 1);
-      setRecall(i); setDraft(past[i]!);
-    } else if (e.key === 'ArrowDown' && recall >= 0){
+      updateInput(node, t => browseHistory(t, -1));
+    } else if (e.key === 'ArrowDown' && current.recall){
       e.preventDefault();
-      const i = recall + 1;
-      if (i >= past.length){ setRecall(-1); setDraft(''); } else { setRecall(i); setDraft(past[i]!); }
+      updateInput(node, t => browseHistory(t, 1));
     }
   };
-  const pick = (name: string) => { setNode(name); setDraft(''); setRecall(-1); input.current?.focus(); };
+  const pick = (name: string) => { setNode(name); input.current?.focus(); };
   const toggle = (i: number) => setState(s => ({links: {...s.links, [i]: {down: !s.links[i]?.down, at: now()}}}));
   const press = (act: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); act(); } };
   const cut = Object.values(state.links).filter(l => l.down).length;
@@ -258,8 +262,9 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
+              hasDraft={!!inputs[exercise.a.node]?.draft}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
-              fill={(name, cmd) => { pick(name); setDraft(cmd); }} />}
+              fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {mode === 'empty' && <p id="simGoal" role="status">{tr('simBuildHint',
               {up: up / 2, total: lab.links.filter(l => l.kind === 'trunk').length})}</p>}
           </div>
@@ -313,10 +318,10 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
           <pre id="simOut" ref={out} role="log" aria-label={tr('simTerminal', {name: node})} tabIndex={0}>
             {log.length ? log.map((l, i) => <span key={i} className={l.kind}>{l.text + '\n'}</span>) : <span className="note">{tr('simWelcome', {name: node})}</span>}
           </pre>
-          <form onSubmit={e => { e.preventDefault(); exec(draft); }}>
+          <form onSubmit={e => { e.preventDefault(); exec(draft, node, 'submit'); }}>
             <label htmlFor="simInput" id="simPrompt">{prompt(device)}</label>
             <input id="simInput" ref={input} type="text" value={draft} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-              onChange={e => { setDraft(e.target.value); setRecall(-1); }} onKeyDown={onKey} />
+              onChange={e => setDraft(node, e.target.value)} onKeyDown={onKey} />
           </form>
           <div className="sim-try" id="simTry">
             <span className="sub">{tr('simTry')}</span>
