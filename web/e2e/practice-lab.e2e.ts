@@ -370,6 +370,64 @@ test('dual uplink drill follows topology changes and leaves manual cuts in place
   expect(errors).toEqual([]);
 });
 
+for (const lang of ['en', 'zh']){
+  test(`first checks summary distinguishes a single observed trace from a skipped one in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=first-checks&campaign=private${HALL}`);
+    const zh = lang === 'zh';
+    await page.evaluate(manual => {
+      Object.defineProperty(navigator, 'clipboard', {value: manual ? undefined : {
+        writeText: async (text: string) => sessionStorage.setItem('firstSummary', text),
+      }});
+    }, zh);
+    const copy = page.locator('#simCopyFirst'), field = page.locator('#simFirstDebriefText');
+    const probe = page.locator('#simFirstProbe'), input = page.locator('#simInput');
+    const url = page.url();
+    await input.fill('nv unset interface swp1');
+    await input.press('Enter');
+    await input.fill('private draft');
+    for (const trace of [!zh, zh]){
+      await probe.click();
+      await probe.click();
+      if (trace) await page.locator('#simFirstTrace').click();
+      await expect(copy).toHaveCount(0);
+      await page.locator('#simFirstLink').click();
+    }
+    await expect(page.locator('#simFirst')).toHaveAttribute('data-step', 'done');
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    const output = await page.locator('#simOut').innerText();
+    await copy.press('Enter');
+    let summary: string;
+    if (zh){
+      await expect(field).toBeVisible();
+      await field.click();
+      summary = await field.inputValue();
+      expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart!, el.selectionEnd!))).toBe(summary);
+    } else {
+      await expect(page.locator('#simFirstDebrief')).toContainText('Debrief copied');
+      summary = await page.evaluate(() => sessionStorage.getItem('firstSummary')!);
+    }
+    const [, before, after, recovery] = summary.split('\n\n');
+    expect(before).toContain('BGP swp3 established | BGP swp4 established');
+    expect(after).toContain('BGP swp3 idle | BGP swp4 established');
+    expect(zh ? before : after).toContain(zh ? 'traceroute · 已跳过' : 'traceroute · Skipped');
+    expect(zh ? before : after).not.toMatch(/spine|10\.255/);
+    const trace = zh ? after : before;
+    expect(trace).toContain(await page.locator('#simFirstPaths dd').first().innerText());
+    expect(trace).toContain(await page.locator('#simFirstPaths dd').last().innerText());
+    expect(recovery).toContain(zh ? '自动检查' : 'automatic check');
+    expect(summary.split('\n').at(-1)).toBe(new URL(`/?lang=${lang}&lab=first-checks`, url).href);
+    expect(summary).not.toMatch(/private|campaign|layout|nv unset|swp1|icmp_seq|draft/);
+    await expect(input).toHaveValue('private draft');
+    await expect(page.locator('#simDiscard')).toBeVisible();
+    expect(await page.locator('#simOut').innerText()).toBe(output);
+    await page.locator('[data-link="leaf01:swp3"]').press('Enter');
+    await expect(page.locator('#simFirstDebrief, #simFirstDebriefText')).toHaveCount(0);
+    await expect(page.locator('#simCopyGuide')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
 test('the six first checks still finish without traceroute', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
   await page.locator('#simFirstStart').click();

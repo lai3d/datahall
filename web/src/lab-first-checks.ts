@@ -6,7 +6,12 @@ export const FIRST_PING = 'ping leaf02';
 export const FIRST_TRACE = 'traceroute leaf02';
 
 interface Sample {hops: Trace['hops']; peers: string[]}
-export interface FirstWalk {step: FirstStep; before?: Sample; after?: Sample}
+export interface FirstReading {primaryUp: boolean; backupUp: boolean; replied: boolean}
+export interface FirstWalk {
+  step: FirstStep;
+  before?: Sample; after?: Sample;
+  beforeChecks?: FirstReading; afterChecks?: FirstReading;
+}
 
 // This lesson follows the two-rack starter. Find the cable by endpoints, never by array order.
 export function firstNetwork(sim: Sim, net: Net, state: SimState){
@@ -65,9 +70,10 @@ export function observeFirstStep(step: FirstStep, network: FirstNetwork, node: s
 // Keep the routing choices from the instant of each probe, including after recovery.
 export function syncFirstWalk(walk: FirstWalk, network: FirstNetwork): FirstWalk{
   const step = syncFirstStep(walk.step, network);
-  if (step === 'neighbors' && !network.both && (walk.before || walk.after)) return {step};
+  // Reset all observations on an invalid attempt, including a trace taken before step one.
+  if (step === 'neighbors' && !network.both && (walk.step !== step || walk.before)) return {step};
   if (step === walk.step) return walk;
-  if (step === 'cut') return {step, before: walk.before};
+  if (step === 'cut') return {step, before: walk.before, beforeChecks: walk.beforeChecks};
   return {...walk, step};
 }
 
@@ -78,5 +84,13 @@ export function observeFirstWalk(walk: FirstWalk, network: FirstNetwork, node: s
     if (network.single && (walk.step === 'compare' || walk.step === 'repeat' || walk.step === 'restore')) return {...walk, after: sample};
   }
   const step = observeFirstStep(walk.step, network, node, observation);
-  return step === walk.step ? walk : {...walk, step};
+  if (step === walk.step) return walk;
+  // A matching reply completes a pair. Both probes must pass in the same network phase.
+  if (step === 'cut' || step === 'restore'){
+    const {primaryUp, backupUp, replied} = network;
+    if (primaryUp === undefined || backupUp === undefined) return walk;
+    const checks = {primaryUp, backupUp, replied};
+    return step === 'cut' ? {...walk, step, beforeChecks: checks} : {...walk, step, afterChecks: checks};
+  }
+  return {...walk, step};
 }
