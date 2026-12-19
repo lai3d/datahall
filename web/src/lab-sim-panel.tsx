@@ -3,7 +3,7 @@
 // the drafts and command history. Closing the dialog keeps the session in memory. Nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
-import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type PracticeMode, type StarterRequest} from './lab-config.ts';
+import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterLabUrl, type PracticeMode, type StarterGuide, type StarterRequest} from './lab-config.ts';
 import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Prediction} from './lab-mixed.ts';
 import {mixedDebrief} from './lab-mixed-review.ts';
 import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
@@ -238,15 +238,22 @@ function ShareDebrief({debrief, kind}: {debrief(href: string): string; kind: 'ca
   </div>;
 }
 
-function ShareCase({id}: {id: string}){
+function SharePracticeLink(props: {id: string} | {guide: StarterGuide}){
   const {copy, status, manual} = usePracticeCopy();
+  const guide = 'guide' in props;
+  const param = guide ? props.guide : caseParam(props.id);
+  const label = tr(guide ? 'simCopyGuide' : 'simCopyCase');
+  const name = guide && props.guide === 'dual-uplink' ? tr('simUplinkTitle') : tr('simFirstTitle');
+  const hint = guide ? tr('simGuideHint', {name}) : tr('simCaseHint');
+  const copied = tr(guide ? 'simGuideCopied' : 'simCaseCopied');
   return <div id="simShare">
     <div className="row">
-      <strong id="simCaseId">{tr('simCase', {id})}</strong>
-      <button type="button" id="simCopyCase" disabled={status === 'copying'} onClick={() => copy(starterCaseUrl(location.href, getLang(), id))}>{tr('simCopyCase')}</button>
-      <span className="sub" role="status">{tr(status === 'copied' ? 'simCaseCopied' : status === 'manual' ? 'simCaseManual' : 'simCaseHint')}</span>
+      {!guide && <strong id="simCaseId">{tr('simCase', {id: props.id})}</strong>}
+      <button type="button" id={guide ? 'simCopyGuide' : 'simCopyCase'} disabled={status === 'copying'}
+        onClick={() => copy(starterLabUrl(location.href, getLang(), param))}>{label}</button>
+      <span className="sub" role="status">{status === 'copied' ? copied : status === 'manual' ? tr('simCaseManual') : hint}</span>
     </div>
-    {status === 'manual' && <input type="text" id="simCaseUrl" readOnly value={manual} aria-label={tr('simCopyCase')}
+    {status === 'manual' && <input type="text" id={guide ? 'simGuideUrl' : 'simCaseUrl'} readOnly value={manual} aria-label={label}
       onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
   </div>;
 }
@@ -346,14 +353,20 @@ interface Kept {sim: Sim; state: SimState; round: number; node: string; logs: Re
   variant: number; invalidCase: boolean; elapsed: number; mixed?: MixedSession; walk?: FirstWalk | UplinkDrill}
 const kept = new Map<string, Kept>();
 const keptKey = (lab: Lab, starter?: boolean) => JSON.stringify([starter ? 'starter' : 'hall', lab.name, lab.nodes.map(n => n.name), lab.commands]);
-const keptParam = ({sim, mixed}: Kept) => {
+const guideParam = (walk: Kept['walk']): StarterGuide | undefined =>
+  walk && ('rows' in walk ? 'dual-uplink' : 'first-checks');
+const keptParam = ({sim, mixed, walk}: Kept) => {
+  const guide = guideParam(walk);
+  if (guide) return guide;
   if (mixed) return 'mixed';
   const id = sim.challenge && starterCaseId(sim.challenge);
   return id ? caseParam(id) : sim.mode;
 };
-// A plain open resumes whatever was left; a link to another exercise or case starts that one instead
-const resumes = (k: Kept, request: StarterRequest) =>
-  request === 'ready' || keptParam(k) === (typeof request === 'object' ? request.caseParam : request);
+// An explicit guide starts at the beginning. A plain open resumes the last session.
+function resumes(k: Kept, request: StarterRequest){
+  if (typeof request === 'object') return 'caseParam' in request && keptParam(k) === request.caseParam;
+  return request === 'ready' || keptParam(k) === request;
+}
 
 export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onClose}: {
   lab: Lab; starter?: boolean; initialMode?: StarterRequest; onParamChange?(param: string): void; onClose(): void;
@@ -364,8 +377,9 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const started = useRef(Date.now() - (saved?.elapsed ?? 0));
   const first = repairLink(lab);
   const hasHostPair = lab.nodes.filter(n => n.role === 'host').length > 1;
-  const [shared] = useState(() => typeof initialMode === 'object' && !saved ? readStarterCase(lab, initialMode.caseParam) : undefined);
-  const [invalidCase, setInvalidCase] = useState(saved ? saved.invalidCase : typeof initialMode === 'object' && !shared);
+  const requestedCase = typeof initialMode === 'object' && 'caseParam' in initialMode ? initialMode.caseParam : undefined;
+  const [shared] = useState(() => requestedCase && !saved ? readStarterCase(lab, requestedCase) : undefined);
+  const [invalidCase, setInvalidCase] = useState(saved ? saved.invalidCase : !!requestedCase && !shared);
   const [mixed, setMixed] = useState(() => saved?.mixed ?? (initialMode === 'mixed' && first ? startMixed(first) : undefined));
   const [sim, setSim] = useState(() => {
     if (saved) return saved.sim;
@@ -383,12 +397,26 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const [round, setRound] = useState(saved?.round ?? 0);
   const [variant, setVariant] = useState(saved?.variant ?? 0);
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
-  const [savedWalk, setWalk] = useState<FirstWalk | UplinkDrill | undefined>(saved?.walk);
+  const [savedWalk, setWalk] = useState<Kept['walk']>(() => {
+    if (saved) return saved.walk;
+    if (starter && typeof initialMode === 'object' && 'guide' in initialMode){
+      return initialMode.guide === 'first-checks' ? {step: 'neighbors'} : {rows: []};
+    }
+  });
   const network = useMemo(() => starter && sim.mode === 'ready' ? firstNetwork(sim, net, state) : undefined,
     [starter, sim, net, state]);
   const walk = savedWalk && network && ('rows' in savedWalk
     ? syncUplinks(savedWalk, network) : syncFirstWalk(savedWalk, network));
   useEffect(() => { if (savedWalk !== walk) setWalk(walk); }, [savedWalk, walk]);
+  const guide = guideParam(walk);
+  function changeWalk(next?: Kept['walk']){
+    const param = guideParam(next);
+    if (param !== guide){
+      setInvalidCase(false);
+      onParamChange?.(param ?? 'ready');
+    }
+    setWalk(next);
+  }
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
   const summary = mixed && progress && mixedDebrief(mixed, progress);
@@ -525,11 +553,12 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </ExerciseMenu>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
-            {network && <FirstChecks lab={lab} network={network} walk={walk} change={setWalk} toggle={toggle}
+            {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle}
               inspect={command => { pick('leaf01'); exec(command, 'leaf01'); }} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
-            {caseId && <ShareCase key={caseId} id={caseId} />}
+            {guide && <SharePracticeLink key={guide} guide={guide} />}
+            {caseId && <SharePracticeLink key={caseId} id={caseId} />}
             {exercise && checks && <RepairExercise key={round} checks={checks} mixed={mixed}
               sim={sim} net={net} target={exercise} caseId={caseId} starter={starter}
               choose={prediction => setMixed(current => current && recordPrediction(current, prediction))}

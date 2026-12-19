@@ -19,9 +19,15 @@ The **Exercise** menu groups activities by learning goal. **Compare other goals*
 
 On a custom plane, the menu and guide show only available groups. Guided troubleshooting and challenges need a leaf–spine uplink. EVPN needs at least two hosts. The menu still offers RoCE with one host.
 
+### Share a starter guide
+
+Open [First network checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or the [Dual uplink outage drill](https://datahall.qfc.network/?lang=en&lab=dual-uplink) directly. In either activity, **Copy guide link** shares only the language and guide name. If clipboard access is blocked, select the link below the button and copy it manually.
+
+The recipient starts at the first step, even if you copied the link during the quiz. Your hall layout, cable changes, terminal drafts, configuration edits and quiz answers stay on your page. To continue your own work, close the window and reopen **Network practice lab** on the same page. Reloading a guide link starts over.
+
 ### First network checks
 
-On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), choose **First network checks · Start guide**. You can also explore freely. The guide appears only on the starter.
+[Start the six checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or select **First network checks · Start guide** on the configured starter fabric. You can also explore freely. The guide appears only on the starter.
 
 1. On `leaf01`, run `nv show vrf default router bgp neighbor`, then `ping leaf02`. Use the buttons to keep unfinished terminal commands intact. Both uplinks should show `established`.
 2. Disconnect `leaf01 swp3` from `spine01` using the guide or the topology. Run both checks again. The first session is now `idle`. Ping still succeeds via `spine02`, the only remaining path.
@@ -33,7 +39,7 @@ Closing and reopening the lab resumes the guide until you reload the page. Exiti
 
 ### Dual uplink outage drill
 
-On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), choose **Dual uplink outage drill**. Start with both paths working. Use the suggested link button or toggle either uplink on the topology. The table records the BGP states, next hops and ping result after each change. Use **BGP neighbors**, **Route to leaf02** or **ping leaf02** to verify the current row in the terminal on `leaf01`.
+[Start the drill](https://datahall.qfc.network/?lang=en&lab=dual-uplink) or choose **Dual uplink outage drill** on the configured starter fabric. Start with both paths working. Use the suggested link button or toggle either uplink on the topology. The table records the BGP states, next hops and ping result after each change. Use **BGP neighbors**, **Route to leaf02** or **ping leaf02** to verify the current row in the terminal on `leaf01`.
 
 1. Disconnect `swp3`, then `swp4`. Ping still works after the first cut. After the second, both neighbors are idle and the route to `10.255.1.2/32` disappears. Ping reports `Network is unreachable`.
 2. Reconnect one uplink. A single next hop is enough for ping to work again. Reconnect the second to restore redundancy.
@@ -248,7 +254,11 @@ The first command after `cd` checks both committed files. The second compares a 
 
 自定义网络的菜单和指南只显示可用的练习。引导排障和挑战需要叶交换机与脊交换机之间的上联。EVPN 至少需要两台主机，只有一台主机时仍可练习 RoCE。
 
-**[首次网络检查](https://datahall.qfc.network/?lang=zh&lab)**　在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」，也可直接自由探索。自定义机房不显示此入口。
+**分享入门练习**　下方两条链接可直达对应引导。练习中点击「复制引导链接」，只会分享语言和引导名称。浏览器禁止访问剪贴板时，可选中按钮下方的链接手动复制。
+
+即使在小测中复制链接，收件人也会从第一步开始。链接不含机房设计、接线变化、终端草稿、配置改动或小测答案。要继续自己的进度，请在同一页面关闭练习窗口，再点击「网络练习环境」。刷新直达链接会从头开始。
+
+**[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 
 1. 在 `leaf01` 运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。点击引导中的命令可保留终端草稿。此时两条上联都应显示 `established`。
 2. 用引导按钮或拓扑图断开 `leaf01 swp3` 到 `spine01` 的链路，再做两项检查。第一条会话变成 `idle`。ping 仍能成功，但只剩经过 `spine02` 的一条路径。
@@ -258,7 +268,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或切换练习会清空引导进度和改动。
 
-**[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab)**　在示例网络的「已配置网络」中点击「双上联中断练习」。先确认两条路径都正常。按提示操作，或在拓扑图上任选一条上联开始。表格逐步记录 BGP 状态、下一跳和 ping 结果。点击「BGP 邻居」「到 leaf02 的路由」或「ping leaf02」，可在 `leaf01` 的终端核对当前结果。
+**[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab=dual-uplink)**　点击链接开始练习，也可以在示例网络的「已配置网络」中点击「双上联中断练习」。先确认两条路径都正常。按提示操作，或在拓扑图上任选一条上联开始。表格逐步记录 BGP 状态、下一跳和 ping 结果。点击「BGP 邻居」「到 leaf02 的路由」或「ping leaf02」，可在 `leaf01` 的终端核对当前结果。
 
 1. 依次断开 `swp3` 和 `swp4`。断开第一条后仍能 ping 通。断开第二条后，两个邻居都变为 idle，到 `10.255.1.2/32` 的路由消失，ping 返回 `Network is unreachable`。
 2. 先恢复一条上联。此时只有一个下一跳，已经能 ping 通。再恢复另一条上联，网络才重新具备冗余。

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {CAT, CABLES} from '../src/catalog.ts';
-import {caseParam, readStarterCase, starterCaseId, starterCaseUrl, starterMode} from '../src/lab-config.ts';
+import {caseParam, readStarterCase, starterCaseId, starterCaseUrl, starterLabUrl, starterMode} from '../src/lab-config.ts';
 import {starterLab} from '../src/lab-export.ts';
 import {buildSim, checkRepair, solve, START} from '../src/lab-sim.ts';
 
@@ -42,5 +42,24 @@ describe('GB300 starter case links', () => {
       expect(readStarterCase(lab, param)).toBeUndefined();
     }
     expect(readStarterCase({...lab, links: []}, 'case-v1-01')).toBeUndefined();
+  });
+});
+
+describe('starter guide links', () => {
+  it('keeps only the selected language and guide in a shared address', () => {
+    const href = 'https://user:secret@example.test/editor/?lang=zh&lab=case-v1-18&draft=private#layout=4,2,gb300:0.3';
+    for (const guide of ['first-checks', 'dual-uplink']){
+      for (const lang of ['en', 'zh'] as const){
+        const url = starterLabUrl(href, lang, guide);
+        expect(url).toBe(`https://example.test/editor/?lang=${lang}&lab=${guide}`);
+        expect(starterMode(new URL(url).searchParams.get('lab'))).toEqual({guide});
+      }
+    }
+  });
+
+  it('opens normal practice for incomplete or unsupported guide names', () => {
+    for (const value of ['', 'first-checks-2', 'dual-uplink-quiz', 'dual-uplink ', 'guide', 'constructor']){
+      expect(starterMode(value)).toBe('ready');
+    }
   });
 });

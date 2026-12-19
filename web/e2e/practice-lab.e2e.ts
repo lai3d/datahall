@@ -1277,6 +1277,98 @@ test('random challenge hides the answer, repeats the same case and explains each
   expect(errors).toEqual([]);
 });
 
+test('a first checks link opens a fresh guide while the sender can resume the interrupted probe', async ({page, context}) => {
+  const errors = await openApp(page, '/?lang=zh&lab&campaign=private' + HALL);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {value: {
+      writeText: async (url: string) => sessionStorage.setItem('guideUrl', url),
+    }});
+  });
+  const source = page.url(), input = page.locator('#simInput');
+  await expect(page.locator('#simCopyGuide')).toHaveCount(0);
+  await page.locator('#simFirstStart').click();
+  await input.fill('nv unset interface swp1');
+  await input.press('Enter');
+  await input.fill('private draft');
+  await page.locator('#simFirstProbe').click();
+  await page.locator('#simFirstProbe').click();
+  await page.locator('#simFirstTrace').click();
+  await page.locator('#simFirstLink').click();
+  await expect(page.locator('#simFirst')).toHaveAttribute('data-step', 'compare');
+  await page.locator('#simCopyGuide').press('Enter');
+  await expect(page.locator('#simShare')).toContainText('链接已复制');
+  const link = await page.evaluate(() => sessionStorage.getItem('guideUrl')!);
+  expect(link).toBe(new URL('/?lang=zh&lab=first-checks', source).href);
+  expect(page.url()).toBe(source);
+
+  const saved = await page.evaluate(() => localStorage.getItem('dchall.v1'));
+  const recipient = await context.newPage();
+  recipient.on('pageerror', error => errors.push(error.message));
+  await recipient.goto(link);
+  await recipient.waitForFunction(() => !!window.__datahall);
+  expect(recipient.url()).toBe(link);
+  await expect(recipient.locator('#simFirst')).toHaveAttribute('data-step', 'neighbors');
+  await expect(recipient.locator('#simFirstTitle')).toContainText('首次网络检查');
+  await expect(recipient.locator('#sim')).toHaveAttribute('data-links-down', '0');
+  await expect(recipient.locator('#simInput')).toHaveValue('');
+  await expect(recipient.locator('#simOut')).not.toContainText('nv unset');
+  await expect(recipient.locator('#simDiscard, #simFirstPaths, #simInvalidCase, #simCaseId')).toHaveCount(0);
+  await recipient.locator('#simFirstProbe').click();
+  await expect(recipient.locator('#simFirst')).toHaveAttribute('data-step', 'ping');
+  await recipient.reload();
+  await expect(recipient.locator('#simFirst')).toHaveAttribute('data-step', 'neighbors');
+  await recipient.waitForFunction(() => !!window.__datahall);
+  await recipient.locator('#simClose').click();
+  await expect(recipient.locator('#sim')).toHaveCount(0);
+  expect(new URL(recipient.url()).search).toBe('?lang=zh');
+  expect(new URL(recipient.url()).hash).toContain('gb200:4.3');
+  expect(await recipient.evaluate(() => localStorage.getItem('dchall.v1'))).toBe(saved);
+
+  await page.locator('#simClose').click();
+  await page.locator('#practiceOpen').click();
+  await expect(page.locator('#simFirst')).toHaveAttribute('data-step', 'compare');
+  await expect(page.locator('#simFirstPaths')).toContainText('spine01');
+  await expect(page.locator('#sim')).toHaveAttribute('data-links-down', '1');
+  await expect(input).toHaveValue('private draft');
+  await expect(page.locator('#simDiscard')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a shared quiz opens the dual uplink baseline and standalone guide links follow the selected activity', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=dual-uplink');
+  const link = new URL('/?lang=en&lab=dual-uplink', page.url()).href;
+  expect(page.url()).toBe(link);
+  const drill = page.locator('#simUplinks');
+  await expect(drill).toHaveAttribute('data-phase', 'baseline');
+  await expect(page.locator('#simInvalidCase, #simFirst, #simCaseId')).toHaveCount(0);
+  for (let i = 0; i < 4; i++) await page.locator('#simUplinkLink').click();
+  await page.locator('#simQuizStart').click();
+  await page.locator('#simUplinkQuiz input').first().check();
+  await page.locator('#simQuizSubmit').click();
+  await expect(page.locator('#simQuizResult')).toBeVisible();
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+  await expect(page.locator('#simShare')).toContainText('Dual uplink outage drill');
+  await page.locator('#simCopyGuide').click();
+  const manual = page.locator('#simGuideUrl');
+  await expect(manual).toHaveValue(link);
+  await manual.click();
+  expect(await manual.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!))).toBe(link);
+  await expect(page.locator('#simQuizResult')).toBeVisible();
+  await page.reload();
+  await expect(drill).toHaveAttribute('data-phase', 'baseline');
+  await expect(drill.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('#simGuideUrl, #simUplinkQuiz, #simQuizResult')).toHaveCount(0);
+  await page.locator('#simUplinkExit').click();
+  await expect(page.locator('#simCopyGuide')).toHaveCount(0);
+  expect(page.url()).toBe(link.replace('dual-uplink', 'ready'));
+  await page.locator('#simFirstStart').click();
+  expect(page.url()).toBe(link.replace('dual-uplink', 'first-checks'));
+  await page.locator('#simMode').selectOption('repair');
+  expect(page.url()).toBe(link.replace('dual-uplink', 'repair'));
+  await expect(page.locator('#simCopyGuide, #simFirst')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('copying a starter challenge shares only the original case across tabs', async ({page, context}) => {
   const errors = await openApp(page, '/?lang=zh&lab=challenge&campaign=private' + HALL);
   await page.evaluate(() => {
