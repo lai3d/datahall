@@ -661,7 +661,12 @@ const zh: typeof en = {
   simCorrect: '正确',
   simIncorrect: '错误',
   simSkipped: '未作答',
-  simNoneAnswered: '全部修复，未作判断，不计算准确率。',
+  simCopyMixed: '复制整组复盘',
+  simCopyRound: '复制本题复盘',
+  simMixedLink: '打开链接会在示例网络中随机开始新一组四题练习。',
+  simRepairResult: '修复结果',
+  simRepairVerified: '验证通过',
+  simNoneAnswered: ({n}: {n: number}) => `未作答 ${n} 题，不计算准确率。`,
   simAccuracy: ({correct, answered, accuracy, skipped}: {correct: number; answered: number; accuracy: number; skipped: number}) =>
     `首次判断准确率 ${accuracy}%（${correct}/${answered}）· 未作答 ${skipped} 题`,
   simRouteChallenge: '去程或回程路由盲测',

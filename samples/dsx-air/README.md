@@ -36,13 +36,17 @@ The first cut removes one path. A successful ping alone can hide that loss of re
 [Start a mixed set](https://datahall.qfc.network/?lang=en&lab=mixed) or choose **Mixed practice · 4 faults** in the lab on your own plane. The lab shuffles four faults into a set. Each occurs once. Check the symptoms and use the route or peer probes described below.
 
 1. Optionally select a first diagnosis. The first choice is final. **Retry round** clears commands and edits but keeps the fault and your first choice. A verified repair without a choice counts as skipped, even on retry.
-2. Apply the fix and check the review. **Next fault** becomes available only while the repair passes verification. A wrong diagnosis still lets you advance after a successful repair. **Copy debrief** covers just that round and links to a random starter round of the same type.
+2. Apply the fix and check the review. **Next fault** becomes available only while the repair passes verification. A wrong diagnosis still lets you advance after a successful repair. **Copy round debrief** covers just that round and links to a random starter round of the same type.
 3. After four repairs, compare each first diagnosis with the original fault. The score divides correct answers by answered rounds. Skipped rounds are counted separately. If you skipped all four, the lab shows the repairs without a percentage.
-4. Choose **Retry incorrect and skipped diagnoses** below the table for one shuffled follow-up. Each missed fault appears once, with a fresh choice and a fresh repair. If all four answers were correct, only **New set** appears.
+4. Choose **Retry incorrect and skipped diagnoses** below the table for one shuffled follow-up. Each missed fault appears once, with a fresh choice and a fresh repair. If all four answers were correct, choose **New set** to practice again.
 
 During the follow-up, the original score stays visible but the answer table stays hidden. Finish all repairs to see the separate follow-up score. Expand **Original set** to compare the two tables. For example, two correct diagnoses, one wrong answer and one skip give 67% (2/3) and two follow-up rounds. Getting both right gives 100% (2/2) on the follow-up and leaves the original 67% intact.
 
-**New set** clears both scores and reshuffles all four faults. Reopening the same lab resumes the set, including the order, first diagnoses and results. Switching exercises or reloading the page clears progress. The link starts a fresh set and carries no answers or scores.
+After all repairs pass, choose **Copy set summary** below the results. The text lists each first diagnosis, original fault, verdict and repair result, plus accuracy and skipped rounds. After a follow-up it includes both sets separately, even when the original table is collapsed. The link starts a fresh random set on the starter fabric. It carries no answers or scores.
+
+The summary omits commands, drafts, device names, interfaces, addresses and hall details. If the browser blocks copying, click the text box to select the summary and copy it manually. Starting a follow-up or breaking a repair hides the summary until verification passes again.
+
+**New set** clears both scores and reshuffles all four faults. Reopening the same lab resumes the set, including the order, first diagnoses and results. Switching exercises or reloading the page clears progress.
 
 ### Forward or return route challenge
 
@@ -192,13 +196,17 @@ The first command after `cd` checks both committed files. The second compares a 
 **[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)**　也可在自定义网络的练习窗口选择「四题混合排障」。系统随机排列四种故障，每种出现一次。先看症状，再按下方说明检查路由或 BGP 邻居。
 
 1. 首次判断可选，选定后锁定。「重试本题」清空命令和改动，保留故障和首次判断。直接修复记为未作答，重试也不能补答。
-2. 应用修复后查看复盘。只有验证通过时才能进入下一题，判断错误不影响修复结果。「复制复盘摘要」只分享当前题，链接会在示例网络中随机抽取同类盲测。
+2. 应用修复后查看复盘。只有验证通过时才能进入下一题，判断错误不影响修复结果。「复制本题复盘」只分享当前题，链接会在示例网络中随机抽取同类盲测。
 3. 四题都修好后，逐题核对首次判断和原始故障。准确率按答对题数除以已作答题数计算，未作答单列。全部跳过时只显示修复结果，不计算准确率。
-4. 点击成绩表下的「复练错题和未作答题」，把判断错误和跳过的题打乱后各练一次。每题都可重新判断并修复。首轮四题全对时只显示「再练一组」。
+4. 点击成绩表下的「复练错题和未作答题」，把判断错误和跳过的题打乱后各练一次。每题都可重新判断并修复。首轮四题全对时，点击「再练一组」即可继续练习。
 
 复练时保留首轮总分，隐藏首轮答案。完成全部修复后，单独显示复练成绩，展开「首轮」可对照两张成绩表。例如，首轮答对 2 题、答错 1 题、跳过 1 题，准确率为 67%（2/3）。复练这两题都答对，复练准确率为 100%（2/2），首轮仍为 67%。
 
-「再练一组」会清空两轮成绩，重新打乱四种故障。关闭窗口后重新打开同一机房练习，可继续原有题序、判断和成绩。切换练习或刷新页面会清空进度。链接不包含答案或成绩。
+全部修复通过验证后，点击成绩表下的「复制整组复盘」。摘要会逐题列出首次判断、原始故障、判断对错和修复结果，并汇总准确率与未作答题数。完成专项复练后，即使首轮明细处于折叠状态，摘要也会分开列出两轮结果。附带链接会在示例网络中随机开始新一组练习，不含答案或成绩。
+
+摘要不含命令、草稿、设备名、端口、地址或机房信息。若浏览器阻止复制，点击文本框即可全选并手动复制。进入复练或修复再次失效时，整组复盘会隐藏，直到当前组全部通过验证。
+
+「再练一组」会清空两轮成绩，重新打乱四种故障。关闭窗口后重新打开同一机房练习，可继续原有题序、判断和成绩。切换练习或刷新页面会清空进度。
 
 **[去程或回程路由盲测](https://datahall.qfc.network/?lang=zh&lab=route-challenge)**　BGP 会话已建立，但 ping 失败。每次打开链接，系统随机停用叶交换机或脊交换机的直连路由重分发。先在叶交换机检查 BGP 和 ping，再对照两端的路由。去程要在叶交换机查脊交换机的环回前缀，回程要在脊交换机查叶交换机的环回前缀。按钮上标明了设备和前缀。
 

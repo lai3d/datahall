@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (copy a mixed practice summary)
+## Now (choose practice by learning goal)
 
-After a verified mixed set, offer a summary of the entire set alongside the existing single-round debrief. Separate original and follow-up diagnoses, faults, repairs, accuracy and skipped rounds. Include a link that starts a fresh random starter set. Omit commands, drafts, device identifiers and hall design details.
+Group the exercise menu into configuration basics, guided troubleshooting, blind and mixed challenges, and EVPN and RoCE. Add brief descriptions to help beginners choose a starting point without revealing blind answers. Preserve existing links, case numbers, keyboard controls and session recovery.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ After a verified mixed set, offer a summary of the entire set alongside the exis
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Copy a mixed practice summary](../samples/dsx-air/#four-mixed-troubleshooting-rounds). After all repairs pass, copy diagnoses, faults, checks and scores for the original and follow-up sets separately from a single round. The link starts a new random set. The summary omits hall and terminal details (2026-12-19).
 - ✅ [Retry missed diagnoses](https://datahall.qfc.network/?lang=en&lab=mixed). After four verified repairs, retry only incorrect and skipped diagnoses. Keep the original score visible, score the follow-up separately and compare both tables on completion (2026-12-19).
 - ✅ [Four mixed troubleshooting rounds](https://datahall.qfc.network/?lang=en&lab=mixed). Practice both route faults, a missing spine neighbor and a missing spine local AS once each. Verify repairs before advancing, then review first diagnoses, accuracy, skips and repair results (2026-12-19).
 - ✅ [Copy a blind debrief](../samples/dsx-air/#copy-a-blind-debrief). After a verified route or Waiting for peer repair, share the optional prediction, original fault, evidence and checks. The link explains the random draw. Custom planes omit device and address details (2026-12-19).
