@@ -111,7 +111,7 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, C
   const reference = lab.commands[node] ?? [];
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
-  if (mode === 'roce') return roceStart(lab, node);
+  if (mode === 'roce') return roceStart(lab, node, variant);
   if (mode === 'evpn') return evpnStart(lab, node, variant);
   if (!target) return reference;
 
@@ -197,17 +197,39 @@ const AR = 'router adaptive-routing';
 const ROCE_MODE = 'nv set qos roce mode ';
 // The RoCE exercise starts from a working fabric with roce-practice.txt applied everywhere, except for two settings:
 // the last spine runs RoCE in lossy mode, and one leaf uplink is left out of adaptive routing
-export function roceFaults(lab: Lab): {lossy?: string; port?: {node: string; iface: string}}{
-  const spines = lab.nodes.filter(n => n.role === 'spine'), leaves = lab.nodes.filter(n => n.role === 'leaf');
-  const leaf = leaves[1] ?? leaves[0];
-  const line = leaf && lab.practice[leaf.name]?.find(l => l.startsWith('nv set interface '));
-  return {lossy: spines.at(-1)?.name, port: leaf && line ? {node: leaf.name, iface: line.split(' ')[3]!} : undefined};
+// Each RoCE case changes two settings of the plan, on two switches. Leaves and spines are picked by position, so the
+// cases work on any plane; `off` drops RoCE altogether and `global` the switch-wide adaptive routing
+export type RoceFault = {node: string; kind: 'lossy' | 'off' | 'global' | 'port'; iface?: string};
+type Pick = {role: 'leaf' | 'spine'; at: number; kind: RoceFault['kind']; port?: 'first' | 'last'};
+const ROCE_CASES: Pick[][] = [
+  [{role: 'spine', at: -1, kind: 'lossy'}, {role: 'leaf', at: 1, kind: 'port', port: 'first'}],
+  [{role: 'leaf', at: 0, kind: 'off'}, {role: 'spine', at: 0, kind: 'port', port: 'last'}],
+  [{role: 'spine', at: 0, kind: 'global'}, {role: 'leaf', at: 2, kind: 'lossy'}],
+  [{role: 'leaf', at: -1, kind: 'port', port: 'last'}, {role: 'spine', at: -1, kind: 'port', port: 'first'}],
+  [{role: 'leaf', at: 1, kind: 'global'}, {role: 'spine', at: -1, kind: 'off'}],
+];
+export const ROCE_ROUNDS = ROCE_CASES.length;
+export function roceFaults(lab: Lab, variant = 0): RoceFault[]{
+  const picks = ROCE_CASES[((variant % ROCE_ROUNDS) + ROCE_ROUNDS) % ROCE_ROUNDS]!;
+  return picks.flatMap(({role, at, kind, port}) => {
+    const nodes = lab.nodes.filter(n => n.role === role);
+    const node = nodes.at(at % Math.max(1, nodes.length));
+    const ports = node ? (lab.practice[node.name] ?? []).filter(l => l.startsWith('nv set interface ')).map(l => l.split(' ')[3]!) : [];
+    if (!node || (kind === 'port' && !ports.length)) return [];
+    return [kind === 'port' ? {node: node.name, kind, iface: port === 'last' ? ports.at(-1)! : ports[0]!} : {node: node.name, kind}];
+  });
 }
-function roceStart(lab: Lab, node: string): string[]{
-  const {lossy, port} = roceFaults(lab);
-  const practice = (lab.practice[node] ?? [])
-    .map(l => node === lossy && l === ROCE_MODE + 'lossless' ? ROCE_MODE + 'lossy' : l)
-    .filter(l => !(port?.node === node && l.startsWith(`nv set interface ${port.iface} ${AR} `)));
+function roceStart(lab: Lab, node: string, variant = 0): string[]{
+  const mine = roceFaults(lab, variant).filter(f => f.node === node);
+  const practice = (lab.practice[node] ?? []).flatMap(l => {
+    for (const f of mine){
+      if (f.kind === 'lossy' && l === ROCE_MODE + 'lossless') return [ROCE_MODE + 'lossy'];
+      if (f.kind === 'off' && l.startsWith('nv set qos ')) return [];
+      if (f.kind === 'global' && l.startsWith(`nv set ${AR} `)) return [];
+      if (f.kind === 'port' && l.startsWith(`nv set interface ${f.iface} ${AR} `)) return [];
+    }
+    return [l];
+  });
   return [...(lab.commands[node] ?? []), ...practice];
 }
 

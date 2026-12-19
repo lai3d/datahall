@@ -6,7 +6,7 @@
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
 import {applyEvpn, editEvpn, evpnCommands, evpnYaml, overlayNetplan, overlayPlan, overlayReach, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, type EvpnConf, type Overlay} from './lab-evpn.ts';
-import {challengeMode, configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode, type LabSetup} from './lab-config.ts';
+import {challengeMode, configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, ROCE_ROUNDS, type Challenge, type LabMode, type LabSetup} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
@@ -115,7 +115,7 @@ export function buildSim(lab: Lab, setup: LabSetup = 'ready', variant = 0): Sim{
     h.addresses[m.hostIface] = [m.ip];
     h.statics = h.statics.filter(s => s.iface !== m.hostIface);
   }
-  return {lab, mode: challenge ? challengeMode(challenge) : mode, overlay, variant: overlay && variant, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  return {lab, mode: challenge ? challengeMode(challenge) : mode, overlay, variant: mode === 'evpn' || mode === 'roce' ? variant : undefined, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -547,7 +547,8 @@ export function checkRoce(sim: Sim){
   const planned = switches.flatMap(d => (sim.lab.practice[d.name] ?? []).filter(l => l.startsWith('nv set interface ')).map(l => ({d, iface: l.split(' ')[3]!})));
   const lossless = switches.filter(d => d.roce === 'lossless').length;
   const routed = planned.filter(({d, iface}) => d.adaptive && d.adaptivePorts?.has(iface)).length;
-  return {switches: switches.length, lossless, ports: planned.length, routed, complete: lossless === switches.length && routed === planned.length};
+  return {switches: switches.length, lossless, ports: planned.length, routed, complete: lossless === switches.length && routed === planned.length,
+    round: (sim.variant ?? 0) % ROCE_ROUNDS + 1, rounds: ROCE_ROUNDS};
 }
 
 function configYaml({sim, d}: Ctx): string[]{
