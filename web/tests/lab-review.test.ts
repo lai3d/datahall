@@ -75,7 +75,7 @@ it.each(['en', 'zh'])('starts with the same inspection for each uplink and expla
   expect(first.size).toBe(8);
 });
 
-it('offers neighbor checks only for a live peer AS mismatch, even in a different starter fault', () => {
+it('offers both neighbor checks only for a live peer AS mismatch, even in a different starter fault', () => {
   const challenge = readStarterCase(lab, caseParam('02'))!;
   const {target} = challenge, {node, iface} = target.b;
   let sim = buildSim(lab, challenge);
@@ -119,6 +119,43 @@ it.each(['en', 'zh'])('offers the actual interface checks for a disconnected cab
       expect(result.out.join(' ')).toMatch(/admin-status +up +oper-status +down/);
     }
     expect(challengeHints(target, checkRepair(sim, solve(sim, START), target))?.probes).toBeUndefined();
+  }
+});
+
+it.each(['en', 'zh'])('checks only the waiting session’s spine port and distinguishes missing and idle neighbors in %s', lang => {
+  setLang(lang);
+  for (const target of lab.links.filter(l => l.kind === 'trunk')){
+    const {node, iface} = target.b;
+    for (const missing of ['neighbor', 'local AS']){
+      let sim = buildSim(lab, {target, fault: 'missing-route'});
+      const send = (line: string) => { sim = run(sim, solve(sim, START), node, line, 700).next!; };
+      const hints = () => challengeHints(target, checkRepair(sim, solve(sim, START), target))!;
+      const peer = 'vrf default router bgp neighbor ' + iface;
+      send('nv unset ' + (missing === 'neighbor' ? peer : 'router bgp autonomous-system'));
+      expect(hints().probes).toBeUndefined();
+      send('nv config apply');
+      const {inspect, explain, probes} = hints();
+      expect(inspect).not.toContain('Waiting for peer');
+      expect(explain).toMatch(/Waiting for peer.*session-state.*idle.*last-reset-reason/);
+      expect(probes).toHaveLength(1);
+      const [probe] = probes!;
+      expect(probe.label).toContain(node + ' ' + iface);
+      expect(probe.node).toBe(node);
+      expect(probe.command).toBe('nv show ' + peer);
+      const result = run(sim, solve(sim, START), probe.node, probe.command, 800);
+      expect(result.next).toBeUndefined();
+      if (missing === 'neighbor'){
+        expect(result.note).toEqual({key: 'noNeighbor', arg: iface});
+      } else {
+        expect(result.out.join(' ')).toMatch(/session-state +idle +last-reset-reason +No local AS/);
+        expect(inspect).toContain('nv show router bgp');
+        expect(explain).toContain('65200');
+      }
+      send('nv set ' + (missing === 'neighbor' ? peer + ' remote-as external' : 'router bgp autonomous-system 65200'));
+      expect(hints().probes).toEqual(probes);
+      send('nv config apply');
+      expect(hints().probes).toBeUndefined();
+    }
   }
 });
 

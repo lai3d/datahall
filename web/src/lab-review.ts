@@ -1,6 +1,6 @@
 import {getLang, tr} from './i18n.ts';
 import {configDiff, starterCaseUrl, type Challenge} from './lab-config.ts';
-import type {LabLink} from './lab-export.ts';
+import type {LabEnd, LabLink} from './lab-export.ts';
 import type {checkRepair, Sim} from './lab-sim.ts';
 
 // Match each switch's nv config diff in topology order. The applied commands
@@ -29,18 +29,34 @@ export function challengeReview({fault, target}: Challenge, checks: ReturnType<t
 
 export const neighborCommand = (port: string) => `nv show vrf default router bgp neighbor ${port}`;
 
+interface ExerciseHint {
+  inspect: string;
+  explain: string;
+  probes?: {node: string; command: string; label: string}[];
+}
+
+function neighborProbe({node, iface}: LabEnd){
+  return {node, command: neighborCommand(iface), label: tr('simInspectNeighbor', {name: node, port: iface})};
+}
+
 // The learner may have changed the configuration or cut a link. Read the current checks,
 // keeping the original fault exclusively for the post-repair review.
-export function challengeHints(target: LabLink, checks: ReturnType<typeof checkRepair>){
+export function challengeHints(target: LabLink, checks: ReturnType<typeof checkRepair>): ExerciseHint | undefined{
   if (checks.complete) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   const {session, prefix, returnRoute, asMatch, leafAs, spineAs} = checks;
-  if (!asMatch) return {
+  const asHint = asMatch ? undefined : {
     inspect: tr('simHintInspectAs', {leaf, spine}),
     explain: tr('simHintReadLocal', {leaf, spine, leafAs, spineAs}),
   };
-
-  const inspect = tr('simHintInspect', {leaf, port, spine, prefix});
+  const inspect = asHint?.inspect ?? tr('simHintInspect', {leaf, port, spine, prefix});
+  // A spine without a local AS can still have a configured neighbor. Keep both checks available.
+  if (session?.reason === 'Waiting for peer') return {
+    inspect,
+    explain: [tr('simHintReadPeer', {spine, port: target.b.iface}), asHint?.explain].filter(Boolean).join(' '),
+    probes: [neighborProbe(target.b)],
+  };
+  if (asHint) return asHint;
   if (!session) return {inspect, explain: tr('simHintReadMissing', {leaf, port})};
   if (session.reason === 'Interface down') return {
     inspect, explain: tr('simHintReadLink', {leaf, spine}),
@@ -48,12 +64,9 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
       node, command: `nv show interface ${iface} link`, label: tr('simInspectLink', {name: node, port: iface}),
     })),
   };
-  if (session.reason === 'Waiting for peer') return {inspect, explain: tr('simHintReadPeer', {spine, port: target.b.iface})};
   if (session.reason === 'Bad peer AS') return {
     inspect, explain: tr('simHintReadAs', {leaf, spine}),
-    probes: [target.a, target.b].map(({node, iface}) => ({
-      node, command: neighborCommand(iface), label: tr('simInspectNeighbor', {name: node, port: iface}),
-    })),
+    probes: [target.a, target.b].map(neighborProbe),
   };
   if (!returnRoute) return {inspect, explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix})};
   return {inspect, explain: tr('simHintReadPing', {leaf, spine})};
