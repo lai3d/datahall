@@ -132,7 +132,7 @@ for (const lang of ['en', 'zh']){
     await probe.click();
     await step('repeat');
     await expect(guide).toContainText('idle');
-    await expect(log).toContainText(/swp3 +65200 +idle/);
+    await expect(log).toContainText(/swp3 +idle/);
     await expect(log).toContainText(/swp4 +65200 +established/);
     await page.locator('#simTry button', {hasText: 'ping leaf02'}).click();
     await step('restore');
@@ -191,8 +191,8 @@ for (const lang of ['en', 'zh']){
     await phase('outage');
     await expect(rows.nth(2).locator('td')).toHaveText(['idle', 'idle', zh ? '无路由' : 'No route', zh ? '不通' : 'failed']);
     await drill.locator('#simUplinkBgp').click();
-    await expect(log).toContainText(/swp3 +65200 +idle/);
-    await expect(log).toContainText(/swp4 +65200 +idle/);
+    await expect(log).toContainText(/swp3 +idle/);
+    await expect(log).toContainText(/swp4 +idle/);
     await drill.locator('#simUplinkRoute').click();
     await expect(log).toContainText(zh ? '没有路由 10.255.1.2/32' : 'no route 10.255.1.2/32');
     await drill.locator('#simUplinkPing').click();
@@ -420,7 +420,7 @@ test('practice lab: inspection commands answer from the fabric, and a cut link s
   await expect(page.locator('#simCut')).toHaveText('1 link disconnected.');
   await input.fill('nv show vrf default router bgp neighbor');
   await input.press('Enter');
-  await expect(log).toContainText(/swp3 +65200 +idle/);
+  await expect(log).toContainText(/swp3 +idle/);
 
   // Each device keeps its own terminal
   await page.locator('[data-sim-node="r04c01n1"]').click();
@@ -432,7 +432,7 @@ test('practice lab: inspection commands answer from the fabric, and a cut link s
   await input.press('Enter');
   await expect(log).toContainText('10.255.0.0/16 via 10.1.0.0 dev eth1 proto static metric 101');
   await page.locator('[data-sim-node="leaf01"]').click();
-  await expect(log).toContainText(/swp3 +65200 +idle/);
+  await expect(log).toContainText(/swp3 +idle/);
 
   await page.locator('#simReconnect').click();
   await expect(sim).toHaveAttribute('data-sessions', '16');
@@ -443,7 +443,7 @@ test('practice lab: inspection commands answer from the fabric, and a cut link s
   await expect(page.locator('#sim')).toHaveCount(0);
   expect(page.url()).toContain('@f:1_rail_sx');
   await page.locator('#simOpen').click();
-  await expect(log).toContainText(/swp3 +65200 +idle/);
+  await expect(log).toContainText(/swp3 +idle/);
   await page.locator('#simRestart').click();
   await expect(log).toContainText('Connected to leaf01');
   await expect(log).not.toContainText('swp3');
@@ -959,7 +959,7 @@ for (const lang of ['en', 'zh']){
     await checks.nth(3).click();
     await expect(log).toContainText('nv show router bgp');
     await sessions.click();
-    await expect(log).toContainText(/swp4 +65104 +idle/);
+    await expect(log).toContainText(/swp4 +idle/);
     await checks.first().click();
     await expect(input).toHaveValue('leaf draft');
     await page.locator('#sim details summary').click();
@@ -1187,7 +1187,7 @@ for (const lang of ['en', 'zh']){
 for (const {mode, lang, state, evidence, answer} of [
   {mode: 'as-mismatch', lang: 'en', state: 'idle', evidence: 'Bad peer AS',
     answer: 'nv set vrf default router bgp neighbor swp3 remote-as external'},
-  {mode: 'missing-route', lang: 'zh', state: 'established', evidence: /sent-prefixes +0/,
+  {mode: 'missing-route', lang: 'zh', state: 'established', evidence: /tx-prefix +0/,
     answer: 'nv set vrf default router bgp address-family ipv4-unicast redistribute connected'},
 ]){
   test(`practice lab opens ${mode}, inspects both switches and verifies the applied fix`, async ({page}) => {
@@ -1244,7 +1244,7 @@ test('random challenge hides the answer, repeats the same case and explains each
     const port = evidence.match(/bgp neighbor (swp\d+)/)?.[1];
     expect(port).toBeTruthy();
     const cause = evidence.includes('no BGP neighbor') ? 'neighbor' : evidence.includes('Bad peer AS') ? 'AS' : 'route';
-    if (cause === 'route') expect(evidence).toMatch(/sent-prefixes +0/);
+    if (cause === 'route') expect(evidence).toMatch(/tx-prefix +0/);
     return {port, cause, symptom: await goal.innerText()};
   };
   const first = await inspect();
@@ -1654,9 +1654,9 @@ test('Chinese hints follow link and configuration changes and close after a repa
   const input = page.locator('#simInput'), reading = page.locator('#simHintReading');
   await page.getByRole('button', {name: '查看提示', exact: true}).click();
   await page.locator('#simProbe button').first().click();
-  await expect(page.locator('#simOut')).toContainText(/sent-prefixes +0/);
+  await expect(page.locator('#simOut')).toContainText(/tx-prefix +0/);
   await page.getByRole('button', {name: '如何解读输出'}).click();
-  await expect(reading).toContainText('sent-prefixes 为 0');
+  await expect(reading).toContainText('tx-prefix 为 0');
   const address = reading.getByRole('button', {name: '查看 leaf01 的环回地址'});
   const bgp = reading.getByRole('button', {name: '查 leaf01 的 BGP 路由 · 10.255.1.1/32'});
   await address.click();
@@ -1670,10 +1670,10 @@ test('Chinese hints follow link and configuration changes and close after a repa
   await expect(bgp).toHaveCount(0);
   await link.press('Enter');
   await expect(bgp).toBeVisible();
-  await expect(reading).toContainText('sent-prefixes 为 0');
+  await expect(reading).toContainText('tx-prefix 为 0');
   await input.fill('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
   await input.press('Enter');
-  await expect(reading).toContainText('sent-prefixes 为 0');
+  await expect(reading).toContainText('tx-prefix 为 0');
   await input.fill('nv config apply');
   await input.press('Enter');
   await expect(page.locator('#simReview')).toBeVisible();
@@ -1702,7 +1702,7 @@ test('return route hints check the planned leaf prefix while an address repair i
   await expect(reading).toBeEmpty();
   await expect(steps).not.toContainText('Check loopback');
   await page.getByRole('button', {name: 'How to read the output'}).click();
-  await expect(reading).toContainText('sent-prefixes counts all routes');
+  await expect(reading).toContainText('tx-prefix counts all routes');
   await expect(reading).not.toContainText(/nv set|nv config|fabric\.txt/);
   expect(await log.innerText()).toBe(before);
   await reading.getByRole('button', {name: 'Check loopback on leaf04'}).press('Enter');
@@ -1724,7 +1724,7 @@ test('return route hints check the planned leaf prefix while an address repair i
   await expect(page.locator('#simHints')).toHaveCount(0);
   await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
   await send(command);
-  await expect(log).toContainText(/local +incomplete +bestpath/);
+  await expect(log).toContainText(/1 +incomplete +on +32768 +0 [\s\S]*\*v/);
   await page.locator('[data-sim-node="spine02"]').click();
   await expect(input).toHaveValue('spine draft');
   expect(page.url()).toBe(url);
@@ -2313,7 +2313,7 @@ for (const lang of ['en', 'zh']){
     await expect(sim).toHaveAttribute('data-node', 'spine02');
     await expect(log).toContainText('nv show ' + peer);
     if (lang === 'zh'){
-      await expect(log).toContainText(/session-state +idle\s+last-reset-reason +No local AS/);
+      await expect(log).toContainText(/session-state +idle[\s\S]*last-reset-reason +No local AS/);
       await expect(steps.getByRole('button', {name: '查看 spine02 的 AS 号'})).toBeVisible();
     } else {
       await expect(log).toContainText('no BGP neighbor is configured on swp2');

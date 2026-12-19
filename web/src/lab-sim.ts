@@ -4,10 +4,11 @@
 // derived from each switch's configuration (the `nv set` commands of lab-export.ts) and from which links are
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
-// Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
-import {applyEvpn, editEvpn, evpnCommands, evpnYaml, overlayNetplan, overlayPlan, overlayReach, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, type EvpnConf, type Overlay} from './lab-evpn.ts';
+// Linux 5.16 documentation, and Cumulus VX 5.12.1 where the documentation has no example (compared on 2026-12-19, see
+// docs/spectrum-x-review-2026-12-19.md); values such as counters and nexthop group ids are made up.
+import {applyEvpn, BRIDGE, editEvpn, evpnCommands, evpnYaml, overlayNetplan, overlayPlan, overlayReach, evpnPrefixes, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, VXLAN, type EvpnConf, type Overlay} from './lab-evpn.ts';
 import {challengeMode, configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, ROCE_ROUNDS, type Challenge, type LabMode, type LabSetup} from './lab-config.ts';
-import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
+import {LAB_DIR, stateSyntax, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
 const ipn = (s: string): number => s.split('.').reduce((a, b) => ((a << 8) | +b) >>> 0, 0);
@@ -29,6 +30,7 @@ export interface SimDevice {
   addresses: Record<string, string[]>;      // interface → addresses with prefix length
   configured: Set<string>;                  // switch ports the configuration brings up; host ports are always up
   asn?: number; routerId?: string; changedAt?: number;
+  routedAt?: number;                        // the last applied change to what routing is built from; RoCE or EVPN settings leave it alone
   roce?: 'lossless' | 'lossy';              // RoCE mode, when enabled. Configuration only: no traffic is modeled
   adaptive?: boolean; adaptivePorts?: Set<string>;   // adaptive routing, globally and per port
   evpn?: EvpnConf;                           // the overlay settings of lab-evpn.ts
@@ -75,6 +77,8 @@ function configuredDevice(d: SimDevice, commands: string[], changedAt: number): 
   // Only what a session is built from restarts it: the local AS and router id, the neighbor and its port. An address or
   // redistribution change leaves the uptime alone
   const whole = device.asn !== d.asn || device.routerId !== d.routerId;
+  const routing = (x: SimDevice) => JSON.stringify([x.addresses, x.neighbors, x.asn, x.routerId, x.redistributeConnected, [...x.configured].sort()]);
+  device.routedAt = routing(device) === routing(d) ? d.routedAt : changedAt;
   device.sessionAt = Object.fromEntries(Object.keys(device.neighbors).map(iface => [iface,
     whole || device.neighbors[iface] !== d.neighbors[iface] || device.configured.has(iface) !== d.configured.has(iface)
       ? changedAt : d.sessionAt?.[iface] ?? 0]));
@@ -200,7 +204,7 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
     best = next;
   }
 
-  const changedAt = Math.max(0, ...switches.map(d => d.changedAt ?? 0), ...Object.values(state.links).map(l => l.at));
+  const changedAt = Math.max(0, ...switches.map(d => d.routedAt ?? 0), ...Object.values(state.links).map(l => l.at));
   const bgp: Net['bgp'] = {}, rib: Net['rib'] = {};
   for (const d of devs){
     let nhg = 20;
@@ -215,8 +219,9 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
         const same = list.filter(c => c.path.join() === top).length;
         list.forEach((c, i) => mine.push({iface: c.iface, peer: c.peer.name, asPath: c.path, best: !mine.length && i === 0, multipath: !local[d.name]!.has(prefix) && same > 1 && c.path.join() === top}));
         table.set(prefix, mine);
+        const via = list.filter(c => c.path.join() === top);
         if (!local[d.name]!.has(prefix)) routes.push({prefix, proto: 'bgp', distance: 20, metric: 0, since: changedAt, nhg: nhg++,
-          hops: list.filter(c => c.path.join() === top).map(c => ({iface: c.iface, via: c.peer.ports.find(p => p.peer.node === d.name && p.peer.iface === c.iface)!.lla}))});
+          hops: via.map(c => ({iface: c.iface, via: c.peer.ports.find(p => p.peer.node === d.name && p.peer.iface === c.iface)!.lla}))});
       }
       bgp[d.name] = new Map([...table].sort((a, b) => byPrefix(a[0], b[0])));
       for (const s of sessions[d.name]!){
@@ -355,111 +360,226 @@ interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
 const text = (out: string[]): Result => ({out});
 
-const ifaceNames = (d: SimDevice) => ['eth0', 'lo', ...(d.role === 'host' ? [] : ['mgmt']), ...d.ports.map(p => p.name)];
+// Absolute times (`oper-status-last-change`, `date-time`) count from a fixed boot time: the lab has no wall clock
+const BOOT = Date.UTC(2026, 0, 5, 9, 0, 0);
+const iso = (s: number) => new Date(BOOT + Math.floor(Math.max(0, s) * 1000)).toISOString();
+const stamp = (s: number) => { const t = iso(s); return `${t.slice(0, 10).replaceAll('-', '/')} ${t.slice(11, 23)}`; };
+const natural = (a: string, b: string) => a.localeCompare(b, 'en', {numeric: true});
+function size(n: number): string{
+  return n < 1024 ? `${n} Bytes` : n < 1048576 ? `${(n / 1024).toFixed(2)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+}
+// The IPv6 link-local address the kernel derives from a MAC (modified EUI-64)
+export function eui64(mac: string): string{
+  const b = mac.split(':').map(h => parseInt(h, 16));
+  const w = [(b[0]! ^ 2) << 8 | b[1]!, b[2]! << 8 | 0xff, 0xfe << 8 | b[3]!, b[4]! << 8 | b[5]!];
+  return `fe80::${w.map(x => x.toString(16)).join(':')}/64`;
+}
+const eth0Mac = (d: SimDevice) => `44:38:39:22:01:${hex(d.index & 255)}`;
+// The bridge and the VXLAN device the EVPN settings create
+function overlayFaces(d: SimDevice): {name: string; mac: string}[]{
+  const e = d.evpn, vnis = Object.keys(e?.vni ?? {}).length;
+  if (!e || !(vnis || Object.keys(e.access).length)) return [];
+  return [{name: BRIDGE, mac: `44:38:39:22:02:${hex(d.index & 255)}`}, ...(vnis && e.source ? [{name: VXLAN, mac: `a2:8a:8f:dc:${hex(d.index & 255)}:00`}] : [])];
+}
+export const overlayMacs = (d: SimDevice) => Object.fromEntries(overlayFaces(d).map(f => [f.name, f.mac]));
+const ifaceNames = (d: SimDevice) => ['eth0', 'lo', ...(d.role === 'host' ? [] : ['mgmt']), ...d.ports.map(p => p.name), ...overlayFaces(d).map(f => f.name)];
+// IPv4 in the order the kernel lists it, then IPv6. A port gets its link-local address once its link is up, unless it is a bridge member
+function addressesOf({net, d}: {net: Net; d: SimDevice}, iface: string): string[]{
+  const port = d.ports.find(p => p.name === iface);
+  if (port) return [...(d.addresses[iface] ?? []), ...(net.portUp[d.name]![iface] && d.evpn?.access[iface] === undefined ? [`${port.lla}/64`] : [])];
+  if (iface === 'lo') return ['127.0.0.1/8', ...(d.addresses.lo ?? []), '::1/128'];
+  if (iface === 'mgmt') return ['127.0.0.1/8', '::1/128'];
+  if (iface === 'eth0') return [d.mgmt, eui64(eth0Mac(d))];
+  const face = overlayFaces(d).find(f => f.name === iface);
+  return face ? [eui64(face.mac)] : [];
+}
 
-function showInterfaces({net, d}: Ctx): Result{
-  const rows: string[][] = [
-    ['eth0', 'up', 'up', '1G', '1500', 'eth', 'oob-mgmt-switch', `swp${d.index + 1}`, `IP Address: ${d.mgmt}`],
-    ['lo', 'up', 'unknown', '', '65536', 'loopback', '', '', ...(d.addresses.lo ?? []).map(a => `IP Address: ${a}`).slice(0, 1)],
-    ['', '', '', '', '', '', '', '', 'IP Address: 127.0.0.1/8'],
-    ['mgmt', 'up', 'up', '', '65536', 'vrf', '', '', 'IP Address: 127.0.0.1/8'],
-    ...d.ports.map(p => {
-      const up = net.portUp[d.name]![p.name]!, admin = adminUp(d, p.name);
-      return [p.name, admin ? 'up' : 'down', up ? 'up' : 'down', up ? '1G' : '', admin ? '9216' : '1500', 'swp',
-        up ? p.peer.node : '', up ? p.peer.iface : '', (d.addresses[p.name] ?? []).map(a => `IP Address: ${a}`)[0] ?? ''];
-    }),
-  ];
+function showInterfaces(c: Ctx): Result{
+  const {net, d} = c;
+  const row = (name: string): string[] => {
+    const port = d.ports.find(p => p.name === name);
+    if (port){
+      const up = net.portUp[d.name]![name]!, admin = adminUp(d, name);
+      return [name, admin ? 'up' : 'down', up ? 'up' : 'down', up ? '1G' : '', admin ? '9216' : '1500', 'swp', up ? port.peer.node : '', up ? port.peer.iface : ''];
+    }
+    if (name === 'eth0') return [name, 'up', 'up', '1G', '1500', 'eth', 'oob-mgmt-switch', `swp${d.index + 1}`];
+    if (name === 'lo') return [name, 'up', 'unknown', '', '65536', 'loopback', '', ''];
+    if (name === 'mgmt') return [name, 'up', 'up', '', '65575', 'vrf', '', ''];
+    return [name, 'up', name === VXLAN ? 'unknown' : 'up', '', '9216', name === VXLAN ? 'vxlan' : 'bridge', '', ''];
+  };
+  // One row per address, right-aligned in the Summary column
+  const names = ifaceNames(d).sort(natural), lists = names.map(n => addressesOf(c, n).sort());
+  const w = Math.max(0, ...lists.flat().map(a => a.length));
+  const rows = names.flatMap((n, i) => {
+    const [first, ...rest] = lists[i]!.map(a => `IP Address: ${a.padStart(w)}`);
+    return [[...row(n), first ?? ''], ...rest.map(s => [...Array<string>(8).fill(''), s])];
+  });
   return text(table(['Interface', 'Admin Status', 'Oper Status', 'Speed', 'MTU', 'Type', 'Remote Host', 'Remote Port', 'Summary'], rows));
 }
 function showInterface(c: Ctx, [name]: string[]): Result{
   const {net, d} = c, port = d.ports.find(p => p.name === name);
-  if (name === 'lo') return text(tree([['type', 'loopback', 'loopback'], ['ip'], ...ipRows(d, 'lo'), ['  [address]', '127.0.0.1/8'], ['link'], ['  admin-status', 'up'], ['  oper-status', 'unknown'], ['  mtu', '65536']]));
-  if (name === 'eth0') return text(tree([['type', 'eth', 'eth'], ['ip'], ['  vrf', 'mgmt', 'mgmt'], ['  [address]', d.mgmt], ['link'], ['  admin-status', 'up'], ['  oper-status', 'up'], ['  speed', '1G'], ['  mtu', '1500']]));
-  if (name === 'mgmt') return text(tree([['type', 'vrf', 'vrf'], ['ip'], ['  [address]', '127.0.0.1/8'], ['link'], ['  admin-status', 'up'], ['  oper-status', 'up'], ['  mtu', '65536']]));
-  if (!port) return note('noInterface', name ?? '');
+  const addresses = (iface: string) => addressesOf(c, iface).sort().map((a): [string, string, string] => ['  [address]', a, (d.addresses[iface] ?? []).includes(a) ? a : '']);
+  if (name === 'lo') return text(tree([['type', 'loopback', 'loopback'], ['ip'], ...addresses('lo'), ['link'], ['  admin-status', 'up'], ['  oper-status', 'unknown'], ['  mtu', '65536']]));
+  if (name === 'eth0') return text(tree([['type', 'eth', 'eth'], ['ip'], ['  vrf', 'mgmt', 'mgmt'], ...addresses('eth0'), ['link'], ['  admin-status', 'up'], ['  oper-status', 'up'], ['  speed', '1G'], ['  mtu', '1500']]));
+  if (name === 'mgmt') return text(tree([['type', 'vrf', 'vrf'], ['ip'], ...addresses('mgmt'), ['link'], ['  admin-status', 'up'], ['  oper-status', 'up'], ['  mtu', '65575']]));
+  if (!port) return overlayFaces(d).some(f => f.name === name)
+    ? text(tree([['type', name === VXLAN ? 'vxlan' : 'bridge', ''], ['ip'], ...addresses(name!), ['link'], ['  admin-status', 'up'], ['  oper-status', name === VXLAN ? 'unknown' : 'up'], ['  mtu', '9216']]))
+    : note('noInterface', name ?? '');
   const up = net.portUp[d.name]![name!]!, admin = adminUp(d, name!);
+  const set = (key: string, value: string): [string, string, string] => [key, '', value];
+  // The layout of a Cumulus VX port; the protocols this lab does not model show their defaults
+  const ar = d.commands.some(l => l.startsWith(`nv set interface ${name} router adaptive-routing `));
+  const link = linkRows(c, port);
   return text(tree([
     ['type', 'swp', admin ? 'swp' : ''],
-    ...(d.addresses[name!] ? [['ip'] as [string], ...ipRows(d, name!)] : []),
-    ['link'], ...linkRows(c, port),
-    ...(up ? [['lldp'] as [string], ['  [neighbor]', `${port.peer.node} ${port.peer.iface}`] as [string, string]] : []),
-  ]));
+    ['router'], ['  pbr'], ['    [map]'], ['  ospf'], set('    state', 'disabled'), ['  pim'], set('    state', 'disabled'),
+    ...(ar ? [['  adaptive-routing'] as [string], set('    state', onOff(d.adaptivePorts?.has(name!)))] : []),
+    ['  ospf6'], set('    state', 'disabled'),
+    ['lldp'], ['  dcbx-pfc-tlv', 'disabled'], ['  dcbx-ets-config-tlv', 'disabled'], ['  dcbx-ets-recomm-tlv', 'disabled'], ['  state', 'enabled', 'enabled'],
+    ...(up ? [['  [neighbor]', port.peer.node] as [string, string]] : []),
+    ['evpn'], ['  multihoming'], set('    uplink', 'disabled'), ['ptp'], ['  state', 'disabled', 'disabled'], ['[acl]'], ['synce'], set('  state', 'disabled'),
+    ['neighbor'], ['  [ipv4]'], ['  [ipv6]'], ['sflow'], ['  sample-rate', '0'], set('  state', 'enabled'),
+    ['ip'], ['  vrrp'], set('    state', 'disabled'), ['  igmp'], set('    state', 'disabled'), ['  neighbor-discovery'], set('    state', 'enabled'),
+    ['    router-advertisement'], set('      state', 'disabled'), ['    home-agent'], set('      state', 'disabled'), ['    [rdnss]'], ['    [dnssl]'], ['    [prefix]'],
+    ['  ipv4'], set('    forward', 'enabled'), ['  ipv6'], set('    state', 'enabled'), set('    forward', 'enabled'), set('  vrf', 'default'), ...addresses(name!), ['  [gateway]'],
+    // Within the whole interface the link status rows come last
+    ['link'], ...link.slice(4), link[3]!, link[1]!, link[0]!, link[2]!,
+    ['ifindex', String(+/\d+$/.exec(name!)![0] + 2)],
+  ].map(r => [r[0], r[1], r[2]] as [string, string?, string?])));
 }
-const ipRows = (d: SimDevice, iface: string): [string, string, string][] => (d.addresses[iface] ?? []).map(a => ['  [address]', a, a]);
+// The rows of `nv show interface <port> link`, indented for the whole-interface view. Counters are made up from the link's uptime
 function linkRows({net, d, now}: Ctx, port: SimPort): [string, string?, string?][]{
-  const up = net.portUp[d.name]![port.name]!, admin = adminUp(d, port.name);
+  const up = net.portUp[d.name]![port.name]!, admin = adminUp(d, port.name), since = net.since[d.name]![port.name]!;
+  const age = up ? now - since : 0, pkts = Math.floor(age * 0.56), changed = since > 0;
+  // Boot brings a cabled link down and up once; a later change adds a down, and a reconnection an up
+  const ups = !admin ? 0 : up ? (changed ? 2 : 1) : changed ? 1 : 0, downs = !admin ? 0 : changed ? 2 : 1;
   return [
-    ['  admin-status', admin ? 'up' : 'down'], ['  oper-status', up ? 'up' : 'down'],
-    ['  oper-status-last-change', `${clock(now - net.since[d.name]![port.name]!)} ago`],
-    ['  auto-negotiate', up ? 'enabled' : 'disabled', admin ? 'enabled' : ''], ['  duplex', 'full', admin ? 'full' : ''],
-    ['  speed', up ? '1G' : '', admin ? 'auto' : ''], ['  mac-address', port.mac], ['  mtu', admin ? '9216' : '1500', admin ? '9216' : ''],
-  ];
+    ['  admin-status', admin ? 'up' : 'down'], ['  oper-status', up ? 'up' : 'down'], ['  oper-status-last-change', stamp(since)],
+    ['  protodown', 'disabled'], ['  auto-negotiate', 'disabled', admin ? 'enabled' : ''], ['  duplex', 'full', admin ? 'full' : ''],
+    ['  speed', up ? '1G' : '', admin ? 'auto' : ''], ['  mac-address', port.mac], ['  fec', '', admin ? 'auto' : ''], ['  mtu', admin ? '9216' : '1500', admin ? '9216' : ''],
+    ['  fast-linkup', 'disabled'], ['  [breakout]'], ['  state', up ? 'up' : 'down', admin ? 'up' : 'down'], ['  flap-protection'], ['    enable', '', 'on'],
+    ['  stats'], ['    in-bytes', size(pkts * 116)], ['    in-pkts', String(pkts)], ['    in-drops', '0'], ['    in-errors', '0'],
+    ['    out-bytes', size(pkts * 128)], ['    out-pkts', String(pkts)], ['    out-drops', '0'], ['    out-errors', '0'],
+    ['    carrier-transitions', String(ups + downs)], ['    carrier-up-count', String(ups)], ['    carrier-down-count', String(downs)],
+  ].map(r => r as [string, string?, string?]);
 }
 function showLink(c: Ctx, [name]: string[]): Result{
   const port = c.d.ports.find(p => p.name === name);
-  return port ? text(tree(linkRows(c, port).map(r => [r[0].trimStart(), r[1], r[2]]))) : note('noInterface', name ?? '');
+  return port ? text(tree(linkRows(c, port).map(r => [r[0].slice(2), r[1], r[2]]))) : note('noInterface', name ?? '');
 }
-function showAddress({d}: Ctx, [name]: string[]): Result{
-  if (!ifaceNames(d).includes(name ?? '')) return note('noInterface', name ?? '');
-  const list = name === 'eth0' ? [d.mgmt] : [...(d.addresses[name!] ?? []), ...(name === 'lo' || name === 'mgmt' ? ['127.0.0.1/8'] : [])];
-  return text(['-'.repeat(Math.max(8, ...list.map(a => a.length))), ...list]);
+function showAddress(c: Ctx, [name]: string[]): Result{
+  if (!ifaceNames(c.d).includes(name ?? '')) return note('noInterface', name ?? '');
+  return text(table([''], addressesOf(c, name!).sort().map(a => [a])));
 }
 
-const NEIGHBOR_LEGEND = ['AS - Remote Autonomous System, Uptime - BGP session up time, ResetTime - Last', 'reset time, Afi-Safi - Address family, PfxSent - Transmitted prefix counter,', 'PfxRcvd - Received prefix counter', ''];
-function showNeighbors({net, d, now}: Ctx): Result{
-  return {observation: {kind: 'neighbors'}, out: [...NEIGHBOR_LEGEND, ...table(['Neighbor', 'AS', 'State', 'Uptime', 'ResetTime', 'MsgRcvd', 'MsgSent', 'Afi-Safi', 'PfxSent', 'PfxRcvd'],
-    net.sessions[d.name]!.map(s => {
-      const age = now - s.since, msgs = String(s.up ? Math.floor(age / 3) + 4 : 0);
-      return [s.iface, s.peerAs === null ? '' : String(s.peerAs), s.up ? 'established' : 'idle', s.up ? clock(age) : '', s.since ? clock(age) : 'never',
-        msgs, msgs, 'ipv4-unicast', s.up ? String(s.sent) : '', s.up ? String(s.received) : ''];
-    }))]};
+// The legends and layouts of the Cumulus Linux 5.16 BGP troubleshooting page
+const NEIGHBOR_LEGEND = ['', 'AS - Remote Autonomous System, Uptime - BGP session up time, ResetTime - Last', 'connection reset time, Afi-Safi - Address family, PfxSent - Transmitted prefix',
+  'counter, PfxRcvd - Recieved prefix counter', ''];
+const messages = (s: Session, age: number) => s.up ? Math.floor(age / 3) + 4 : 0;
+// The peer's AS is known once its OPEN arrived: on an established session, or one closed for a bad peer AS
+const heardAs = (s: Session) => (s.up || s.reason === 'Bad peer AS') && s.peerAs !== null ? String(s.peerAs) : '';
+function showNeighbors({sim, net, d, now}: Ctx): Result{
+  const rows = net.sessions[d.name]!.flatMap(s => {
+    const age = now - s.since, msgs = String(messages(s, age)), ev = evpnPrefixes(sim, net, d, s.iface);
+    return [[s.iface, heardAs(s), s.up ? 'established' : 'idle', s.up ? clock(age) : '', clock(age),
+      msgs, msgs, 'ipv4-unicast', s.up ? String(s.sent) : '', s.up ? String(s.received) : ''],
+    ...(ev ? [[...Array<string>(7).fill(''), 'l2vpn-evpn', ev.up ? String(ev.sent) : '', ev.up ? String(ev.received) : '']] : [])];
+  });
+  return {observation: {kind: 'neighbors'}, out: [...NEIGHBOR_LEGEND, ...table(['Neighbor', 'AS', 'State', 'Uptime', 'ResetTime', 'MsgRcvd', 'MsgSent', 'Afi-Safi', 'PfxSent', 'PfxRcvd'], rows)]};
 }
-function showNeighbor({net, d, now}: Ctx, [name]: string[]): Result{
+type Row = [string, string?, string?];
+// The settings of one address family on a neighbor, defaults except for what the lab configures
+function family(on: boolean, counts: {tx: number; rx: number} | null, up: boolean, ipv4: boolean): Row[]{
+  if (!on) return [['    state', '', 'disabled']];
+  const none = (key: string): Row => [key, '', 'none'];
+  return [['    state', '', 'enabled'], ['    route-reflector-client', '', 'disabled'], ['    soft-reconfiguration', '', 'disabled'], ['    nexthop-setting', '', 'auto'],
+    ['    add-path-tx', '', 'off'], ['    attribute-mod'], ['      aspath', 'disabled', 'disabled'], ['      med', 'disabled', 'disabled'], ['      nexthop', ipv4 ? 'disabled' : 'enabled', 'disabled'],
+    ['    aspath'], ['      replace-peer-as', 'disabled', 'disabled'], ['      private-as', 'none', 'none'], ['      allow-my-asn'], ['        state', 'disabled', 'disabled'],
+    ['    tx-prefix', String(counts?.tx ?? 0)], ['    rx-prefix', String(counts?.rx ?? 0)],
+    ['    graceful-restart'], ['      rx-eof-rib', up ? 'on' : 'off'], ['      tx-eof-rib', up ? 'on' : 'off'],
+    ...(ipv4 ? [['    weight', '', '0'], ['    community-advertise'], ['      regular', 'enabled', 'enabled'], ['      extended', 'enabled', 'enabled'], ['      large', 'enabled', 'enabled'],
+      ['    conditional-advertise'], ['      state', '', 'disabled']] as Row[] : []),
+    ['    policy'], ['      inbound'], none('        route-map'), ...(ipv4 ? [none('        prefix-list'), none('        aspath-list')] : []),
+    ['      outbound'], none('        route-map'), none('        unsuppress-map'), ...(ipv4 ? [none('        prefix-list'), none('        aspath-list')] : []),
+    ...(ipv4 ? [['    default-route-origination'], ['      state', '', 'disabled']] as Row[] : []),
+    ['    prefix-limits'], ['      inbound'], none('        maximum'), ['        warning-threshold', '', '75'], ['        warning-only', 'disabled']];
+}
+function showNeighbor({sim, net, d, now}: Ctx, [name]: string[]): Result{
   const s = net.sessions[d.name]!.find(x => x.iface === name);
   if (!s) return note('noNeighbor', name ?? '');
-  const want = d.neighbors[s.iface]!;
+  const up = s.up, age = now - s.since, msgs = String(messages(s, age)), want = d.neighbors[s.iface]!, ev = evpnPrefixes(sim, net, d, s.iface);
+  const mine = d.ports.find(p => p.name === s.iface)!, theirs = sim.devices[s.peer]!.ports.find(p => p.link === mine.link)!;
+  const when = (v: string, otherwise = 'Unknown') => up ? v : otherwise;
   return text(tree([
-    ['remote-as', s.peerAs === null ? '' : String(s.peerAs), String(want)], ['type', 'unnumbered', 'unnumbered'],
-    ['peer-hostname', s.up ? s.peer : ''], ['peer-router-id', s.up ? s.peerId ?? '' : ''],
-    ['session-state', s.up ? 'established' : 'idle'], ...(s.up ? [['uptime', clock(now - s.since)] as [string, string]] : [['last-reset-reason', s.reason] as [string, string]]),
-    ['timers'], ['  keepalive', '3', 'auto'], ['  hold', '9', 'auto'], ['  connection-retry', '10', 'auto'],
-    ['address-family'], ['  ipv4-unicast'], ['    accepted-prefixes', s.up ? String(s.received) : '0'], ['    sent-prefixes', s.up ? String(s.sent) : '0'],
+    ['enforce-first-as', '', 'enabled'], ['passive-mode', '', 'disabled'], ['nexthop-connected-check', '', 'enabled'], ['description', '', 'none'], ['graceful-shutdown', '', 'disabled'],
+    ['ttl-security'], ['  state', 'enabled', 'disabled'], ['  hops', '1'], ['local-as'], ['  state', '', 'disabled'],
+    ['timers'], ['  keepalive', '3', 'auto'], ['  hold', '9', 'auto'], ['  connection-retry', '10', 'auto'], ['  route-advertisement', 'none', 'auto'],
+    ['address-family'], ['  ipv4-unicast'], ...family(true, up ? {tx: s.sent, rx: s.received} : null, up, true),
+    ['  ipv6-unicast'], ...family(false, null, up, false), ['  l2vpn-evpn'], ...family(!!ev, ev?.up ? {tx: ev.sent, rx: ev.received} : null, up, false),
+    ['state', '', 'enabled'], ['type', '', 'unnumbered'], ['peer-group', '', 'none'], ['remote-as', heardAs(s), String(want)],
+    ['capabilities'], ['  extended-nexthop', up ? 'on' : '', 'auto'], ['graceful-restart'], ['  remote-mode', when('helper-only', 'NotApplicable')], ['  mode', '', 'auto'],
+    ...(up ? [['local-hostname', d.name], ['remote-hostname', s.peer]] as Row[] : []),
+    ['bgp-version', '4'], ['remote-router-id', when(s.peerId ?? '0.0.0.0', '0.0.0.0')], ['session-state', up ? 'established' : 'idle'],
+    ...(up ? [['uptime', clock(age)]] as Row[] : []),
+    ['connections-established', up ? '1' : '0'], ['connections-dropped', '0'], ['last-reset-time', clock(age)], ['last-reset-reason', up ? 'none' : s.reason],
+    ['local-ip', when(mine.lla)], ['remote-ip', when(theirs.lla)], ['local-port', when('179', '-1')], ['remote-port', when(String(32768 + mine.link * 7 % 28000), '-1')],
+    ['nexthop'], ['  ipv4', when(d.routerId ?? '0.0.0.0')], ['  ipv6-global', when(mine.lla)], ['  ipv6-local', when(mine.lla)],
+    ['message-stats'], ['  input-queue', '0'], ['  output-queue', '0'], ['  rx-opens', up ? '1' : '0'], ['  tx-opens', up ? '1' : '0'],
+    ['  rx-keepalives', String(Math.max(0, +msgs - 3))], ['  tx-keepalives', String(Math.max(0, +msgs - 3))], ['  rx-route-refreshes', '0'], ['  tx-route-refreshes', '0'],
+    ['  tx-total', msgs], ['  rx-total', msgs],
   ]));
 }
+const LEGEND = (lines: string[]) => lines.map(l => '    ' + l);
 function showBgpRoutes({net, d}: Ctx): Result{
-  return text(['PathCount - Number of paths for the prefix, MultipathCount - Number of paths', 'installed for forwarding', '',
+  return text(['', 'PathCount - Number of paths present for the prefix, MultipathCount - Number of', 'paths that are part of the ECMP, DestFlags - * - bestpath-exists, w - fib-wait-',
+    'for-install, s - fib-suppress, i - fib-installed, x - fib-install-failed', '',
     ...table(['Prefix', 'PathCount', 'MultipathCount', 'DestFlags'], [...net.bgp[d.name]!].map(([p, paths]) =>
-      [p, String(paths.length), String(Math.max(1, paths.filter(x => x.multipath).length)), 'bestpath-exists']))]);
+      [p, String(paths.length), String(Math.max(1, paths.filter(x => x.multipath).length)), paths.some(x => x.best) ? '*' : '']))]);
 }
-function showBgpRoute({net, d}: Ctx, [prefix]: string[]): Result{
+function showBgpRoute({net, d, now}: Ctx, [prefix]: string[]): Result{
   const paths = net.bgp[d.name]!.get(prefix ?? '');
   if (!paths) return note('noRoute', prefix ?? '');
+  const since = (p: BgpPath) => p.iface ? net.sessions[d.name]!.find(s => s.iface === p.iface)?.since ?? 0 : d.changedAt ?? 0;
   return text([...table(['', 'operational'], [['path-count', String(paths.length)], ['multipath-count', String(Math.max(1, paths.filter(x => x.multipath).length))]]), '', 'path', '=======', '',
-    ...table(['Path', 'Neighbor', 'Peer', 'AS path', 'Origin', 'Flags'], paths.map((p, i) =>
-      [String(i + 1), p.iface ?? 'local', p.peer ?? '', p.asPath.join(' '), 'incomplete', [p.best ? 'bestpath' : '', p.multipath ? 'multipath' : ''].filter(Boolean).join(', ')]))]);
+    ...LEGEND(['Origin - Route origin, Local - Locally originated route, Sourced - Sourced', 'route, Weight - Route weight, Metric - Route metric, LocalPref - Route local',
+      'preference, PathFrom - Route path origin, LastUpdate - Route last update,', 'NexthopCnt - Number of nexthops, Flags - = - multipath, * - bestpath, v - valid,', 's - suppressed, R - removed, S - stale']), '',
+    ...LEGEND(table(['Path', 'Origin', 'Local', 'Sourced', 'Weight', 'Metric', 'LocalPref', 'PathFrom', 'LastUpdate', 'NexthopCnt', 'Flags'], paths.map((p, i) => {
+      const local = !p.iface;
+      return [String(i + 1), 'incomplete', '', local ? 'on' : '', local ? '32768' : '', local ? '0' : '', '', local ? '' : 'external', clock(now - since(p)), local ? '1' : '2',
+        `${p.multipath ? '=' : ''}${p.best ? '*' : ''}v`];
+    }))), '', 'advertised-to', '================',
+    ...LEGEND(table(['Neighbor', 'hostname'], net.sessions[d.name]!.filter(s => s.up).map(s => [s.iface, s.peer])))]);
 }
 const flags = (r: Route) => r.proto === 'connected' ? '*Sio' : '*Si';
 function showRib({net, d, now}: Ctx): Result{
-  return text(['Flags - * - selected, q - queued, o - offloaded, i - installed, S - fib-', 'selected, x - failed', '',
+  return text(['', 'Flags - * - selected, q - queued, o - offloaded, i - installed, S - fib-', 'selected, x - failed', '',
     ...table(['Route', 'Protocol', 'Distance', 'Uptime', 'NHGId', 'Metric', 'Flags'], net.rib[d.name]!.map(r =>
       [r.prefix, r.proto, String(r.distance), clock(now - r.since), String(r.nhg), String(r.metric), flags(r)]))]);
 }
 function showRibRoute({net, d}: Ctx, [prefix]: string[]): Result{
   const r = net.rib[d.name]!.find(x => x.prefix === prefix);
   if (!r) return note('noRoute', prefix ?? '');
+  // A connected route resolves through its own interface; a learned one through the neighbor's link-local address
+  const via = (h: Route['hops'][number]) => r.proto === 'connected' ? [h.iface, '', '', 'icA'] : [h.via ?? '', h.iface, '1', 'iA'];
   return text(['route-entry', '==============', '',
-    ...table(['EntryIdx', 'Protocol', 'TblId', 'NHGId', 'Distance', 'Metric', 'ResolvedVia', 'ResolvedViaIntf', 'Weight', 'Flags'], r.hops.map((h, i) =>
-      i ? ['', '', '', '', '', '', h.via ?? '', h.iface, '1', 'iA'] : ['1', r.proto, '254', String(r.nhg), String(r.distance), String(r.metric), h.via ?? '', h.iface, '1', 'iA']))]);
+    ...LEGEND(['Protocol - Protocol name, TblId - Table Id, NHGId - Nexthop group Id, Flags - u', '- unreachable, r - recursive, o - onlink, i - installed, d - duplicate, c -', 'connected, A - active']), '',
+    ...LEGEND(table(['EntryIdx', 'Protocol', 'TblId', 'NHGId', 'Distance', 'Metric', 'ResolvedVia', 'ResolvedViaIntf', 'Weight', 'Flags'], r.hops.map((h, i) =>
+      [...(i ? ['', '', '', '', '', ''] : ['1', r.proto, '254', String(r.nhg), String(r.distance), String(r.metric)]), ...via(h)])))]);
 }
 function showRouterBgp({d}: Ctx): Result{
   const state = d.asn ? 'enabled' : 'disabled';
   return text(tree([['state', state, state], ['autonomous-system', String(d.asn ?? ''), String(d.asn ?? '')], ['router-id', d.routerId ?? '', d.routerId ?? ''],
     ['policy-update-timer', '5', '5'], ['graceful-shutdown', 'disabled', 'disabled'], ['wait-for-install', 'disabled', 'disabled'],
-    ['graceful-restart'], ['  mode', 'helper-only', 'helper-only'], ['  restart-time', '120', '120'], ['  path-selection-deferral-time', '120', '120'], ['  stale-routes-time', '360', '360']]));
+    ['graceful-restart'], ['  mode', 'helper-only', 'helper-only'], ['  restart-time', '120', '120'], ['  path-selection-deferral-time', '120', '120'], ['  stale-routes-time', '360', '360'],
+    ['convergence-wait'], ['  time', '0', '0'], ['  establish-wait-time', '0', '0'], ['queue-limit'], ['  input', '10000', '10000'], ['  output', '10000', '10000']]));
 }
+// The layout of Cumulus VX 5.12; the 5.16 documentation has no example. Memory figures are those of a VX
 function showSystem({sim, d, now}: Ctx): Result{
-  return text(tree([['uptime', clock(now)], ['hostname', d.name, d.name], ['product-name', 'Cumulus Linux'], ['date-time'], ['  timezone', 'Etc/UTC', 'Etc/UTC'],
-    ['version'], ['  product-release', sim.version], ['health'], ['  status', 'OK']]));
+  const t = iso(now);
+  return text(tree([['build', `Cumulus Linux ${sim.version}`], ['uptime', clock(now)], ['hostname', d.name, d.name], ['product-name', 'Cumulus Linux'], ['product-release', sim.version],
+    ['platform', 'N/A'], ['system-memory', '1.35 GB used / 989.78 MB free / 2.59 GB total'], ['swap-memory', '0 Bytes used / 0 Bytes free / 0 Bytes total'], ['health-status', 'OK'],
+    ['date-time', `${t.slice(0, 10)} ${t.slice(11, 19)}`], ['status', 'N/A'], ['timezone', 'Etc/UTC'], ['maintenance'], ['  mode', 'disabled'], ['  ports', 'enabled'],
+    ['version'], ['  kernel', '6.1.0-cl-1-amd64'], ['  onie', 'N/A']]));
 }
 // ---- RoCE and adaptive routing. Settings only: they change these outputs and the exercise check, not forwarding ----
 // `state: enabled` or `enable: on`, as the applied command spells it
@@ -479,7 +599,7 @@ function showRoce({d}: Ctx): Result{
   return text([
     ...tree([['state', '', 'enabled'], ['mode', d.roce, d.roce], ...pfc,
       ['congestion-control'], ['  congestion-mode', 'ECN'], ['  enabled-tc', '0,3'], ['  min-threshold', '146.48 KB'], ['  max-threshold', '1.43 MB'], ['  probability', '100'],
-      ['trust'], ['  trust-mode', 'pcp,dscp']]),
+      ['trust'], ['  trust-mode', 'pcp,dscp'], ['lldp-app-tlv'], ['  priority', '3'], ['  protocol-id', '4791'], ['  selector', 'UDP']]),
     ...section('RoCE PCP/DSCP->SP mapping configurations', ['pcp', 'dscp', 'switch-prio'], Array.from({length: 8}, (_, i) => [String(i), dscp(i), String(i)])),
     ...section('RoCE SP->TC mapping and ETS configurations', ['switch-prio', 'traffic-class', 'scheduler-weight'],
       Array.from({length: 8}, (_, i) => [String(i), i === 3 || i === 6 ? String(i) : '0', i === 6 ? 'strict-priority' : 'DWRR-50%'])),
@@ -585,25 +705,80 @@ function configYaml({sim, d}: Ctx): string[]{
   return out;
 }
 
+// `nv config show -o commands` as NVUE prints it: every setting a command implies, sorted, with consecutive ports in one range
+const tokens = (s: string) => s.split(/(\d+)/).map((t, i) => i % 2 ? +t : t);
+function byWords(a: string, b: string): number{
+  const x = tokens(a), y = tokens(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++){
+    const p = x[i]!, q = y[i]!;
+    if (p !== q) return typeof p === 'number' && typeof q === 'number' ? p - q : String(p) < String(q) ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+function commandView(sim: Sim, lines: string[]): string[]{
+  const on = stateSyntax(sim.lab.options.image) ? 'state enabled' : 'enable on';
+  const set = new Set(['interface eth0 ip address dhcp', 'interface eth0 ip vrf mgmt', 'interface eth0 type eth']);
+  for (const line of lines){
+    const p = line.replace(/^nv set /, '');
+    let m: RegExpExecArray | null;
+    if ((m = /^interface (\S+)/.exec(p))){ if (p !== `interface ${m[1]}`) set.add(p); set.add(`interface ${m[1]} type ${m[1] === 'lo' ? 'loopback' : 'swp'}`); }
+    else if (p === REDISTRIBUTE) set.add(`${p} ${on}`).add(`vrf default router bgp address-family ipv4-unicast ${on}`);
+    else {
+      set.add(p);
+      if (p.startsWith('router bgp autonomous-system ')) set.add(`router bgp ${on}`).add(`vrf default router bgp ${on}`);
+      else if ((m = /^vrf default router bgp neighbor (\S+) remote-as /.exec(p))) set.add(`vrf default router bgp neighbor ${m[1]} type unnumbered`);
+      else if (p.startsWith('qos roce mode ')) set.add(`qos roce ${on}`);
+      else if (p.startsWith('nve vxlan source address ')) set.add(`nve vxlan ${on}`);
+    }
+  }
+  // Ports that share the rest of a line merge into ranges such as swp1-4
+  const groups = new Map<string, number[]>(), out: string[] = [];
+  for (const p of set){
+    const m = /^interface swp(\d+) (.+)$/.exec(p);
+    if (!m) out.push(p);
+    else groups.set(m[2]!, [...groups.get(m[2]!) ?? [], +m[1]!]);
+  }
+  for (const [rest, ports] of groups){
+    ports.sort((a, b) => a - b);
+    for (let i = 0; i < ports.length;){
+      let j = i;
+      while (j + 1 < ports.length && ports[j + 1] === ports[j]! + 1) j++;
+      out.push(`interface swp${ports[i]}${j > i ? `-${ports[j]}` : ''} ${rest}`);
+      i = j + 1;
+    }
+  }
+  return out.sort(byWords).map(p => `nv set ${p}`);
+}
+
 // ---- Linux commands ----
+// The kernel prints a host route without its /32; a BGP route points at a nexthop group, which Cumulus Linux does not expand
+const kernelPrefix = (p: string) => p.endsWith('/32') ? bare(p) : p;
 function ipCommand(c: Ctx, args: string[]): Result{
   const {net, d} = c, brief = args.includes('-br') || args.includes('-brief'), rest = args.filter(a => !a.startsWith('-'));
   const what = rest[0] ?? '';
   if (what && 'route'.startsWith(what) && rest.length <= 2 && (rest[1] ?? 'show') === 'show'){
     return text(net.rib[d.name]!.flatMap(r => r.proto === 'connected'
-      ? r.hops[0]!.iface === 'lo' ? [] : [`${r.prefix} dev ${r.hops[0]!.iface} proto kernel scope link src ${bare(d.addresses[r.hops[0]!.iface]![0]!)}`]
-      : r.proto === 'static' ? [`${r.prefix} via ${r.hops[0]!.via} dev ${r.hops[0]!.iface} proto static metric ${r.metric}`]
-        : r.hops.length === 1 ? [`${r.prefix} nhid ${r.nhg} via inet6 ${r.hops[0]!.via} dev ${r.hops[0]!.iface} proto bgp metric 20`]
-          : [`${r.prefix} nhid ${r.nhg} proto bgp metric 20`, ...r.hops.map(h => `\tnexthop via inet6 ${h.via} dev ${h.iface} weight 1`)]));
+      ? r.hops[0]!.iface === 'lo' ? [] : [`${kernelPrefix(r.prefix)} dev ${r.hops[0]!.iface} proto kernel scope link src ${bare(d.addresses[r.hops[0]!.iface]![0]!)}`]
+      : r.proto === 'static' ? [`${kernelPrefix(r.prefix)} via ${r.hops[0]!.via} dev ${r.hops[0]!.iface} proto static metric ${r.metric}`]
+        : [`${kernelPrefix(r.prefix)} nhid ${r.nhg} proto bgp metric 20`]));
   }
   if (what && ('address'.startsWith(what) || 'link'.startsWith(what)) && rest.length <= 2 && (rest[1] ?? 'show') === 'show'){
-    const faces = [{name: 'lo', up: true, mac: '00:00:00:00:00:00', ips: ['127.0.0.1/8', ...(d.addresses.lo ?? [])]}, {name: 'eth0', up: true, mac: `44:38:39:22:01:${hex(d.index & 255)}`, ips: [d.mgmt]},
-      ...d.ports.map(p => ({name: p.name, up: net.portUp[d.name]![p.name]!, mac: p.mac, ips: d.addresses[p.name] ?? []}))];
-    const state = (f: typeof faces[number]) => f.name === 'lo' ? 'UNKNOWN' : f.up ? 'UP' : 'DOWN';
-    if (brief) return text(faces.map(f => `${f.name.padEnd(16)} ${state(f).padEnd(14)} ${f.ips.join(' ')}`.trimEnd()));
+    const overlay = overlayMacs(d);
+    const faces = [{name: 'lo', mac: '00:00:00:00:00:00'}, {name: 'eth0', mac: eth0Mac(d)}, ...d.ports.map(p => ({name: p.name, mac: p.mac})),
+      ...(d.role === 'host' ? [] : [{name: 'mgmt', mac: `3e:a6:e9:a4:${hex(d.index & 255)}:f0`}]), ...Object.entries(overlay).map(([name, mac]) => ({name, mac})).reverse()];
+    const port = (name: string) => d.ports.some(p => p.name === name);
+    const admin = (name: string) => !port(name) || adminUp(d, name), carrier = (name: string) => !port(name) || net.portUp[d.name]![name]!;
+    const state = (name: string) => name === 'lo' || name === VXLAN ? 'UNKNOWN' : carrier(name) ? 'UP' : 'DOWN';
+    const flags = (name: string) => name === 'lo' ? 'LOOPBACK,UP,LOWER_UP' : name === 'mgmt' ? 'NOARP,MASTER,UP,LOWER_UP'
+      : !admin(name) ? 'BROADCAST,MULTICAST' : carrier(name) ? 'BROADCAST,MULTICAST,UP,LOWER_UP' : 'NO-CARRIER,BROADCAST,MULTICAST,UP';
+    const mtu = (name: string) => name === 'lo' ? 65536 : name === 'mgmt' ? 65575 : name === 'eth0' ? 1500 : admin(name) ? 9216 : 1500;
+    if (brief) return text(faces.map(f => `${f.name.padEnd(16)} ${state(f.name).padEnd(14)} ${what.startsWith('l') ? `${f.mac} <${flags(f.name)}>` : addressesOf(c, f.name).join(' ')}`.trimEnd()));
+    const scope = (f: string, a: string) => a.startsWith('fe80') ? 'link' : f === 'lo' && (a.startsWith('127.') || a === '::1/128') ? 'host' : 'global';
     return text(faces.flatMap((f, i) => [
-      `${i + 1}: ${f.name}: <${f.name === 'lo' ? 'LOOPBACK' : 'BROADCAST,MULTICAST'}${f.up ? ',UP,LOWER_UP' : ''}> mtu ${f.name === 'lo' ? 65536 : f.name === 'eth0' ? 1500 : 9216} state ${state(f)}`,
-      `    link/${f.name === 'lo' ? 'loopback' : 'ether'} ${f.mac}`, ...(what.startsWith('l') ? [] : f.ips.map(a => `    inet ${a} scope ${f.name === 'lo' && a.startsWith('127.') ? 'host' : 'global'} ${f.name}`))]));
+      `${i + 1}: ${f.name}: <${flags(f.name)}> mtu ${mtu(f.name)} qdisc ${port(f.name) ? 'pfifo_fast' : 'noqueue'} state ${state(f.name)} group default qlen 1000`,
+      `    link/${f.name === 'lo' ? 'loopback' : 'ether'} ${f.mac} brd ${f.name === 'lo' ? '00:00:00:00:00:00' : 'ff:ff:ff:ff:ff:ff'}`,
+      ...(what.startsWith('l') ? [] : addressesOf(c, f.name).flatMap(a => [`    ${a.includes(':') ? 'inet6' : 'inet'} ${a} scope ${scope(f.name, a)}${a.includes(':') ? '' : ` ${f.name}`}`,
+        '       valid_lft forever preferred_lft forever']))]));
   }
   return note('unsupported', ['ip', ...args].join(' '));
 }
@@ -638,11 +813,15 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
     return result;
   }
   const p = ping(sim, net, d.name, dst, iface);
-  if (p.fail === 'noroute') return text(['ping: connect: Network is unreachable']);
+  if (p.fail === 'noroute') return text([`${d.role === 'host' ? '' : '/usr/share/mgmt-vrf/bin/'}ping: connect: Network is unreachable`]);
   const head = `PING ${target} (${dst})${iface ? ` from ${p.source} ${iface}:` : ''} 56(84) bytes of data.`;
   const tail = (got: number) => ['', `--- ${target} ping statistics ---`, `3 packets transmitted, ${got} received, ${got ? 0 : 100}% packet loss, time 2003ms`];
-  if (p.replied) return {observation: {kind: 'reply', dst},
-    out: [head, ...[0, 1, 2].map(i => `64 bytes from ${dst}: icmp_seq=${i + 1} ttl=${64 - Math.max(0, p.hops.length - 1)} time=${ms(p.hops.length, i)} ms`), ...tail(3)]};
+  if (p.replied){
+    const t = [0, 1, 2].map(i => +ms(p.hops.length, i)), avg = t.reduce((a, b) => a + b) / 3;
+    const mdev = Math.sqrt(Math.max(0, t.reduce((a, b) => a + b * b, 0) / 3 - avg * avg));
+    return {observation: {kind: 'reply', dst}, out: [head, ...t.map((x, i) => `64 bytes from ${dst}: icmp_seq=${i + 1} ttl=${64 - Math.max(0, p.hops.length - 1)} time=${x.toFixed(2)} ms`),
+      ...tail(3), `rtt min/avg/max/mdev = ${[Math.min(...t), avg, Math.max(...t), mdev].map(x => x.toFixed(3)).join('/')} ms`]};
+  }
   if (p.fail === 'nohost') return text([head, ...[1, 2, 3].map(i => `From ${p.source} icmp_seq=${i} Destination Host Unreachable`), '', `--- ${target} ping statistics ---`, '3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms']);
   const last = p.hops.at(-1);
   return text([head, ...(!p.ok && last ? [1, 2, 3].map(i => `From ${last.ip} icmp_seq=${i} Destination Net Unreachable`) : []), ...tail(0)]);
@@ -750,7 +929,7 @@ function configure({sim, d, now}: Ctx, typed: string[]): Result | undefined{
   }
   if (command === 'config patch') return {out: [`  ${LAB_DIR}/fabric.txt`, `  ${LAB_DIR}/roce-practice.txt`, `  ${LAB_DIR}/evpn-practice.txt`], note: {key: 'incomplete', arg: 'nv config patch'}};
   if (command === 'config diff') return pending ? text(configDiff(d.commands, pending)) : note('noPending', d.name);
-  if (command === 'config show --pending -o commands') return text(current);
+  if (command === 'config show --pending -o commands') return text(commandView(sim, current));
   if (command === 'config apply' || command === 'config apply -y'){
     if (!pending) return note('noPending', d.name);
     const next = {...sim, pending: {...sim.pending}, devices: {...sim.devices, [d.name]: configuredDevice(d, pending, now)}};
@@ -774,7 +953,7 @@ function nv(c: Ctx, tokens: string[]): Result{
     else return note('unsupported', ['nv', ...tokens].join(' '));
   }
   if (tokens.some(t => t.startsWith('-')) && !commands) return note('unsupported', ['nv', ...tokens].join(' '));
-  if (commands) return g === NV.kw!.config!.kw!.show ? text(c.d.commands) : note('unsupported', ['nv', ...tokens].join(' '));
+  if (commands) return g === NV.kw!.config!.kw!.show ? text(commandView(c.sim, c.d.commands)) : note('unsupported', ['nv', ...tokens].join(' '));
   if (!g.run) return {out: [...Object.keys(g.kw ?? {}), ...(g.arg ? [`<${g.arg.kind === 'iface' ? 'interface' : g.arg.kind === 'neighbor' ? 'neighbor' : g.arg.kind === 'vni' ? 'vni' : 'prefix'}>`] : [])].map(k => `  ${k}`), note: {key: 'incomplete', arg: ['nv', ...words].join(' ')}};
   return g.run(c, args);
 }
@@ -796,6 +975,10 @@ export const HELP: Record<'switch' | 'host', string[]> = {
 };
 const SHELL = ['cat', 'clear', 'help', 'hostname', 'ip', 'ping', 'traceroute'];
 
+// The switch prompt is in the management VRF, so the wrapper announces that ping and traceroute run in the default VRF
+const vrfWrapper = (d: SimDevice, r: Result): Result => d.role === 'host' || !r.out.length ? r
+  : {...r, out: [`vrf-wrapper.sh: switching to vrf "default"; use '--no-vrf-switch' to disable`, ...r.out]};
+
 export function run(sim: Sim, net: Net, node: string, line: string, now: number): Result{
   const d = sim.devices[node];
   let tokens = line.trim().split(/\s+/).filter(Boolean);
@@ -805,8 +988,8 @@ export function run(sim: Sim, net: Net, node: string, line: string, now: number)
   switch (cmd){
     case 'nv': return d.role === 'host' ? text(['nv: command not found']) : nv(c, args);
     case 'ip': return ipCommand(c, args);
-    case 'ping': return pingCommand(c, args, false);
-    case 'traceroute': return pingCommand(c, args, true);
+    case 'ping': return vrfWrapper(d, pingCommand(c, args, false));
+    case 'traceroute': return vrfWrapper(d, pingCommand(c, args, true));
     case 'cat': return catCommand(c, args);
     case 'hostname': return text([d.name]);
     case 'clear': return {out: [], clear: true};

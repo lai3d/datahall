@@ -132,7 +132,7 @@ it.each(['en', 'zh'])('starts with the same inspection for each uplink and expla
     if (first.has(key)) expect(inspect).toBe(first.get(key));
     first.set(key, inspect);
     expect(explain).toContain(fault === 'repair' ? (lang === 'zh' ? '没有配置 BGP 邻居' : 'no BGP neighbor')
-      : fault === 'as-mismatch' ? 'Bad peer AS' : (lang === 'zh' ? 'sent-prefixes 为 0' : 'sent-prefixes at 0'));
+      : fault === 'as-mismatch' ? 'Bad peer AS' : (lang === 'zh' ? 'tx-prefix 为 0' : 'tx-prefix at 0'));
     expect(inspect + explain).not.toMatch(/nv (set|unset|config)|fabric\.txt/);
   }
   expect(first.size).toBe(8);
@@ -213,7 +213,7 @@ it.each(['en', 'zh'])('checks only the waiting session’s spine port and distin
       if (missing === 'neighbor'){
         expect(result.note).toEqual({key: 'noNeighbor', arg: iface});
       } else {
-        expect(result.out.join(' ')).toMatch(/session-state +idle +last-reset-reason +No local AS/);
+        expect(result.out.join(' ')).toMatch(/session-state +idle .* last-reset-reason +No local AS/);
         expect(inspect).toContain('nv show router bgp');
         expect(explain).toContain('65200');
       }
@@ -251,7 +251,7 @@ it('traces the planned leaf prefix through missing redistribution, missing addre
   send('nv config apply');
   expect(hints()).toBeUndefined();
   expect(inspect(address).out).toContain(prefix);
-  expect(inspect(bgp).out.join(' ')).toMatch(/local +incomplete +bestpath/);
+  expect(inspect(bgp).out.join(' ')).toMatch(/1 +incomplete +on +32768 +0 .* \*v/);
 });
 
 it.each(['en', 'zh'])('checks the planned forward route and applied spine loopback on every uplink in %s', lang => {
