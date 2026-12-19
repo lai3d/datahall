@@ -678,7 +678,12 @@ export default {
   simCorrect: 'Correct',
   simIncorrect: 'Incorrect',
   simSkipped: 'Skipped',
-  simNoneAnswered: 'All repaired. No diagnoses to score.',
+  simCopyMixed: 'Copy set summary',
+  simCopyRound: 'Copy round debrief',
+  simMixedLink: 'This link starts a new random set of four faults on the starter fabric.',
+  simRepairResult: 'Repair',
+  simRepairVerified: 'Verified',
+  simNoneAnswered: ({n}: {n: number}) => `Skipped ${n}. No diagnoses to score.`,
   simAccuracy: ({correct, answered, accuracy, skipped}: {correct: number; answered: number; accuracy: number; skipped: number}) =>
     `First diagnosis accuracy ${accuracy}% (${correct}/${answered}) · Skipped ${skipped}`,
   simRouteChallenge: 'Forward or return route challenge',

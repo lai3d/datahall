@@ -1,5 +1,6 @@
 import {tr} from './i18n.ts';
 import {mixedScore, type mixedProgress, type MixedSession, type Prediction} from './lab-mixed.ts';
+import {mixedResult, scoreText} from './lab-mixed-review.ts';
 import {diagnosisOptions} from './lab-review.ts';
 
 export function MixedDiagnosis({session, choose}: {session: MixedSession; choose(value: Prediction): void}){
@@ -15,23 +16,18 @@ export function MixedDiagnosis({session, choose}: {session: MixedSession; choose
   </div>;
 }
 
-function scoreText(score: ReturnType<typeof mixedScore>){
-  return score.accuracy === undefined ? tr('simNoneAnswered') : tr('simAccuracy', {...score, accuracy: score.accuracy});
-}
-
 function ResultsTable({id, rounds, caption}: {id: string; rounds: MixedSession['rounds']; caption: string}){
   return <table id={id} className="sim-results">
     <caption>{caption}</caption>
     <thead><tr><th scope="col">#</th><th scope="col">{tr('simFirstDiagnosis')}</th>
       <th scope="col">{tr('simOriginalFault')}</th><th scope="col">{tr('simVerdict')}</th></tr></thead>
-    <tbody>{rounds.map(({mode, fault, prediction}, i) => {
-      const choices = diagnosisOptions(mode);
-      const correct = prediction === fault;
-      return <tr key={fault}>
+    <tbody>{rounds.map((round, i) => {
+      const {diagnosis, cause, verdict, correct} = mixedResult(round);
+      return <tr key={round.fault}>
         <th scope="row">{i + 1}</th>
-        <td>{choices.find(c => c.value === prediction)?.label ?? '—'}</td>
-        <td>{choices.find(c => c.value === fault)!.label}</td>
-        <td data-pass={prediction ? correct : undefined}>{tr(!prediction ? 'simSkipped' : correct ? 'simCorrect' : 'simIncorrect')}</td>
+        <td>{diagnosis}</td>
+        <td>{cause}</td>
+        <td data-pass={correct}>{verdict}</td>
       </tr>;
     })}</tbody>
   </table>;

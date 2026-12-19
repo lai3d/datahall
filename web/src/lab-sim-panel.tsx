@@ -5,6 +5,7 @@ import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type PracticeMode, type StarterRequest} from './lab-config.ts';
 import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Prediction} from './lab-mixed.ts';
+import {mixedDebrief} from './lab-mixed-review.ts';
 import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
@@ -186,7 +187,7 @@ function RepairExercise({sim, net, target, checks, mixed, choose, caseId, starte
       </select>
     </div>}
     {(!blind && (hidden || (!asMatch && !peerExercise))) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
-    {review?.debrief && <ShareDebrief key={caseId} blind={blind} debrief={review.debrief} />}
+    {review?.debrief && <ShareDebrief key={caseId} kind={mixed ? 'round' : blind ? 'blind' : 'case'} debrief={review.debrief} />}
     {repair && <details key={repair.node + repair.command}>
       <summary>{tr('simHint')}</summary>
       <p>{repair.text}</p>
@@ -216,15 +217,19 @@ function usePracticeCopy(){
   return {copy, status, manual};
 }
 
-function ShareDebrief({debrief, blind}: {debrief(href: string): string; blind: boolean}){
+function ShareDebrief({debrief, kind}: {debrief(href: string): string; kind: 'case' | 'blind' | 'round' | 'set'}){
   const {copy, status, manual} = usePracticeCopy();
-  return <div id="simDebrief">
+  const set = kind === 'set';
+  const id = set ? 'simMixedDebrief' : 'simDebrief';
+  const label = tr(set ? 'simCopyMixed' : kind === 'round' ? 'simCopyRound' : 'simCopyDebrief');
+  const hint = set ? 'simMixedLink' : kind === 'case' ? 'simDebriefHint' : 'simBlindLink';
+  return <div id={id} className="sim-debrief">
     <div className="row">
-      <button type="button" id="simCopyDebrief" disabled={status === 'copying'}
-        onClick={() => copy(debrief(location.href))}>{tr('simCopyDebrief')}</button>
-      <span className="sub" role="status">{tr(status === 'copied' ? 'simDebriefCopied' : status === 'manual' ? 'simDebriefManual' : blind ? 'simBlindLink' : 'simDebriefHint')}</span>
+      <button type="button" id={set ? 'simCopyMixed' : 'simCopyDebrief'} disabled={status === 'copying'}
+        onClick={() => copy(debrief(location.href))}>{label}</button>
+      <span className="sub" role="status">{tr(status === 'copied' ? 'simDebriefCopied' : status === 'manual' ? 'simDebriefManual' : hint)}</span>
     </div>
-    {status === 'manual' && <textarea id="simDebriefText" rows={7} readOnly value={manual} aria-label={tr('simCopyDebrief')}
+    {status === 'manual' && <textarea id={id + 'Text'} rows={set ? 10 : 7} readOnly value={manual} aria-label={label}
       onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
   </div>;
 }
@@ -374,6 +379,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
+  const summary = mixed && progress && mixedDebrief(mixed, progress);
   // Once the solution is visible, even an unanswered round is final for scoring.
   useEffect(() => {
     if (mixed && checks?.complete && mixed.rounds[mixed.index].prediction === undefined) setMixed(recordPrediction(mixed, null));
@@ -525,6 +531,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </div>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
+            {summary && <ShareDebrief kind="set" debrief={summary} />}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && checks && <RepairExercise key={round} checks={checks} mixed={mixed}

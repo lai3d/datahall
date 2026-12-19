@@ -240,7 +240,15 @@ test('a perfect mixed set offers only a fresh set and no missed diagnoses', asyn
 for (const lang of ['en', 'zh']){
   test(`mixed practice verifies all four faults and keeps first diagnoses in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
-    const errors = await openApp(page, `/?lang=${lang}&lab=mixed`);
+    const errors = await openApp(page, `/?lang=${lang}&lab=mixed&source=private`);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {value: {
+        writeText: async (text: string) => sessionStorage.setItem('mixedCopy', text),
+      }});
+    });
+    const copy = page.locator('#simCopyMixed'), single = page.locator('#simCopyDebrief');
+    const clipboard = () => page.evaluate(() => sessionStorage.getItem('mixedCopy'));
+    const expectedLink = new URL(`/?lang=${lang}&lab=mixed`, page.url()).href;
     const mode = page.locator('#simMode'), next = page.locator('#simNext'), progress = page.locator('#simMixedProgress strong');
     const results = page.locator('#simMixedResults'), guesses = page.locator('#simMixedDiagnosis button');
     const {inspect, repair} = mixedActions(page);
@@ -252,7 +260,7 @@ for (const lang of ['en', 'zh']){
       await expect(progress).toContainText(`${i + 1}/4`);
       await expect(progress).toContainText(`${i}/4`);
       await expect(next).toBeDisabled();
-      await expect(page.locator('#simMixedResults, #simReview, #simCaseId, #simChecks, #simConnectivity, .sim-link.bgp')).toHaveCount(0);
+      await expect(page.locator('#simMixedDebrief, #simMixedResults, #simReview, #simCaseId, #simChecks, #simConnectivity, .sim-link.bgp')).toHaveCount(0);
       await expect(guesses).toHaveCount(2);
       const fault = await inspect();
       const correct = page.locator(`#simMixedDiagnosis button[value="${fault}"]`);
@@ -273,11 +281,14 @@ for (const lang of ['en', 'zh']){
         expect(await inspect()).toBe(fault);
       }
       await repair(fault);
+      await expect(single).toHaveText(zh ? '复制本题复盘' : 'Copy round debrief');
+      if (i < 3) await expect(copy).toHaveCount(0);
       if (i === 1 || i === 3){
         await page.locator('[data-link="leaf01:swp3"]').press('Enter');
         await expect(next).toBeDisabled();
         await expect(results).toHaveCount(0);
         await expect(retry).toHaveCount(0);
+        await expect(copy).toHaveCount(0);
         await expect(guesses).toHaveCount(0);
         await page.locator('#simReconnect').click();
         await expect(next).toBeEnabled();
@@ -299,6 +310,20 @@ for (const lang of ['en', 'zh']){
     await expect(next).toHaveText(zh ? '再练一组' : 'New set');
     await expect(retry).toContainText(zh ? '复练错题和未作答题（2 题）' : 'Retry incorrect and skipped diagnoses (2)');
     await input.fill('draft from completed set');
+    expect(await clipboard()).toBeNull();
+    await expect(copy).toHaveText(zh ? '复制整组复盘' : 'Copy set summary');
+    await copy.click();
+    await expect(page.locator('#simMixedDebrief')).toContainText(zh ? '复盘摘要已复制' : 'Debrief copied');
+    await expect(input).toHaveValue('draft from completed set');
+    const first = (await clipboard())!;
+    expect(first).toContain('67%');
+    expect(first).not.toContain(zh ? '专项复练' : 'Follow-up');
+    expect(first.split('\n').at(-1)).toBe(expectedLink);
+    expect(first).not.toMatch(/private|draft|leaf01|spine01|swp|10\.255|nv set|nv config/);
+    await single.click();
+    const round = await clipboard();
+    expect(round).toMatch(/lab=(peer|route)-challenge$/);
+    expect(round).not.toContain('67%');
     await retry.click();
     await expect(input).toHaveValue('');
     const prior = page.locator('#simOriginalScore'), original = page.locator('#simOriginalResults');
@@ -307,7 +332,7 @@ for (const lang of ['en', 'zh']){
       await expect(progress).toContainText(zh ? '专项复练' : 'Follow-up');
       await expect(progress).toContainText(`${i + 1}/2`);
       await expect(prior).toContainText('67%');
-      await expect(page.locator('#simOriginalResults, #simMixedResults, #simReview, #simRetryMissed, #simDebrief')).toHaveCount(0);
+      await expect(page.locator('#simMixedDebrief, #simOriginalResults, #simMixedResults, #simReview, #simRetryMissed, #simDebrief')).toHaveCount(0);
       await expect(next).toBeDisabled();
       await expect(guesses).toHaveCount(2);
       const fault = await inspect();
@@ -325,11 +350,20 @@ for (const lang of ['en', 'zh']){
         expect(await inspect()).toBe(fault);
       }
       await repair(fault);
-      if (i === 0) await next.click();
+      if (i === 0){
+        await expect(copy).toHaveCount(0);
+        await next.click();
+      }
     }
     expect([...retried].sort()).toEqual(faults.slice(0, 2).sort());
     await expect(results.locator('caption')).toContainText('100%');
     await expect(results.locator('tbody td:nth-child(3)')).toHaveText(retried);
+    expect(await clipboard()).toBe(round);
+    await copy.click();
+    const combined = (await clipboard())!;
+    expect(combined.split('\n\n')[1]).toBe(first.split('\n\n')[1]);
+    expect(combined.split('\n\n')[2]).toContain('100%');
+    expect(combined.split('\n').at(-1)).toBe(expectedLink);
     await expect(prior.locator('summary')).toContainText('67%');
     await prior.locator('summary').click();
     await expect(original).toBeVisible();
@@ -341,9 +375,12 @@ for (const lang of ['en', 'zh']){
     await expect(prior).toContainText('67%');
     await expect(original).toHaveCount(0);
     await expect(results).toHaveCount(0);
+    await expect(copy).toHaveCount(0);
     await page.locator('#simReconnect').click();
     await expect(results.locator('caption')).toContainText('100%');
+    await expect(page.locator('#simMixedDebrief')).toContainText(zh ? '随机开始新一组' : 'new random set');
     await next.click();
+    await expect(copy).toHaveCount(0);
     await expect(prior).toHaveCount(0);
     await expect(progress).toContainText('0/4');
     await expect(guesses).toHaveCount(2);
@@ -948,6 +985,50 @@ test('invalid case links warn instead of drawing a different fault', async ({pag
   await page.locator('#simMode').selectOption('challenge');
   await expect(page.locator('#simInvalidCase')).toHaveCount(0);
   await expect(page.locator('#simCopyCase')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('custom mixed summaries allow manual selection without copying the design or drafts', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&source=private' + HALL);
+  await openMode(page, 'design');
+  await page.locator('#simOpen').click();
+  await page.locator('#simMode').selectOption('mixed');
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+  const {inspect, repair} = mixedActions(page);
+  const copy = page.locator('#simCopyMixed'), field = page.locator('#simMixedDebriefText');
+  const input = page.locator('#simInput');
+  for (let i = 0; i < 4; i++){
+    await expect(copy).toHaveCount(0);
+    await input.fill('private-note');
+    await input.press('Enter');
+    await repair(await inspect());
+    if (i < 3) await page.locator('#simNext').click();
+  }
+  await input.fill('private draft');
+  await expect(field).toHaveCount(0);
+  await copy.click();
+  await expect(field).toBeVisible();
+  await expect(page.locator('#simDebriefText')).toHaveCount(0);
+  const text = await field.inputValue();
+  expect(text).toContain('Skipped 4');
+  expect(text).not.toMatch(/%|private|draft|layout|leaf01|spine01|swp|GB300|10\.255|65200|nv set|nv config/);
+  expect(text.split('\n').at(-1)).toBe(new URL('/?lang=en&lab=mixed', page.url()).href);
+  await field.click();
+  expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(text);
+  await page.locator('#simCopyDebrief').click();
+  await expect(page.locator('#simDebriefText')).toBeVisible();
+  await expect(field).toHaveValue(text);
+  await expect(input).toHaveValue('private draft');
+  await page.locator('[data-link="leaf01:swp3"]').press('Enter');
+  await expect(field).toHaveCount(0);
+  await expect(copy).toHaveCount(0);
+  await page.locator('#simReconnect').click();
+  await expect(copy).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await copy.click();
+  await expect(field).toHaveValue(text);
+  await page.locator('#simRetryMissed').click();
+  await expect(page.locator('#simMixedDebrief, #simDebrief')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
