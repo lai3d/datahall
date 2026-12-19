@@ -1,10 +1,12 @@
-// Lab export (lab-export.ts): one plane of the Spectrum-X plan as an NVIDIA DSX Air topology with NVUE command files.
+// Lab export (lab-export.ts): one plane of the Spectrum-X plan as an NVIDIA DSX Air topology with NVUE command files,
+// and the same lab as an in-browser practice dialog (lab-sim-panel.tsx).
 // The options are a draft in the component, like the goal form; nothing here changes the hall or the other exports
 import {useMemo, useState} from 'react';
 import type {HallFabric} from './fabric.ts';
 import {PlaneSelect} from './fabric-links-panel.tsx';
 import {tr} from './i18n.ts';
 import {airText, buildLab, DEFAULT_LAB, MAX_HOSTS_PER_RACK, TRIAL} from './lab-export.ts';
+import {LabSim} from './lab-sim-panel.tsx';
 
 export function LabPanel({fabric, onSave}: {fabric: HallFabric; onSave(text: string): Promise<boolean>}){
   const [index, setIndex] = useState(0);
@@ -12,6 +14,7 @@ export function LabPanel({fabric, onSave}: {fabric: HallFabric; onSave(text: str
   const [image, setImage] = useState(DEFAULT_LAB.image);
   const [preconfigure, setPreconfigure] = useState(DEFAULT_LAB.preconfigure);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [practice, setPractice] = useState(false);
   const plane = fabric.planes[Math.min(index, fabric.planes.length - 1)];
   const rails = fabric.modeled.find(m => m.type === plane?.type)?.rails ?? 1;
   const lab = useMemo(() => plane ? buildLab(plane, rails, {...DEFAULT_LAB, hostsPerRack: hosts, image, preconfigure}) : 'empty',
@@ -48,7 +51,10 @@ export function LabPanel({fabric, onSave}: {fabric: HallFabric; onSave(text: str
               setStatus('saving');
               void onSave(airText(lab)).then(done => setStatus(done ? 'saved' : 'failed'));
             }}>{tr('labExport')}</button>
+            <button type="button" id="simOpen" onClick={() => setPractice(true)}>{tr('simOpen')}</button>
           </div>
+          <p className="sub">{tr('simOpenHint')}</p>
+          {practice && <LabSim lab={lab} onClose={() => setPractice(false)} />}
           <p className="sub" id="labStatus" role="status">{status === 'saved' ? tr('labExported') : status === 'failed' ? tr('exportFailed') : ''}</p>
         </>
         : <p className="sub fabric-warn" id="labUnavailable">{tr('labTiers')}</p>}

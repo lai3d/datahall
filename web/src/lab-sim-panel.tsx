@@ -1,0 +1,154 @@
+// Practice lab (lab-sim.ts): a flat topology of one plane next to a terminal for the selected device.
+// Everything here is view state of the open dialog: which links are disconnected, the scrollback of every device and
+// the command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
+import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
+import {tr} from './i18n.ts';
+import type {Lab, LabNode} from './lab-export.ts';
+import {buildSim, complete, prompt, run, solve, START, type NoteKey, type SimState} from './lab-sim.ts';
+
+interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
+const W = 66, H = 30, GAP = 10, ROW = {spine: 34, leaf: 144, host: 254} as const;
+
+function noteText(key: NoteKey, arg: string): string{
+  switch (key){
+    case 'unsupported': return tr('simUnsupported', {cmd: arg});
+    case 'readOnly': return tr('simReadOnly');
+    case 'noInterface': return tr('simNoInterface', {name: arg});
+    case 'noNeighbor': return tr('simNoNeighbor', {name: arg});
+    case 'noRoute': return tr('simNoRoute', {name: arg});
+    case 'noFile': return tr('simNoFile', {name: arg});
+    case 'noHost': return tr('simNoHost', {name: arg});
+    case 'incomplete': return tr('simIncomplete');
+    case 'ambiguous': return '';
+    case 'help': return tr('simHelp');
+  }
+}
+
+export function LabSim({lab, starter, onClose}: {lab: Lab; starter?: boolean; onClose(): void}){
+  const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null), out = useRef<HTMLPreElement>(null);
+  const started = useRef(Date.now());
+  const sim = useMemo(() => buildSim(lab), [lab]);
+  const [state, setState] = useState<SimState>(START);
+  const net = useMemo(() => solve(sim, state), [sim, state]);
+  const [node, setNode] = useState(() => lab.nodes.find(n => n.role === 'leaf')!.name);
+  const [logs, setLogs] = useState<Record<string, Line[]>>({});
+  const [history, setHistory] = useState<Record<string, string[]>>({});
+  const [draft, setDraft] = useState('');
+  const [recall, setRecall] = useState(-1);
+  const now = () => 600 + (Date.now() - started.current) / 1000;   // the lab has been up for ten minutes when it opens
+
+  useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
+  useEffect(() => { if (out.current) out.current.scrollTop = out.current.scrollHeight; }, [logs, node]);
+
+  const device = sim.devices[node]!, log = logs[node] ?? [];
+  const pos = useMemo(() => {
+    const rows = (['spine', 'leaf', 'host'] as const).map(role => lab.nodes.filter(n => n.role === role));
+    const width = Math.max(...rows.map(r => r.length)) * (W + GAP) + GAP;
+    const at: Record<string, {x: number; y: number}> = {};
+    rows.forEach(r => r.forEach((n, i) => { at[n.name] = {x: width / 2 + (i - (r.length - 1) / 2) * (W + GAP), y: ROW[n.role]}; }));
+    return {at, width};
+  }, [lab]);
+
+  const exec = (line: string) => {
+    const r = run(sim, net, node, line, now());
+    const lines: Line[] = [{text: `${prompt(device)} ${line}`, kind: 'cmd'},
+      ...(r.note && r.note.key === 'help' ? [{text: noteText('help', ''), kind: 'note' as const}] : []),
+      ...r.out.map(text => ({text, kind: 'out' as const})),
+      ...(r.note && r.note.key !== 'help' && noteText(r.note.key, r.note.arg) ? [{text: noteText(r.note.key, r.note.arg), kind: 'note' as const}] : [])];
+    setLogs(l => ({...l, [node]: r.clear ? [] : [...(l[node] ?? []), ...lines].slice(-600)}));
+    if (line.trim()) setHistory(h => ({...h, [node]: [...(h[node] ?? []), line.trim()].slice(-50)}));
+    setDraft(''); setRecall(-1);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    const past = history[node] ?? [];
+    if (e.key === 'Tab' && draft.trim() && !e.shiftKey){
+      e.preventDefault();
+      const c = complete(sim, net, node, draft);
+      setDraft(c.line);
+      if (c.options.length) setLogs(l => ({...l, [node]: [...(l[node] ?? []), {text: `${prompt(device)} ${draft}`, kind: 'cmd'}, {text: c.options.join('  '), kind: 'out'}]}));
+    } else if (e.key === 'ArrowUp' && past.length){
+      e.preventDefault();
+      const i = recall < 0 ? past.length - 1 : Math.max(0, recall - 1);
+      setRecall(i); setDraft(past[i]!);
+    } else if (e.key === 'ArrowDown' && recall >= 0){
+      e.preventDefault();
+      const i = recall + 1;
+      if (i >= past.length){ setRecall(-1); setDraft(''); } else { setRecall(i); setDraft(past[i]!); }
+    }
+  };
+  const pick = (name: string) => { setNode(name); setDraft(''); setRecall(-1); input.current?.focus(); };
+  const toggle = (i: number) => setState(s => ({links: {...s.links, [i]: {down: !s.links[i]?.down, at: now()}}}));
+  const press = (act: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); act(); } };
+  const cut = Object.values(state.links).filter(l => l.down).length;
+
+  // A few commands worth trying on this device, aimed at another device of the lab
+  const other = (role: LabNode['role']) => lab.nodes.find(n => n.role === role && n.name !== node && !(role === 'host' && n.rack === lab.nodes.find(m => m.name === node)?.rack))
+    ?? lab.nodes.find(n => n.role === role && n.name !== node);
+  const tries = device.role === 'host'
+    ? ['ip route', ...(other('host') ? [`ping ${other('host')!.name}`, `traceroute ${other('host')!.name}`] : []), 'cat /etc/netplan/60-datahall.yaml']
+    : ['nv show interface', 'nv show vrf default router bgp neighbor', 'nv show vrf default router rib ipv4 route', 'nv config show -o commands',
+      ...(other('leaf') ? [`ping ${other('leaf')!.name}`] : [])];
+
+  return (
+    <dialog ref={dialog} id="sim" className="sim" aria-labelledby="simTitle" data-node={node} data-starter={!!starter} data-links-down={cut}
+      data-sessions={Object.values(net.sessions).flat().filter(s => s.up).length} onClose={onClose}>
+      <div className="method-head">
+        <h2 id="simTitle">{tr('simTitle', {name: lab.name})}</h2>
+        <button type="button" id="simClose" onClick={() => dialog.current?.close()}>{tr('methodClose')}</button>
+      </div>
+      <div className={`sim-body${pos.width > 520 ? ' wide' : ''}`}>
+        <div className="sim-map">
+          <p className="sub">{tr('simIntro')}{starter && ' ' + tr('simStarter')}</p>
+          <div className="sim-scroll">
+            <svg id="simTopology" viewBox={`0 0 ${pos.width} 290`} width={pos.width} height={290} role="group" aria-label={tr('simTopology')}>
+              {lab.links.map((l, i) => {
+                const a = pos.at[l.a.node]!, b = pos.at[l.b.node]!, down = !!state.links[i]?.down;
+                const session = net.sessions[l.a.node]?.find(s => s.iface === l.a.iface)?.up;
+                const mine = l.a.node === node || l.b.node === node;
+                return (
+                  <g key={i} className={`sim-link ${down ? 'down' : l.kind === 'trunk' && session ? 'bgp' : ''}${mine ? ' mine' : ''}`} role="button" tabIndex={0}
+                    data-link={`${l.a.node}:${l.a.iface}`} data-down={down} aria-pressed={down}
+                    aria-label={tr('simLink', {from: `${l.a.node} ${l.a.iface}`, to: `${l.b.node} ${l.b.iface}`})}
+                    onClick={() => toggle(i)} onKeyDown={press(() => toggle(i))}>
+                    <line className="hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+                    <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+                  </g>
+                );
+              })}
+              {lab.nodes.map(n => {
+                const p = pos.at[n.name]!;
+                return (
+                  <g key={n.name} className={`sim-node ${n.role}${n.name === node ? ' on' : ''}`} role="button" tabIndex={0} data-sim-node={n.name}
+                    aria-pressed={n.name === node} aria-label={tr('simNode', {name: n.name, role: n.role})} onClick={() => pick(n.name)} onKeyDown={press(() => pick(n.name))}>
+                    <rect x={p.x - W / 2} y={p.y - H / 2} width={W} height={H} rx={n.role === 'host' ? 12 : 4} />
+                    <text x={p.x} y={p.y + 4} textAnchor="middle">{n.name}</text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          <p className="sub">{tr('simLinkHint')}</p>
+          <div className="row">
+            <button type="button" id="simReconnect" disabled={!cut} onClick={() => setState(s => ({links: Object.fromEntries(Object.entries(s.links).map(([i, l]) => [i, l.down ? {down: false, at: now()} : l]))}))}>{tr('simReconnect')}</button>
+            <span className="sub" id="simCut" role="status">{cut ? tr('simCut', {n: cut}) : ''}</span>
+          </div>
+        </div>
+        <div className="sim-term">
+          <pre id="simOut" ref={out} role="log" aria-label={tr('simTerminal', {name: node})} tabIndex={0}>
+            {log.length ? log.map((l, i) => <span key={i} className={l.kind}>{l.text + '\n'}</span>) : <span className="note">{tr('simWelcome', {name: node})}</span>}
+          </pre>
+          <form onSubmit={e => { e.preventDefault(); exec(draft); }}>
+            <label htmlFor="simInput" id="simPrompt">{prompt(device)}</label>
+            <input id="simInput" ref={input} type="text" value={draft} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              onChange={e => { setDraft(e.target.value); setRecall(-1); }} onKeyDown={onKey} />
+          </form>
+          <div className="sim-try" id="simTry">
+            <span className="sub">{tr('simTry')}</span>
+            {tries.map(t => <button type="button" className="link" key={t} onClick={() => { exec(t); input.current?.focus(); }}>{t}</button>)}
+          </div>
+          <p className="sub">{tr('simLimits')}</p>
+        </div>
+      </div>
+    </dialog>
+  );
+}

@@ -3,7 +3,7 @@ import {AIR_DIR, AIR_SAMPLES, renderAirSample} from '../scripts/air-samples.ts';
 import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
-import {airText, airTopology, buildLab, cleanImage, DEFAULT_LAB, HOST_SIZE, LAB_DIR, stateSyntax, SWITCH_SIZE, type Lab} from '../src/lab-export.ts';
+import {airText, airTopology, buildLab, starterLab, cleanImage, DEFAULT_LAB, HOST_SIZE, LAB_DIR, stateSyntax, SWITCH_SIZE, type Lab} from '../src/lab-export.ts';
 import type {Item} from '../src/types.ts';
 
 const row = (type: string, z: number, n: number): Item[] => Array.from({length: n}, (_, i) => ({type, x: i, z}));
@@ -70,7 +70,10 @@ describe('lab from one Spectrum-X plane', () => {
     // Both ends of a trunk name each other's port
     for (const k of l.links.filter(k => k.kind === 'trunk'))
       for (const e of [k.a, k.b]) expect(l.commands[e.node]).toContain(`nv set vrf default router bgp neighbor ${e.iface} remote-as external`);
-    expect(l.netplan.r03c01n1).toContain('eth1:\n      addresses: [10.1.0.1/31]\n      routes:\n        - {to: 10.1.0.0/16, via: 10.1.0.0}');
+    // Each interface has its own metric and its own table, selected by the source address
+    expect(l.netplan.r03c01n1).toContain('eth1:\n      addresses: [10.1.0.1/31]\n      routes:\n        - {to: 10.1.0.0/16, via: 10.1.0.0, metric: 101}\n        - {to: 10.1.0.0/16, via: 10.1.0.0, table: 101}');
+    expect(l.netplan.r03c01n1).toContain('eth2:\n      addresses: [10.1.0.3/31]\n      routes:\n        - {to: 10.1.0.0/16, via: 10.1.0.2, metric: 102}');
+    expect(l.netplan.r03c01n1).toContain('      routing-policy:\n        - {from: 10.1.0.3, table: 102}');
     expect(Object.keys(l.netplan)).toEqual(['r03c01n1', 'r03c02n1']);
   });
 
@@ -197,5 +200,15 @@ describe('DSX Air topology', () => {
     const host = a.content.instructions.find(i => i.node === 'r03c01n1')!;
     expect(host.data.files[0]!.path).toBe('/etc/netplan/60-datahall.yaml');
     expect(host.data.post_commands).toContain('netplan apply');
+  });
+});
+
+describe('starter lab', () => {
+  it('is one plane of the two-rack reference plan', () => {
+    const l = starterLab(CAT, CABLES)!;
+    expect(l.nodes.map(n => n.role).sort().join()).toBe('host,host,leaf,leaf,leaf,leaf,spine,spine');
+    expect(l.links).toHaveLength(16);
+    expect([l.name, l.options]).toEqual(['datahall-gb300-plane1', DEFAULT_LAB]);
+    expect(l.commands.leaf01).toEqual(lab(2).commands.leaf01);
   });
 });

@@ -19,7 +19,7 @@ With an NGC account, follow the [first import checklist](../samples/dsx-air/#fir
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- An in-browser NVUE practice lab on the planned fabric, for people without DSX Air access. Decide after the first real DSX Air import shows what the export gets right.
+- Configuration in the practice lab: `nv set`, `nv unset` and `nv config apply` on a fabric that starts unconfigured, with BGP state that follows, and a few troubleshooting exercises. The lab is read-only today.
 - Defer other vendors’ Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
@@ -48,6 +48,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Vera Rubin Spectrum-X planning with eight air-cooled SN6600 switches per 800G rack. [Nine reference sizes](spectrum-x-review-2026-12-19.md#vera-rubin-on-spectrum-x) match NVIDIA’s switch and cable counts. GB300 and Vera Rubin keep separate slots and cable classes in mixed halls, growth phases and exports (2026-12-19).
 - ✅ New AMD Helios racks occupy two adjacent cells. Placement, dragging, goal layouts, repairs and floor estimates respect both cells. Drafts, share links, USD and `layout.json` preserve the footprint. Older racks keep their single cell until replaced (2026-12-19).
 - ✅ Spectrum-X Ethernet back-end. Choose Spectrum-X in Design to plan GB300 halls with 400G switches in their own four-switch racks. At 2, 4 and 8 racks the leaf and spine counts match NVIDIA’s Enterprise Reference Architecture. The cable bill, growth phases, 3D links, failure drill, report, share links, `layout.json` and USD follow the chosen network. [Sources and assumptions](spectrum-x-review-2026-12-19.md) (2026-12-19).
+- ✅ In-browser practice lab. The same plane opens in the page as a flat topology with a terminal per device. It answers read-only NVUE and Linux commands from a model of interfaces, BGP sessions and routes, and links can be disconnected to see what changes. It needs no account, and a link at the top of the panel or `?lab` in the address opens it without a hall. DSX Air’s free trial turned out not to be open to every account, for reasons NVIDIA does not publish (2026-12-19).
 - ✅ Hands-on lab export. One plane of a Spectrum-X plan becomes an NVIDIA DSX Air topology with Cumulus Linux switches, representative hosts and NVUE command files for BGP unnumbered, RoCE and adaptive routing. The file follows the documented import format and still needs a first real import (2026-12-19).
 - ✅ Quantum-X800 in growth plans. The Design panel and HTML report show cumulative IB rack requirements, racks in place and unplaced switches by model, plane and role. Each phase uses the design’s rail and oversubscription settings. The power-on check still counts ports (2026-12-19).
 - ✅ Sharing network settings. Links preserve oversubscription and rail optimization. Versions 1–3 keep the default plan. Preview edits, undo, saved designs and pinned comparisons retain the settings (2026-12-19).
@@ -108,4 +109,4 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - Record a GIF or short video. The material is ready: scenarios, one-click repair, layout from a goal, and the flow along the links.
 - Pick distribution channels (HN, X, Zhihu, WeChat) and write the launch copy.
 - Review analytics after a meaningful period before deciding whether to add a third language.
-- Import an exported lab into NVIDIA DSX Air. It needs an NGC account with a business email address. Check the three open points at the end of the [Spectrum-X note](spectrum-x-review-2026-12-19.md).
+- Import an exported lab into NVIDIA DSX Air. It needs an NGC organization that is eligible for the free trial; two attempts on 2026-12-19, one with a Gmail address and one with a custom domain, were both refused as not eligible. Check the three open points at the end of the [Spectrum-X note](spectrum-x-review-2026-12-19.md).
