@@ -14,6 +14,7 @@ import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
 import {ExerciseMenu} from './lab-exercise-menu.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
+import {TENANT} from './lab-evpn.ts';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview, diagnosisOptions, guidedRepair, linkProbe, neighborCommand, neighborProbe, routeCommand, stagedChanges} from './lab-review.ts';
@@ -39,6 +40,7 @@ function noteText(key: NoteKey, arg: string): string{
     case 'noHost': return tr('simNoHost', {name: arg});
     case 'noRoce': return tr('simNoRoce', {name: arg});
     case 'noVni': return tr('simNoVni', {name: arg});
+    case 'noVrf': return tr('simNoVrf', {name: arg});
     case 'incomplete': return tr('simIncomplete');
     case 'ambiguous': return '';
     case 'help': return tr('simHelp');
@@ -394,13 +396,13 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     if (saved) return saved.sim;
     if (initialMode === 'mixed') return buildSim(lab, mixed?.rounds[0]);
     if (typeof initialMode === 'object') return buildSim(lab, shared);
-    if (initialMode === 'evpn' && !hasHostPair) return buildSim(lab, 'ready');
+    if ((initialMode === 'evpn' || initialMode === 'evpn-l3') && !hasHostPair) return buildSim(lab, 'ready');
     return buildSim(lab, roundSetup(lab, first || initialMode === 'empty' ? initialMode : 'ready'));
   });
   const {mode, devices, challenge} = sim;
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
-  const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && target;
+  const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && mode !== 'evpn-l3' && target;
   const [state, setState] = useState<SimState>(saved?.state ?? START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
   const [round, setRound] = useState(saved?.round ?? 0);
@@ -531,6 +533,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
       ...(challenge ? [] : [`cat ${LAB_DIR}/fabric.txt`]), ...(mode === 'empty' ? [`nv config patch ${LAB_DIR}/fabric.txt`] : []),
       ...(mode === 'roce' || mode === 'ready' ? ['nv show qos roce', `cat ${LAB_DIR}/roce-practice.txt`] : []),
       ...(mode === 'evpn' ? ['nv show evpn vni', 'nv show bridge domain br_default mac-table', `cat ${LAB_DIR}/evpn-practice.txt`] : []),
+      ...(mode === 'evpn-l3' ? ['nv show vrf', `nv show vrf ${TENANT.name} evpn`, `nv show vrf ${TENANT.name} router rib ipv4 route`, `cat ${LAB_DIR}/evpn-practice.txt`] : []),
       ...(exercise && target.a.node === node ? [`ping ${target.b.node}`] : []),
       ...(other('leaf') ? [`ping ${other('leaf')!.name}`] : [])];
 
@@ -578,7 +581,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
-            {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} next={() => restart('evpn', 'reset', variant + 1)}
+            {(mode === 'evpn' || mode === 'evpn-l3') && <EvpnExercise key={round} sim={sim} net={net} next={() => restart(mode, 'reset', variant + 1)}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
             {mode === 'roce' && <RoceExercise key={round} sim={sim} next={() => restart('roce', 'reset', variant + 1)} inspect={cmd => {
               // These are switch commands: from a host terminal, run them on the first leaf

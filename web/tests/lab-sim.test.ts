@@ -152,6 +152,8 @@ describe('commands', () => {
       else if (h.startsWith('nv unset ')) expect(r.note?.key, h).toBe('staged');
       else if (h === 'nv config diff' || h === 'nv config apply') expect(r.note?.key, h).toBe('noPending');
       else if (h.includes(' qos roce ')) expect(r.note?.key, h).toBe('noRoce');   // RoCE is off on the configured fabric
+      // The fabric has no tenant VRF: the lab says so, and Linux prints its own error
+      else if (h.includes('<vrf>')) expect(r.note?.key ?? r.out[0], h).toBe(h.startsWith('ip ') ? 'Error: argument "<vrf>" is wrong: Invalid VRF' : 'noVrf');
       else expect(r.note, h).toBeUndefined();
       if (h !== 'clear' && !r.note) expect(r.out.length, h).toBeGreaterThan(0);
     }

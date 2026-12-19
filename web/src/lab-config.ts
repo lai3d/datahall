@@ -10,7 +10,7 @@ type Fault = typeof FAULTS[number];
 type PeerFault = 'missing-peer' | 'missing-local-as';
 type RouteFault = 'forward-route' | 'missing-route';
 type ChallengeMode = 'challenge' | 'peer-challenge' | 'route-challenge';
-export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'disabled-uplink' | PeerFault | RouteFault | Fault | ChallengeMode;
+export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'evpn-l3' | 'disabled-uplink' | PeerFault | RouteFault | Fault | ChallengeMode;
 // A missing return route can be a numbered case or a blind round. Keep the round type explicit.
 export type Challenge = {target: LabLink} & (
   | {mode?: 'challenge'; fault: Fault}
@@ -100,7 +100,7 @@ export function starterMode(param: string | null): StarterRequest | null{
   return param === 'mixed' || param === 'challenge' || param === 'peer-challenge' || param === 'route-challenge'
     || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
     || param === 'forward-route' || param === 'disabled-uplink' || param === 'missing-peer' || param === 'missing-local-as'
-    || param === 'empty' || param === 'roce' || param === 'evpn' ? param : 'ready';
+    || param === 'empty' || param === 'roce' || param === 'evpn' || param === 'evpn-l3' ? param : 'ready';
 }
 
 export function repairLink(lab: Lab){
@@ -114,7 +114,7 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, C
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
   if (mode === 'roce') return roceStart(lab, node, variant);
-  if (mode === 'evpn') return evpnStart(lab, node, variant);
+  if (mode === 'evpn' || mode === 'evpn-l3') return evpnStart(lab, node, variant, mode === 'evpn-l3');
   if (!target) return reference;
 
   if (mode === 'missing-local-as'){
