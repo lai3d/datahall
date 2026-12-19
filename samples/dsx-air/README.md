@@ -71,16 +71,19 @@ Before apply, only the candidate has the new neighbor. After apply, check for an
 
 Select **Start from scratch** to clear switch fabric settings. On each switch, type its planned commands or stage them with `nv config patch /home/cumulus/datahall/fabric.txt`. Apply on that switch before moving on. The starter plan has eight leaf–spine sessions. Changing exercises, restarting or closing the lab clears your work.
 
-### Compare two failed pings
+### Compare three causes of a failed ping
 
-Open either exercise below. Select **BGP** to inspect the leaf neighbor, **Return route** to look up the leaf loopback on the spine and **Ping** to test the round trip from the leaf.
+Select **BGP** to inspect the leaf neighbor, **Return route** to look up the leaf loopback on the spine and **Ping** to test the round trip from the leaf.
 
-| Starter exercise | Evidence | Repair on leaf01 |
+| Starter exercise | Evidence | Repair |
 | --- | --- | --- |
-| [Link up, BGP down](https://datahall.qfc.network/?lang=en&lab=as-mismatch) | The interface is up. The neighbor is idle with `Bad peer AS`. The spine uses 65200 while the leaf expects 65201. | `nv set vrf default router bgp neighbor swp3 remote-as external` |
-| [BGP up, ping fails](https://datahall.qfc.network/?lang=en&lab=missing-route) | The neighbor is established but `sent-prefixes` is zero. Traffic reaches spine01, which has no route back to `10.255.1.1/32`. | `nv set vrf default router bgp address-family ipv4-unicast redistribute connected` |
+| [Link up, BGP down](https://datahall.qfc.network/?lang=en&lab=as-mismatch) | The interface is up. The neighbor is idle with `Bad peer AS`. The spine uses 65200 while the leaf expects 65201. | On `leaf01` run `nv set vrf default router bgp neighbor swp3 remote-as external` |
+| [BGP up, ping fails](https://datahall.qfc.network/?lang=en&lab=missing-route) | The neighbor is established but `sent-prefixes` is zero. Traffic reaches spine01, which has no route back to `10.255.1.1/32`. | On `leaf01` run `nv set vrf default router bgp address-family ipv4-unicast redistribute connected` |
+| [Missing forward route](https://datahall.qfc.network/?lang=en&lab=forward-route) | BGP is established and spine01 has a route back to `10.255.1.1/32`. Select **Forward route** on leaf01. It has no route to `10.255.2.1/32`, so ping reports `Network is unreachable`. | On `spine01` run `nv set vrf default router bgp address-family ipv4-unicast redistribute connected` |
 
-Use **Show hint** to insert the repair command in the leaf terminal. Press Enter to stage it, review `nv config diff` and run `nv config apply`. Verify all three checks and keep each switch’s original local AS number. A custom plane may use another port. The lab derives it from the first leaf–spine link.
+In the forward route exercise, open **Show hint** and check the loopback on spine01. The address is present, so restore its advertisement. The same redistribution command fixes either routing fault when you run it on the switch that owns the missing prefix.
+
+Use **Show hint** to insert the command in the indicated terminal. Press Enter to stage it, review `nv config diff` and run `nv config apply`. Verify that every check passes and keep each switch’s original local AS number. A custom plane may use another port. The lab derives it from the first leaf–spine link.
 
 ### EVPN over VXLAN
 
@@ -183,12 +186,13 @@ The first command after `cd` checks both committed files. The second compares a 
 
 **修复邻居**　在同一窗口选择「修复缺失的邻居」，在 `leaf01` 上对照 `nv config show -o commands` 与 `cat /home/cumulus/datahall/fabric.txt`。输入 `nv set vrf default router bgp neighbor swp3 remote-as external`，用 `nv config diff` 检查，再执行 `nv config apply`。确认 `swp3` 会话已建立，并用 `ping spine01` 验证。
 
-**对比两次 ping 失败**　点击 BGP 查看叶交换机的邻居详情，点击「回程路由」在脊交换机上查找返回叶交换机的路由，再点击 Ping 检查往返连通性。
+**对比 ping 失败的三种原因**　点击 BGP 查看叶交换机的邻居详情，点击「回程路由」在脊交换机上查找返回叶交换机的路由，再点击 Ping 检查往返连通性。
 
 - [上联正常，BGP 未建立](https://datahall.qfc.network/?lang=zh&lab=as-mismatch)。接口正常，邻居停在 `idle`。查看 `Bad peer AS` 和 `remote-as`，会发现对端使用 65200，叶交换机却配置了 65201。
 - [BGP 正常，ping 不通](https://datahall.qfc.network/?lang=zh&lab=missing-route)。会话已建立，但 `sent-prefixes` 为 0。请求能到达脊交换机，回复却找不到返回 `10.255.1.1/32` 的路由。需在叶交换机恢复直连路由发布。
+- [去程路由缺失](https://datahall.qfc.network/?lang=zh&lab=forward-route)。BGP 会话已建立，`spine01` 有返回 `10.255.1.1/32` 的路由。点击「去程路由」，可以看到 `leaf01` 缺少到 `10.255.2.1/32` 的路由，ping 报 `Network is unreachable`。展开「查看提示」，检查 `spine01` 的环回地址。地址仍在，需要在 `spine01` 上恢复直连路由发布。
 
-展开「查看提示」可把命令填入叶交换机终端。按回车暂存，用 `nv config diff` 检查并执行 `nv config apply`。确认三项检查均通过，同时保留两端原定的本地 AS 号。
+去程和回程故障都能用 `nv set vrf default router bgp address-family ipv4-unicast redistribute connected` 修复。应在拥有缺失前缀的交换机上执行。展开「查看提示」可把命令填入对应的终端。按回车暂存，用 `nv config diff` 检查并执行 `nv config apply`。确认所有检查均通过，同时保留两端原定的本地 AS 号。
 
 **EVPN 与 VXLAN**　打开 [EVPN 练习](https://datahall.qfc.network/?lang=zh&lab=evpn)。两台主机分别通过 `leaf01` 和 `leaf02` 接入 VLAN 10，共用 172.16.10.0/24。在 `r04c01n1` 上 `ping 172.16.10.12` 不通。在两台叶交换机上对比 `nv show evpn vni` 和 `nv show bridge domain br_default vlan-vni-map`，规划见 `cat /home/cumulus/datahall/evpn-practice.txt`。在 VNI 与规划不符的那台上执行 `nv set bridge domain br_default vlan 10 vni 10` 和 `nv config apply`，再用 `nv show evpn vni 10` 确认远端 VTEP 并重新 ping。这层叠加网络只用于练习，GPU 后端网络本身是纯三层，`evpn-practice.txt` 不在导出文件里。
 

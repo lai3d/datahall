@@ -71,21 +71,23 @@ function ExerciseHints({target, checks, inspect}: {
   </div>;
 }
 
-// The three checks run the same commands a learner can enter. The return route is on the spine.
-function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; caseId?: string; hasDraft: boolean; inspect: Inspect; fill(node: string, line: string): void;
+// Check each route on the switch that should learn it from its peer.
+function RepairExercise({sim, net, target, caseId, forwardExercise, hasDraft, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; caseId?: string; forwardExercise: boolean;
+  hasDraft(node: string): boolean; inspect: Inspect; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
-  const {session, prefix, returnRoute, replied, asMatch, complete} = checks;
+  const {session, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
   const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = sim.challenge && !complete;
   const goal = complete ? 'simFixed' : !asMatch ? 'simChangedAs' : !session ? 'simFault'
-    : !session.up ? 'simIdle' : 'simNoPing';
+    : !session.up ? 'simIdle' : forwardExercise && returnRoute && !forwardRoute ? 'simForwardGoal' : 'simNoPing';
   const hint = !session ? 'simRepairHint' : session.reason === 'Bad peer AS' ? 'simAsHint'
-    : !sim.devices[leaf].redistributeConnected ? 'simRouteHint' : null;
-
-  const answer = hint === 'simRouteHint' ? `nv set ${REDISTRIBUTE}` : `nv set vrf default router bgp neighbor ${port} remote-as external`;
+    : !sim.devices[leaf].redistributeConnected ? 'simRouteHint'
+    : forwardExercise && session.up && !sim.devices[spine].redistributeConnected ? 'simForwardHint' : null;
+  const repairNode = hint === 'simForwardHint' ? spine : leaf;
+  const answer = hint === 'simRouteHint' || hint === 'simForwardHint' ? `nv set ${REDISTRIBUTE}` : `nv set vrf default router bgp neighbor ${port} remote-as external`;
   return <>
     <p id="simGoal" role="status" data-complete={complete}>{tr(hidden ? 'simChallengeGoal' : goal, {leaf, spine})}</p>
     {review && <p id="simReview">{review.cause}</p>}
@@ -96,18 +98,26 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
       <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, routeCommand(prefix))}>
         {hidden ? tr('simInspectRoute') : <>{tr('simReturnRoute')} · {tr(returnRoute ? 'simPresent' : 'simMissing')}</>}
       </button>
+      {forwardExercise && <button type="button" data-ok={forwardRoute} onClick={() => inspect(leaf, routeCommand(spinePrefix))}>
+        {tr('simForwardRoute')} · {tr(forwardRoute ? 'simPresent' : 'simMissing')}
+      </button>}
       <button type="button" data-ok={hidden ? undefined : replied} onClick={() => inspect(leaf, `ping ${spine}`)}>
         {hidden ? `ping ${spine}` : <>Ping · {tr(replied ? 'simPingOk' : 'simPingFail')}</>}
       </button>
     </div>
-    <p className="sub">{tr('simInspect', {leaf, spine})}</p>
+    <p className="sub">{tr(forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine})}</p>
     {(hidden || !asMatch) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {!sim.challenge && !complete && asMatch && hint && <details key={hint}>
       <summary>{tr('simHint')}</summary>
-      <p>{tr(hint, {leaf, port})}</p>
+      <p>{hint === 'simForwardHint' ? tr(hint, {spine, prefix: spinePrefix}) : tr(hint, {leaf, port})}</p>
+      {hint === 'simForwardHint' && <button type="button" onClick={() => inspect(spine, 'nv show interface lo ip address')}>
+        {tr('simInspectLoopback', {name: spine})}
+      </button>}
       <code>{answer}</code>
-      <button type="button" className="link" id="simFill" onClick={() => fill(leaf, answer)}>{tr(hasDraft ? 'simReplaceDraft' : 'simFill', {name: leaf})}</button>
+      <button type="button" className="link" id="simFill" onClick={() => fill(repairNode, answer)}>
+        {tr(hasDraft(repairNode) ? 'simReplaceDraft' : 'simFill', {name: repairNode})}
+      </button>
     </details>}
   </>;
 }
@@ -175,8 +185,8 @@ function StagedReview({sim, node, resume}: {sim: Sim; node: string; resume(name:
 }
 
 // Keyed by switch so navigation never opens another device's preview automatically.
-function PendingActions({sim, net, state, node, target, execute, discard}: {
-  sim: Sim; net: Net; state: SimState; node: string; target?: LabLink; execute(cmd: string): void; discard(): void;
+function PendingActions({sim, net, state, node, target, forwardExercise, execute, discard}: {
+  sim: Sim; net: Net; state: SimState; node: string; target?: LabLink; forwardExercise: boolean; execute(cmd: string): void; discard(): void;
 }){
   const [open, setOpen] = useState(false);
   const preview = useMemo(() => open ? previewSwitch(sim, net, state, node, target) : undefined, [open, sim, net, state, node, target]);
@@ -215,6 +225,11 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
                 <td data-pass={path.current.returnRoute}>{tr(path.current.returnRoute ? 'simPresent' : 'simMissing')}</td>
                 <td data-pass={path.projected.returnRoute}>{tr(path.projected.returnRoute ? 'simPresent' : 'simMissing')}</td>
               </tr>
+              {forwardExercise && <tr>
+                <th scope="row">{tr('simForwardRoute')} · {target.a.node} · {path.current.spinePrefix}</th>
+                <td data-pass={path.current.forwardRoute}>{tr(path.current.forwardRoute ? 'simPresent' : 'simMissing')}</td>
+                <td data-pass={path.projected.forwardRoute}>{tr(path.projected.forwardRoute ? 'simPresent' : 'simMissing')}</td>
+              </tr>}
               <tr>
                 <th scope="row">Ping · {target.a.node} → {target.b.node}</th>
                 <td data-pass={path.current.replied}>{tr(path.current.replied ? 'simPingOk' : 'simPingFail')}</td>
@@ -250,6 +265,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const {devices, challenge} = sim;
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
+  const forwardExercise = mode === 'forward-route';
   const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && target;
   const [state, setState] = useState<SimState>(START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
@@ -363,6 +379,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                   <option value="repair">{tr('simRepair')}</option>
                   <option value="as-mismatch">{tr('simAsMismatch')}</option>
                   <option value="missing-route">{tr('simMissingRoute')}</option>
+                  <option value="forward-route">{tr('simForwardExercise')}</option>
                 </>}
                 <option value="roce">{tr('simRoce')}</option>
                 {lab.nodes.filter(n => n.role === 'host').length > 1 && <option value="evpn">{tr('simEvpn')}</option>}
@@ -375,7 +392,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
-              hasDraft={!!inputs[exercise.a.node]?.draft.trim()}
+              forwardExercise={forwardExercise} hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
@@ -436,6 +453,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </div>}
             {stagedCount > 0 && <StagedReview sim={sim} node={node} resume={resume} />}
             {sim.pending[node] && <PendingActions key={node} sim={sim} net={net} state={state} node={node} target={exercise || undefined}
+              forwardExercise={forwardExercise}
               execute={cmd => { exec(cmd); input.current?.focus(); }}
               discard={() => {
                 const next = {...sim.pending};

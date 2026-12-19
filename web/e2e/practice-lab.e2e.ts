@@ -189,6 +189,72 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
   expect(errors).toEqual([]);
 });
 
+for (const lang of ['en', 'zh']){
+  test(`guided forward route exercise verifies the applied spine repair in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=forward-route`);
+    const sim = page.locator('#sim'), mode = page.locator('#simMode'), checks = page.locator('#simChecks button');
+    const input = page.locator('#simInput'), log = page.locator('#simOut'), goal = page.locator('#simGoal');
+    const fill = page.locator('#simFill'), preview = page.locator('#simConnectivity');
+    await expect(mode).toHaveValue('forward-route');
+    await expect(sim).toHaveAttribute('data-sessions', '16');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await expect(page.locator('#simCaseId, #simNext, #simCopyCase, #simProbe')).toHaveCount(0);
+    await expect(checks).toHaveCount(4);
+    await expect(checks.nth(0)).toHaveAttribute('data-ok', 'true');
+    await expect(checks.nth(1)).toHaveAttribute('data-ok', 'true');
+    await expect(checks.nth(2)).toHaveText(zh ? '去程路由 · 缺失' : 'Forward route · missing');
+    await expect(checks.nth(3)).toHaveAttribute('data-ok', 'false');
+    await input.fill('leaf draft');
+    await checks.nth(1).click();
+    await expect(sim).toHaveAttribute('data-node', 'spine01');
+    await expect(log).toContainText('ResolvedViaIntf');
+    await checks.nth(2).click();
+    await expect(sim).toHaveAttribute('data-node', 'leaf01');
+    await expect(log).toContainText('nv show vrf default router rib ipv4 route 10.255.2.1/32');
+    await expect(log).toContainText(zh ? '没有路由 10.255.2.1/32' : 'no route 10.255.2.1/32');
+    await checks.last().click();
+    await expect(log).toContainText('Network is unreachable');
+    await page.locator('#sim details summary').click();
+    await expect(fill).toHaveText(zh ? '填入 spine01 终端' : 'Insert command on spine01');
+    await page.locator('#sim details button').first().click();
+    await expect(log).toContainText(/10\.255\.2\.1\/32\s+127\.0\.0\.1\/8/);
+    await input.fill('spine draft');
+    await checks.nth(2).click();
+    await expect(input).toHaveValue('leaf draft');
+    await expect(fill).toHaveText(zh ? '替换 spine01 的草稿' : 'Replace draft on spine01');
+    await fill.click();
+    await expect(sim).toHaveAttribute('data-node', 'spine01');
+    await expect(input).toHaveValue('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+    await input.press('Enter');
+    await page.locator('#simPreviewSessions').click();
+    await expect(preview.locator('tbody th').nth(1)).toContainText('leaf01 · 10.255.2.1/32');
+    await expect(preview.locator('tbody td')).toHaveText(zh ? ['已学习', '已学习', '缺失', '已学习', '不通', '通']
+      : ['learned', 'learned', 'missing', 'learned', 'failed', 'passed']);
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+    await expect(goal).toHaveAttribute('data-complete', 'true');
+    await expect(page.locator('#simChecks button[data-ok=true]')).toHaveCount(4);
+    await checks.nth(2).click();
+    await expect(log).toContainText('ResolvedViaIntf');
+    await checks.last().click();
+    await expect(log).toContainText('3 received');
+    await expect(input).toHaveValue('leaf draft');
+    await page.locator('#simRestart').click();
+    await expect(checks.nth(2)).toHaveAttribute('data-ok', 'false');
+    await expect(input).toHaveValue('');
+    await mode.selectOption('missing-route');
+    await expect(checks).toHaveCount(3);
+    await expect(checks.nth(1)).toHaveAttribute('data-ok', 'false');
+    await mode.selectOption('forward-route');
+    expect(new URL(page.url()).searchParams.get('lab')).toBe('forward-route');
+    await page.reload();
+    await expect(mode).toHaveValue('forward-route');
+    await expect(checks.nth(2)).toHaveAttribute('data-ok', 'false');
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const {mode, lang, state, evidence, answer} of [
   {mode: 'as-mismatch', lang: 'en', state: 'idle', evidence: 'Bad peer AS',
     answer: 'nv set vrf default router bgp neighbor swp3 remote-as external'},
