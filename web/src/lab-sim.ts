@@ -5,6 +5,7 @@
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
+import {applyEvpn, editEvpn, evpnCommands, evpnYaml, overlayPlan, overlayReach, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, type EvpnConf, type Overlay} from './lab-evpn.ts';
 import {configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
@@ -30,6 +31,7 @@ export interface SimDevice {
   asn?: number; routerId?: string; changedAt?: number;
   roce?: 'lossless' | 'lossy';              // RoCE mode, when enabled. Configuration only: no traffic is modeled
   adaptive?: boolean; adaptivePorts?: Set<string>;   // adaptive routing, globally and per port
+  evpn?: EvpnConf;                           // the overlay settings of lab-evpn.ts
   sessionAt?: Record<string, number>;       // per port, the last applied change that restarts its BGP session
   neighbors: Record<string, 'external' | number>;   // BGP unnumbered neighbors by interface
   redistributeConnected: boolean;
@@ -37,7 +39,7 @@ export interface SimDevice {
   commands: string[];                       // the applied nv set commands
   mgmt: string;                             // eth0 address
 }
-export interface Sim {lab: Lab; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
+export interface Sim {lab: Lab; overlay?: Overlay; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
 // Which links are disconnected and when each last changed (seconds on the lab clock); boot is 0
 export interface SimState {links: Record<number, {down: boolean; at: number}>}
 export const START: SimState = {links: {}};
@@ -60,6 +62,7 @@ function apply(d: SimDevice, line: string): void{
     d.configured.add(m[1]!);
     if (m[2] === 'enabled' || m[3] === 'on') (d.adaptivePorts ??= new Set()).add(m[1]!);
   }
+  else if (applyEvpn(d, p)){ /* stored on d.evpn */ }
   else if (!/^system hostname \S+$/.test(p)) return;
   d.commands.push(line.trim());
 }
@@ -67,7 +70,7 @@ function apply(d: SimDevice, line: string): void{
 // Rebuild derived fields from a complete candidate so removed addresses, neighbors and routes cannot linger.
 function configuredDevice(d: SimDevice, commands: string[], changedAt: number): SimDevice{
   const device: SimDevice = {...d, addresses: {}, configured: new Set(), neighbors: {}, redistributeConnected: false,
-    asn: undefined, routerId: undefined, roce: undefined, adaptive: false, adaptivePorts: new Set(), commands: [], changedAt};
+    asn: undefined, routerId: undefined, roce: undefined, adaptive: false, adaptivePorts: new Set(), evpn: undefined, commands: [], changedAt};
   for (const line of commands) apply(device, line);
   // Only what a session is built from restarts it: the local AS and router id, the neighbor and its port. An address or
   // redistribution change leaves the uptime alone
@@ -104,7 +107,14 @@ export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challe
     d.ports.sort((a, b) => +/\d+$/.exec(a.name)![0] - +/\d+$/.exec(b.name)![0]);
     if (d.role !== 'host') devices[d.name] = configuredDevice(d, initialCommands(lab, d.name, mode, target), 0);
   }
-  return {lab, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  // The EVPN exercise moves one NIC per host out of its /31 and into the overlay subnet
+  const overlay = mode === 'evpn' ? overlayPlan(lab) : undefined;
+  for (const m of overlay?.members ?? []){
+    const h = devices[m.host]!;
+    h.addresses[m.hostIface] = [m.ip];
+    h.statics = h.statics.filter(s => s.iface !== m.hostIface);
+  }
+  return {lab, overlay, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -268,6 +278,11 @@ export function trace(sim: Sim, net: Net, from: string, dst: string, iface?: str
     if (!route) return {ok: false, hops, source, fail: ttl === 0 ? 'noroute' : 'unreachable'};
     const out = route.hops[0]!.iface, port = sim.devices[cur]!.ports.find(p => p.name === out);
     if (ttl === 0) source = faces(sim.devices[cur]!, out);
+    // An overlay NIC reaches its subnet through the leaves' bridge and tunnel, not hop by hop
+    if (route.proto === 'connected' && sim.overlay?.members.some(m => m.host === cur && m.hostIface === out)){
+      const node = overlayReach(sim, net, cur, out, dst);
+      return node ? {ok: true, hops: [...hops, {node, ip: dst}], source} : {ok: false, hops, source, fail: 'unreachable'};
+    }
     if (!port) return {ok: false, hops, source, fail: 'unreachable'};   // a connected network whose address nobody holds
     cur = port.peer.node;
     hops.push({node: cur, ip: net.owner.get(dst)?.node === cur ? dst : faces(sim.devices[cur]!, port.peer.iface)});
@@ -310,7 +325,7 @@ export function checkRepair(sim: Sim, net: Net, target: LabLink){
 }
 
 // ---- output ----
-function table(head: string[], rows: string[][]): string[]{
+export function table(head: string[], rows: string[][]): string[]{
   const w = head.map((h, i) => Math.max(h.length, ...rows.map(r => (r[i] ?? '').length)));
   const line = (r: string[]) => r.map((c, i) => (c ?? '').padEnd(w[i]!)).join('  ').trimEnd();
   return [line(head), w.map(n => '-'.repeat(n)).join('  '), ...rows.map(line)];
@@ -319,7 +334,7 @@ function table(head: string[], rows: string[][]): string[]{
 const tree = (rows: [string, string?, string?][]): string[] => table(['', 'operational', 'applied'], rows.map(r => [r[0], r[1] ?? '', r[2] ?? '']));
 const clock = (s: number): string => { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
 
-export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'noRoce' | 'help';
+export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'noRoce' | 'noVni' | 'help';
 export interface Result {out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean}
 interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
@@ -525,14 +540,18 @@ export function checkRoce(sim: Sim){
 }
 
 function configYaml({sim, d}: Ctx): string[]{
+  const ev = evpnYaml(d);
   const out = ['- header:', '    model: VX', '    nvue-api-version: nvue_v1', '    rev-id: 1.0', `    version: Cumulus Linux ${sim.version}`, '- set:', '    interface:'];
   for (const name of ['lo', ...d.ports.map(p => p.name).filter(n => d.configured.has(n))]){
     out.push(`      ${name}:`);
     if (d.addresses[name]) out.push('        ip:', '          address:', ...d.addresses[name]!.map(a => `            ${a}: {}`));
+    out.push(...ev.port(name));
     const ar = arSetting(d, `interface ${name} `);
     if (ar) out.push('        router:', '          adaptive-routing:', `            ${ar}`);
     out.push(`        type: ${name === 'lo' ? 'loopback' : 'swp'}`);
   }
+  out.splice(out.indexOf('    interface:'), 0, ...ev.bridge, ...ev.evpn);
+  out.push(...ev.nve);
   if (d.roce) out.push('    qos:', '      roce:', '        enable: on', `        mode: ${d.roce}`);
   const ar = arSetting(d, '');
   if (d.asn || d.routerId || ar) out.push('    router:');
@@ -542,9 +561,11 @@ function configYaml({sim, d}: Ctx): string[]{
   if (d.routerId) out.push(`        router-id: ${d.routerId}`);
   out.push('    system:', `      hostname: ${d.name}`);
   const neighbors = Object.entries(d.neighbors);
-  if (neighbors.length || d.redistributeConnected) out.push('    vrf:', '      default:', '        router:', '          bgp:');
-  if (d.redistributeConnected) out.push('            address-family:', '              ipv4-unicast:', '                redistribute:', '                  connected: {}');
-  if (neighbors.length) out.push('            neighbor:', ...neighbors.flatMap(([n, as]) => [`              ${n}:`, `                remote-as: ${as}`, '                type: unnumbered']));
+  if (neighbors.length || d.redistributeConnected || ev.af.length) out.push('    vrf:', '      default:', '        router:', '          bgp:');
+  if (d.redistributeConnected || ev.af.length) out.push('            address-family:');
+  if (d.redistributeConnected) out.push('              ipv4-unicast:', '                redistribute:', '                  connected: {}');
+  out.push(...ev.af);
+  if (neighbors.length) out.push('            neighbor:', ...neighbors.flatMap(([n, as]) => [`              ${n}:`, ...ev.neighbor(n), `                remote-as: ${as}`, '                type: unnumbered']));
   return out;
 }
 
@@ -608,13 +629,14 @@ function catCommand({sim, d}: Ctx, [file]: string[]): Result{
   if (sim.challenge && (file === 'datahall/fabric.txt' || file === `${LAB_DIR}/fabric.txt`)) return note('challengeReference');
   const files: Record<string, string[] | undefined> = d.role === 'host'
     ? {'/etc/netplan/60-datahall.yaml': sim.lab.netplan[d.name]?.trimEnd().split('\n')}
-    : {[`${LAB_DIR}/fabric.txt`]: sim.lab.commands[d.name], [`${LAB_DIR}/roce-practice.txt`]: sim.lab.practice[d.name], 'datahall/fabric.txt': sim.lab.commands[d.name], 'datahall/roce-practice.txt': sim.lab.practice[d.name]};
+    : {[`${LAB_DIR}/fabric.txt`]: sim.lab.commands[d.name], [`${LAB_DIR}/roce-practice.txt`]: sim.lab.practice[d.name], 'datahall/fabric.txt': sim.lab.commands[d.name], 'datahall/roce-practice.txt': sim.lab.practice[d.name],
+      [`${LAB_DIR}/evpn-practice.txt`]: evpnCommands(sim.lab, d.name), 'datahall/evpn-practice.txt': evpnCommands(sim.lab, d.name)};
   const lines = Object.hasOwn(files, file ?? '') ? files[file!] : undefined;
   return lines ? text(lines) : note('noFile', file ?? '');
 }
 
 // ---- command grammar ----
-type ArgKind = 'iface' | 'neighbor' | 'bgpPrefix' | 'ribPrefix';
+type ArgKind = 'iface' | 'neighbor' | 'bgpPrefix' | 'ribPrefix' | 'vni';
 interface G {kw?: Record<string, G>; arg?: {kind: ArgKind; next: G}; run?: (c: Ctx, args: string[]) => Result}
 const NV: G = {kw: {
   show: {kw: {
@@ -623,18 +645,22 @@ const NV: G = {kw: {
     vrf: {kw: {default: {kw: {router: {kw: {
       bgp: {kw: {
         neighbor: {run: showNeighbors, arg: {kind: 'neighbor', next: {run: showNeighbor}}},
-        'address-family': {kw: {'ipv4-unicast': {kw: {route: {run: showBgpRoutes, arg: {kind: 'bgpPrefix', next: {run: showBgpRoute}}}}}}},
+        'address-family': {kw: {'ipv4-unicast': {kw: {route: {run: showBgpRoutes, arg: {kind: 'bgpPrefix', next: {run: showBgpRoute}}}}},
+          'l2vpn-evpn': {kw: {route: {run: c => text(showEvpnRoutes(c.sim, c.net, c.d))}}}}},
       }},
       rib: {kw: {ipv4: {kw: {route: {run: showRib, arg: {kind: 'ribPrefix', next: {run: showRibRoute}}}}}}},
     }}}}}},
     router: {kw: {bgp: {run: showRouterBgp}, 'adaptive-routing': {run: showAdaptive}}},
     qos: {kw: {roce: {run: showRoce}}},
+    evpn: {kw: {vni: {run: c => text(showVniList(c.sim, c.net, c.d)), arg: {kind: 'vni', next: {run: (c, [id]) => { const out = showVni(c.sim, c.net, c.d, id!); return out ? text(out) : note('noVni', id); }}}}}},
+    bridge: {kw: {domain: {kw: {br_default: {kw: {'vlan-vni-map': {run: c => text(showVlanVniMap(c.d))}, 'mac-table': {run: c => text(showMacTable(c.sim, c.net, c.d, clock(c.now)))}}}}}}},
     system: {run: showSystem},
   }},
   config: {kw: {show: {run: c => text(configYaml(c))}, apply: {}, patch: {}, diff: {}}},
   set: {}, unset: {},
 }};
-function values(kind: ArgKind, {net, d}: Ctx): string[]{
+function values(kind: ArgKind, {sim, net, d}: Ctx): string[]{
+  if (kind === 'vni') return vniIds(sim, net, d);
   return kind === 'iface' ? ifaceNames(d) : kind === 'neighbor' ? net.sessions[d.name]!.map(s => s.iface)
     : kind === 'bgpPrefix' ? [...net.bgp[d.name]!.keys()] : net.rib[d.name]!.map(r => r.prefix);
 }
@@ -649,8 +675,12 @@ function step(g: G, token: string): G | 'ambiguous' | null{
 type Edit = {[k: string]: Edit};
 const VALUE: Edit = {'*': {}};
 const EDIT: Edit = {
-  interface: {'*': {ip: {address: VALUE}, router: {'adaptive-routing': {state: VALUE, enable: VALUE}}}},
-  vrf: {default: {router: {bgp: {neighbor: {'*': {'remote-as': VALUE}}, 'address-family': {'ipv4-unicast': {redistribute: {connected: {}}}}}}}},
+  interface: {'*': {ip: {address: VALUE}, router: {'adaptive-routing': {state: VALUE, enable: VALUE}}, bridge: {domain: {br_default: {access: VALUE}}}}},
+  bridge: {domain: {br_default: {vlan: {'*': {vni: VALUE}}}}},
+  nve: {vxlan: {source: {address: VALUE}}},
+  evpn: {state: VALUE, enable: VALUE},
+  vrf: {default: {router: {bgp: {neighbor: {'*': {'remote-as': VALUE, 'address-family': {'l2vpn-evpn': {state: VALUE, enable: VALUE}}}},
+    'address-family': {'ipv4-unicast': {redistribute: {connected: {}}}, 'l2vpn-evpn': {state: VALUE, enable: VALUE}}}}}},
   router: {bgp: {'autonomous-system': VALUE, 'router-id': VALUE}, 'adaptive-routing': {state: VALUE, enable: VALUE}},
   qos: {roce: {mode: VALUE}},
   system: {hostname: VALUE},
@@ -677,14 +707,16 @@ function configure({sim, d, now}: Ctx, typed: string[]): Result | undefined{
   const reference = sim.lab.commands[d.name];
   const command = tokens.join(' ');
   const practice = sim.lab.practice[d.name] ?? [];
-  const file = command === `config patch ${LAB_DIR}/fabric.txt` ? reference : command === `config patch ${LAB_DIR}/roce-practice.txt` ? practice : undefined;
+  const file = command === `config patch ${LAB_DIR}/fabric.txt` ? reference : command === `config patch ${LAB_DIR}/roce-practice.txt` ? practice
+    : command === `config patch ${LAB_DIR}/evpn-practice.txt` ? evpnCommands(sim.lab, d.name) : undefined;
   if (verb === 'set' || verb === 'unset' || file){
     if (sim.challenge && file === reference) return note('challengeReference');
     // The only patch source is the immutable, generated answer key. No shell or filesystem access.
     let candidate: string[] | null = current;
     const paths = file ? file.map(line => line.slice('nv set '.length)) : [rest.join(' ')];
     for (const path of paths){
-      candidate = editCommands(d, reference, candidate, verb === 'unset', path) ?? editRoce(practice, candidate, verb === 'unset', path);
+      candidate = editCommands(d, reference, candidate, verb === 'unset', path) ?? editRoce(practice, candidate, verb === 'unset', path)
+        ?? editEvpn(d, sim.lab, candidate, verb === 'unset', path);
       if (!candidate) return note('invalidEdit', path);
     }
     if (!configDiff(current, candidate).length) return note('unchanged', d.name);
@@ -693,7 +725,7 @@ function configure({sim, d, now}: Ctx, typed: string[]): Result | undefined{
     else delete next.pending[d.name];
     return {...note(next.pending[d.name] ? 'staged' : 'noPending', d.name), next};
   }
-  if (command === 'config patch') return {out: [`  ${LAB_DIR}/fabric.txt`, `  ${LAB_DIR}/roce-practice.txt`], note: {key: 'incomplete', arg: 'nv config patch'}};
+  if (command === 'config patch') return {out: [`  ${LAB_DIR}/fabric.txt`, `  ${LAB_DIR}/roce-practice.txt`, `  ${LAB_DIR}/evpn-practice.txt`], note: {key: 'incomplete', arg: 'nv config patch'}};
   if (command === 'config diff') return pending ? text(configDiff(d.commands, pending)) : note('noPending', d.name);
   if (command === 'config show --pending -o commands') return text(current);
   if (command === 'config apply' || command === 'config apply -y'){
@@ -720,7 +752,7 @@ function nv(c: Ctx, tokens: string[]): Result{
   }
   if (tokens.some(t => t.startsWith('-')) && !commands) return note('unsupported', ['nv', ...tokens].join(' '));
   if (commands) return g === NV.kw!.config!.kw!.show ? text(c.d.commands) : note('unsupported', ['nv', ...tokens].join(' '));
-  if (!g.run) return {out: [...Object.keys(g.kw ?? {}), ...(g.arg ? [`<${g.arg.kind === 'iface' ? 'interface' : g.arg.kind === 'neighbor' ? 'neighbor' : 'prefix'}>`] : [])].map(k => `  ${k}`), note: {key: 'incomplete', arg: ['nv', ...words].join(' ')}};
+  if (!g.run) return {out: [...Object.keys(g.kw ?? {}), ...(g.arg ? [`<${g.arg.kind === 'iface' ? 'interface' : g.arg.kind === 'neighbor' ? 'neighbor' : g.arg.kind === 'vni' ? 'vni' : 'prefix'}>`] : [])].map(k => `  ${k}`), note: {key: 'incomplete', arg: ['nv', ...words].join(' ')}};
   return g.run(c, args);
 }
 
@@ -731,9 +763,10 @@ export const HELP: Record<'switch' | 'host', string[]> = {
     'nv show vrf default router rib ipv4 route', 'nv show vrf default router rib ipv4 route <prefix>', 'nv show router bgp', 'nv show system',
     'nv show qos roce', 'nv show router adaptive-routing', 'nv show interface <interface> router adaptive-routing',
     'nv show interface <interface> qos roce status', 'nv show interface <interface> qos roce counters',
+    'nv show evpn vni', 'nv show bridge domain br_default vlan-vni-map', 'nv show bridge domain br_default mac-table', 'nv show vrf default router bgp address-family l2vpn-evpn route',
     'nv config show', 'nv config show -o commands', 'nv config show --pending -o commands',
-    'nv set <setting>', 'nv unset <setting>', 'nv config diff', 'nv config apply', `nv config patch ${LAB_DIR}/fabric.txt`, `nv config patch ${LAB_DIR}/roce-practice.txt`,
-    `cat ${LAB_DIR}/fabric.txt`, `cat ${LAB_DIR}/roce-practice.txt`,
+    'nv set <setting>', 'nv unset <setting>', 'nv config diff', 'nv config apply', `nv config patch ${LAB_DIR}/fabric.txt`, `nv config patch ${LAB_DIR}/roce-practice.txt`, `nv config patch ${LAB_DIR}/evpn-practice.txt`,
+    `cat ${LAB_DIR}/fabric.txt`, `cat ${LAB_DIR}/roce-practice.txt`, `cat ${LAB_DIR}/evpn-practice.txt`,
     'ip addr', 'ip -br addr', 'ip route', 'ping <address or device>', 'traceroute <address or device>', 'hostname', 'clear'],
   host: ['ip addr', 'ip -br addr', 'ip route', 'ping <address or device>', 'ping -I <interface> <address or device>', 'traceroute <address or device>',
     'cat /etc/netplan/60-datahall.yaml', 'hostname', 'clear'],
@@ -770,8 +803,8 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
   let options: string[] = [];
   if (!tokens.length) options = [...SHELL, ...(d.role === 'host' ? [] : ['nv'])];
   else if (tokens[0] === 'nv' && d.role !== 'host' && ['set', 'unset'].includes(expand(tokens.slice(1))[0]!))
-    options = editOptions([...sim.lab.commands[node]!, ...(sim.lab.practice[node] ?? [])], expand(tokens.slice(1)));
-  else if (['nv', ...expand(tokens.slice(1))].join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`];
+    options = editOptions([...sim.lab.commands[node]!, ...(sim.lab.practice[node] ?? []), ...evpnCommands(sim.lab, node)], expand(tokens.slice(1)));
+  else if (['nv', ...expand(tokens.slice(1))].join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`, `${LAB_DIR}/evpn-practice.txt`];
   else if (tokens[0] === 'nv' && d.role !== 'host'){
     let g: G | null = NV;
     for (const t of tokens.slice(1)){
@@ -780,7 +813,7 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
       if (!g) break;
     }
     if (g) options = [...Object.keys(g.kw ?? {}), ...(g.arg ? values(g.arg.kind, c) : [])];
-  } else if (tokens[0] === 'cat') options = d.role === 'host' ? ['/etc/netplan/60-datahall.yaml'] : [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`];
+  } else if (tokens[0] === 'cat') options = d.role === 'host' ? ['/etc/netplan/60-datahall.yaml'] : [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`, `${LAB_DIR}/evpn-practice.txt`];
   else if (tokens[0] === 'ping' || tokens[0] === 'traceroute') options = tokens.at(-1) === '-I' ? d.ports.map(p => p.name) : sim.names.filter(n => n !== node);
   else if (tokens[0] === 'ip') options = ['addr', 'link', 'route'];
   // A challenge keeps `nv config patch` out of the suggestions altogether

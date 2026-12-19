@@ -4,6 +4,7 @@
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
+import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview, neighborCommand, routeCommand, stagedChanges} from './lab-review.ts';
@@ -28,6 +29,7 @@ function noteText(key: NoteKey, arg: string): string{
     case 'noFile': return tr('simNoFile', {name: arg});
     case 'noHost': return tr('simNoHost', {name: arg});
     case 'noRoce': return tr('simNoRoce', {name: arg});
+    case 'noVni': return tr('simNoVni', {name: arg});
     case 'incomplete': return tr('simIncomplete');
     case 'ambiguous': return '';
     case 'help': return tr('simHelp');
@@ -248,7 +250,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const {devices, challenge} = sim;
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
-  const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && target;
+  const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && target;
   const [state, setState] = useState<SimState>(START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
   const [round, setRound] = useState(0);
@@ -327,6 +329,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     : ['nv show interface', 'nv show vrf default router bgp neighbor', 'nv show vrf default router rib ipv4 route', 'nv config show -o commands',
       ...(challenge ? [] : [`cat ${LAB_DIR}/fabric.txt`]), ...(mode === 'empty' ? [`nv config patch ${LAB_DIR}/fabric.txt`] : []),
       ...(mode === 'roce' || mode === 'ready' ? ['nv show qos roce', `cat ${LAB_DIR}/roce-practice.txt`] : []),
+      ...(mode === 'evpn' ? ['nv show evpn vni', 'nv show bridge domain br_default mac-table', `cat ${LAB_DIR}/evpn-practice.txt`] : []),
       ...(exercise && target.a.node === node ? [`ping ${target.b.node}`] : []),
       ...(other('leaf') ? [`ping ${other('leaf')!.name}`] : [])];
 
@@ -362,6 +365,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                   <option value="missing-route">{tr('simMissingRoute')}</option>
                 </>}
                 <option value="roce">{tr('simRoce')}</option>
+                {lab.nodes.filter(n => n.role === 'host').length > 1 && <option value="evpn">{tr('simEvpn')}</option>}
                 <option value="empty">{tr('simEmpty')}</option>
               </select>
               <button type="button" id="simRestart" onClick={() => restart(mode)}>{tr('simRestart')}</button>
@@ -374,6 +378,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               hasDraft={!!inputs[exercise.a.node]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
+            {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
             {mode === 'roce' && <RoceExercise key={round} sim={sim} inspect={cmd => {
               // These are switch commands: from a host terminal, run them on the first leaf
               const name = device.role === 'host' ? lab.nodes.find(n => n.role === 'leaf')!.name : node;
