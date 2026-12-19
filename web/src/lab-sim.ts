@@ -28,6 +28,7 @@ export interface SimDevice {
   addresses: Record<string, string[]>;      // interface → addresses with prefix length
   configured: Set<string>;                  // switch ports the configuration brings up; host ports are always up
   asn?: number; routerId?: string; changedAt?: number;
+  sessionAt?: Record<string, number>;       // per port, the last applied change that restarts its BGP session
   neighbors: Record<string, 'external' | number>;   // BGP unnumbered neighbors by interface
   redistributeConnected: boolean;
   statics: {to: string; via: string; iface: string; metric: number}[];   // hosts
@@ -60,6 +61,12 @@ function configuredDevice(d: SimDevice, commands: string[], changedAt: number): 
   const device: SimDevice = {...d, addresses: {}, configured: new Set(), neighbors: {}, redistributeConnected: false,
     asn: undefined, routerId: undefined, commands: [], changedAt};
   for (const line of commands) apply(device, line);
+  // Only what a session is built from restarts it: the local AS and router id, the neighbor and its port. An address or
+  // redistribution change leaves the uptime alone
+  const whole = device.asn !== d.asn || device.routerId !== d.routerId;
+  device.sessionAt = Object.fromEntries(Object.keys(device.neighbors).map(iface => [iface,
+    whole || device.neighbors[iface] !== d.neighbors[iface] || device.configured.has(iface) !== d.configured.has(iface)
+      ? changedAt : d.sessionAt?.[iface] ?? 0]));
   return device;
 }
 
@@ -138,7 +145,7 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
             : d.asn === peer.asn && mine === peer.asn && theirs === d.asn ? IBGP
               : !accepts(mine, d.asn, peer.asn) || !accepts(theirs, peer.asn, d.asn) ? 'Bad peer AS' : '';
       return {iface: p.name, peer: peer.name, peerAs: peer.asn ?? null, peerId: peer.routerId ?? null, up: !reason,
-        since: Math.max(since[d.name]![p.name]!, d.changedAt ?? 0, peer.changedAt ?? 0), reason, sent: 0, received: 0};
+        since: Math.max(since[d.name]![p.name]!, d.sessionAt?.[p.name] ?? 0, peer.sessionAt?.[p.peer.iface] ?? 0), reason, sent: 0, received: 0};
     });
   }
 
@@ -435,6 +442,7 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
     else if (!args[i]!.startsWith('-')) target = args[i]!;
   }
   const dst = resolve(sim, target);
+  if (!dst && Object.hasOwn(sim.devices, target)) return text([`${route ? 'traceroute' : 'ping'}: ${target}: No address associated with hostname`]);
   if (!dst) return note('noHost', target);
   if (iface && !d.ports.some(p => p.name === iface)) return note('noInterface', iface);
   const ms = (hops: number, i: number) => (0.35 + hops * 0.21 + i * 0.04).toFixed(2);
@@ -492,7 +500,32 @@ function step(g: G, token: string): G | 'ambiguous' | null{
   const hits = Object.keys(g.kw).filter(k => k.startsWith(token));
   return hits.length === 1 ? g.kw[hits[0]!]! : hits.length > 1 ? 'ambiguous' : null;
 }
-function configure({sim, d, now}: Ctx, tokens: string[]): Result | undefined{
+// The settings `nv set` and `nv unset` take, for shortening keywords the way the show commands allow. '*' is a value
+type Edit = {[k: string]: Edit};
+const VALUE: Edit = {'*': {}};
+const EDIT: Edit = {
+  interface: {'*': {ip: {address: VALUE}}},
+  vrf: {default: {router: {bgp: {neighbor: {'*': {'remote-as': VALUE}}, 'address-family': {'ipv4-unicast': {redistribute: {connected: {}}}}}}}},
+  router: {bgp: {'autonomous-system': VALUE, 'router-id': VALUE}},
+  system: {hostname: VALUE},
+};
+const VERBS: Edit = {show: {}, set: EDIT, unset: EDIT, config: {apply: {}, diff: {}, patch: {}, show: {}}};
+// Full keywords for a configuration command. A token that is ambiguous or unknown stays as typed, and so does the rest
+function expand(tokens: string[]): string[]{
+  const out: string[] = [];
+  let g: Edit | undefined = VERBS;
+  for (const t of tokens){
+    const keys: string[] = g ? Object.keys(g) : [];
+    const hits = keys.includes(t) ? [t] : keys.filter(k => k !== '*' && k.startsWith(t));
+    const word = hits.length === 1 ? hits[0]! : t;
+    out.push(word);
+    g = g && (hits.length === 1 ? g[word] : keys.includes('*') ? g['*'] : undefined);
+  }
+  return out;
+}
+function configure({sim, d, now}: Ctx, typed: string[]): Result | undefined{
+  const tokens = expand(typed);
+  if (tokens[0] === 'show') return;
   const [verb, ...rest] = tokens;
   const pending = sim.pending[d.name], current = pending ?? d.commands;
   const reference = sim.lab.commands[d.name];
@@ -512,6 +545,7 @@ function configure({sim, d, now}: Ctx, tokens: string[]): Result | undefined{
     else delete next.pending[d.name];
     return {...note(next.pending[d.name] ? 'staged' : 'noPending', d.name), next};
   }
+  if (command === 'config patch') return {out: [`  ${LAB_DIR}/fabric.txt`], note: {key: 'incomplete', arg: 'nv config patch'}};
   if (command === 'config diff') return pending ? text(configDiff(d.commands, pending)) : note('noPending', d.name);
   if (command === 'config show --pending -o commands') return text(current);
   if (command === 'config apply' || command === 'config apply -y'){
@@ -585,9 +619,9 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
   const tokens = line.trimStart().split(/\s+/), last = tokens.pop() ?? '', c: Ctx = {sim, net, d, now: 0};
   let options: string[] = [];
   if (!tokens.length) options = [...SHELL, ...(d.role === 'host' ? [] : ['nv'])];
-  else if (tokens[0] === 'nv' && d.role !== 'host' && (tokens[1] === 'set' || tokens[1] === 'unset'))
-    options = editOptions(sim.lab.commands[node], tokens.slice(1));
-  else if (tokens.join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`];
+  else if (tokens[0] === 'nv' && d.role !== 'host' && ['set', 'unset'].includes(expand(tokens.slice(1))[0]!))
+    options = editOptions(sim.lab.commands[node], expand(tokens.slice(1)));
+  else if (['nv', ...expand(tokens.slice(1))].join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`];
   else if (tokens[0] === 'nv' && d.role !== 'host'){
     let g: G | null = NV;
     for (const t of tokens.slice(1)){
