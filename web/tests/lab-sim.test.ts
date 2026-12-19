@@ -2,8 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
-import {drawChallenge, repairLink, REDISTRIBUTE, roceFaults, starterMode, type Challenge} from '../src/lab-config.ts';
-import {guidedRepair} from '../src/lab-review.ts';
+import {drawChallenge, repairLink, REDISTRIBUTE, roceFaults, roundSetup, starterCaseId, starterMode, type Challenge} from '../src/lab-config.ts';
+import {challengeReview, guidedRepair} from '../src/lab-review.ts';
 import {buildSim, checkRepair, checkRoce, complete, HELP, ping, previewSwitch, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
 
@@ -363,7 +363,52 @@ describe('switch configuration practice', () => {
   it('opens only supported exercise names and preserves bare and unknown lab links', () => {
     expect(starterMode(null)).toBeNull();
     for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
-    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'missing-local-as', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
+    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'missing-local-as', 'empty', 'challenge', 'peer-challenge']) expect(starterMode(mode)).toBe(mode);
+  });
+
+  it('keeps peer rounds separate from numbered challenges and swaps causes only on Next', () => {
+    const first = roundSetup(L, 'peer-challenge', undefined, false, () => 0);
+    const other = roundSetup(L, 'peer-challenge', undefined, false, () => 0.99);
+    const target = repairLink(L)!;
+    expect(first).toEqual({fault: 'missing-peer', target});
+    expect(other).toEqual({fault: 'missing-local-as', target});
+    if (typeof first === 'string' || typeof other === 'string') throw new Error('Expected two challenge rounds');
+    expect(starterCaseId(first)).toBeUndefined();
+    expect(starterCaseId(other)).toBeUndefined();
+    expect(roundSetup(L, 'peer-challenge', first)).toBe(first);
+    expect(roundSetup(L, 'peer-challenge', first, true)).toEqual(other);
+    expect(roundSetup(L, 'peer-challenge', other, true)).toEqual(first);
+    const numbered = drawChallenge(L)!;
+    expect(roundSetup(L, 'peer-challenge', numbered, false, () => 0)).toEqual(first);
+    expect(roundSetup(L, 'challenge', first, false, () => 0)).toEqual({fault: 'repair', target});
+    expect(roundSetup({...L, links: []}, 'peer-challenge')).toBe('ready');
+  });
+
+  it.each(['missing-peer', 'missing-local-as'] as const)('keeps the peer challenge blind through staging for %s', fault => {
+    const target = repairLink(L)!;
+    const round = {fault, target}, s = session(round);
+    const status = (state = START) => checkRepair(s.sim, solve(s.sim, state), target);
+    const review = () => challengeReview(round, status());
+    expect(s.sim.mode).toBe('peer-challenge');
+    expect(status().session?.reason).toBe('Waiting for peer');
+    expect(guidedRepair(s.sim, target, status())).toBeUndefined();
+    expect(review()).toBeUndefined();
+    for (const line of [patch, 'cat datahall/fabric.txt', 'cat /home/cumulus/datahall/fabric.txt']){
+      expect(s.send(line, 'spine01').note?.key).toBe('challengeReference');
+    }
+    expect(s.send('help', 'spine01').out.join(' ')).not.toContain('fabric.txt');
+    const fix = fault === 'missing-peer' ? 'nv set vrf default router bgp neighbor swp1 remote-as external'
+      : 'nv set router bgp autonomous-system 65200';
+    s.send(fix, 'spine01');
+    expect(review()).toBeUndefined();
+    s.send('nv config apply', 'spine01');
+    expect(status()).toMatchObject({complete: true, replied: true, spineSessions: {up: 4, total: 4}});
+    expect(review()?.cause).toContain(fault === 'missing-peer' ? 'no BGP neighbor' : 'No local AS');
+    expect(review()?.debrief).toBeUndefined();
+    const partial = status(cut(['leaf04', 'spine01']));
+    expect(partial).toMatchObject({complete: false, replied: true});
+    expect(challengeReview(round, partial)).toBeUndefined();
+    expect(session(round).sim.devices.spine01.commands).not.toContain(fix);
   });
 
   it('draws only trunk links, avoids immediate fault repeats and skips planes without uplinks', () => {
