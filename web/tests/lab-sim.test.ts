@@ -276,10 +276,47 @@ describe('switch configuration practice', () => {
     expect(JSON.stringify(L)).toBe(original);
   });
 
+  it('keeps the uplink and leaf neighbor intact until the missing spine neighbor is restored', () => {
+    const s = session('missing-peer'), target = repairLink(L)!;
+    const check = () => checkRepair(s.sim, s.net, target);
+    const repair = () => guidedRepair('missing-peer', s.sim, target, check());
+    const fix = 'nv set vrf default router bgp neighbor swp1 remote-as external';
+    expect(s.sim.challenge).toBeUndefined();
+    for (const [name, commands] of Object.entries(L.commands)){
+      expect(s.sim.devices[name].commands).toEqual(name === 'spine01' ? commands.filter(c => c !== fix) : commands);
+    }
+    expect(s.net.linkUp.every(Boolean)).toBe(true);
+    expect(check()).toMatchObject({session: {up: false, reason: 'Waiting for peer'}, asMatch: true, complete: false});
+    expect(s.send('nv show vrf default router bgp neighbor swp1', 'spine01').note?.key).toBe('noNeighbor');
+    expect(repair()).toMatchObject({node: 'spine01', command: fix});
+    expect(s.send(restore).note?.key).toBe('unchanged');
+    s.send(fix, 'spine01');
+    expect(check().complete).toBe(false);
+    const preview = previewSwitch(s.sim, s.net, START, 'spine01', target);
+    expect(preview.sessions).toEqual([{iface: 'swp1', peer: 'leaf01', peerIface: 'swp3', up: true}]);
+    expect(preview.connectivity?.projected).toMatchObject({returnRoute: true, forwardRoute: true, replied: true});
+    s.send('nv config apply', 'spine01');
+    expect(check()).toMatchObject({session: {up: true}, complete: true});
+    expect(s.send('ping spine01').out.join(' ')).toContain('3 received');
+    expect(repair()).toBeUndefined();
+
+    // The leaf sees the same symptom if the spine loses its local AS, even with a neighbor.
+    s.send('nv unset router bgp autonomous-system', 'spine01');
+    s.send('nv config apply', 'spine01');
+    expect(check()).toMatchObject({session: {reason: 'Waiting for peer'}, asMatch: false, complete: false});
+    expect(s.net.sessions.spine01.find(n => n.iface === 'swp1')?.reason).toBe('No local AS');
+    expect(repair()).toBeUndefined();
+    s.send('nv set router bgp autonomous-system 65200', 'spine01');
+    s.send(fix.replace('external', '65155'), 'spine01');
+    s.send('nv config apply', 'spine01');
+    expect(check().session?.reason).toBe('Bad peer AS');
+    expect(repair()).toMatchObject({node: 'spine01', command: fix});
+  });
+
   it('opens only supported exercise names and preserves bare and unknown lab links', () => {
     expect(starterMode(null)).toBeNull();
     for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
-    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
+    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
   });
 
   it('draws only trunk links, avoids immediate fault repeats and skips planes without uplinks', () => {
@@ -574,13 +611,13 @@ describe('switch configuration practice', () => {
     expect(check().complete).toBe(false);
   });
 
-  it.each(['as-mismatch', 'missing-route', 'forward-route', 'disabled-uplink'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
+  it.each(['as-mismatch', 'missing-route', 'forward-route', 'disabled-uplink', 'missing-peer'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
     const design = lab(4, {hostsPerRack: 3}), before = JSON.stringify(design);
     const target = repairLink(design)!;
     expect(target.a.iface).not.toBe('swp3');
     const s = session(mode, design);
     expect(checkRepair(s.sim, s.net, target).complete).toBe(false);
-    const node = mode === 'forward-route' || mode === 'disabled-uplink' ? target.b.node : target.a.node;
+    const node = mode === 'as-mismatch' || mode === 'missing-route' ? target.a.node : target.b.node;
     s.send(patch, node);
     s.send('nv config apply', node);
     expect(checkRepair(s.sim, s.net, target).complete).toBe(true);

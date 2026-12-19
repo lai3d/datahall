@@ -7,9 +7,9 @@ import {caseParam, drawChallenge, readStarterCase, repairLink, starterCaseId, st
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeHints, challengeReview, guidedRepair, linkProbe, neighborCommand, routeCommand, stagedChanges} from './lab-review.ts';
+import {challengeHints, challengeReview, guidedRepair, linkProbe, neighborCommand, neighborProbe, routeCommand, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
-import {adminUp, buildSim, checkRepair, complete, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
+import {adminUp, buildSim, checkRepair, complete, localAs, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
 const W = 66, H = 30, GAP = 10, ROW = {spine: 34, leaf: 144, host: 254} as const;
@@ -71,6 +71,24 @@ function ExerciseHints({target, checks, inspect}: {
   </div>;
 }
 
+// A configured neighbor can be idle on one switch and absent on the other.
+function PeerChecks({sim, net, target, inspect}: {sim: Sim; net: Net; target: LabLink; inspect: Inspect}){
+  return [target.a, target.b].map(end => {
+    const {node, command, label} = neighborProbe(end);
+    const session = net.sessions[node].find(s => s.iface === end.iface);
+    const as = localAs(sim, node);
+    return <div key={node} className="row">
+      <button type="button" data-ok={!!session?.up} title={label} onClick={() => inspect(node, command)}>
+        BGP · {node} {end.iface} · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}
+      </button>
+      <button type="button" data-ok={as.matches}
+        title={tr('simInspectLocalAs', {name: node})} onClick={() => inspect(node, 'nv show router bgp')}>
+        {node} · AS {as.value ?? tr('simAsUnset')}
+      </button>
+    </div>;
+  });
+}
+
 // Check each route on the switch that should learn it from its peer.
 function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill}: {
   sim: Sim; net: Net; target: LabLink; caseId?: string; mode: LabMode;
@@ -82,6 +100,7 @@ function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill
   const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = sim.challenge && !complete;
   const forwardExercise = mode === 'forward-route';
+  const peerExercise = mode === 'missing-peer';
   const ports = mode === 'disabled-uplink' && [target.a, target.b].map(end => ({
     ...linkProbe(end), iface: end.iface, admin: adminUp(sim.devices[end.node], end.iface), oper: net.portUp[end.node][end.iface],
   }));
@@ -91,6 +110,7 @@ function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill
     if (!asMatch) return 'simChangedAs';
     if (!session) return 'simFault';
     if (ports && session.reason === 'Interface down') return ports.every(p => p.admin) ? 'simCableGoal' : 'simUplinkGoal';
+    if (peerExercise && session.reason === 'Waiting for peer') return 'simPeerGoal';
     if (!session.up) return 'simIdle';
     return forwardExercise && returnRoute && !forwardRoute ? 'simForwardGoal' : 'simNoPing';
   }
@@ -104,9 +124,10 @@ function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill
         <button type="button" key={node} data-ok={oper} title={label} onClick={() => inspect(node, command)}>
           {node} {iface} · admin {admin ? 'up' : 'down'} · oper {oper ? 'up' : 'down'}
         </button>)}
-      <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, neighborCommand(port))}>
-        {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
-      </button>
+      {peerExercise ? <PeerChecks sim={sim} net={net} target={target} inspect={inspect} /> :
+        <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, neighborCommand(port))}>
+          {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
+        </button>}
       <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, routeCommand(prefix))}>
         {hidden ? tr('simInspectRoute') : <>{tr('simReturnRoute')} · {tr(returnRoute ? 'simPresent' : 'simMissing')}</>}
       </button>
@@ -117,8 +138,11 @@ function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill
         {hidden ? `ping ${spine}` : <>Ping · {tr(replied ? 'simPingOk' : 'simPingFail')}</>}
       </button>
     </div>
-    <p className="sub">{tr(ports ? 'simHintReadLink' : forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine})}</p>
-    {(hidden || !asMatch) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
+    {peerExercise ? <p className="sub">{asMatch
+      ? tr('simHintReadPeer', {spine, port: target.b.iface})
+      : tr('simHintReadLocal', {leaf, spine, leafAs: checks.leafAs, spineAs: checks.spineAs})}</p>
+      : <p className="sub">{tr(ports ? 'simHintReadLink' : forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine})}</p>}
+    {(hidden || (!asMatch && !peerExercise)) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {repair && <details key={repair.node + repair.command}>
       <summary>{tr('simHint')}</summary>
@@ -389,6 +413,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 {target && <>
                   <option value="challenge">{tr('simChallenge')}</option>
                   <option value="repair">{tr('simRepair')}</option>
+                  <option value="missing-peer">{tr('simMissingPeer')}</option>
                   <option value="disabled-uplink">{tr('simDisabledUplink')}</option>
                   <option value="as-mismatch">{tr('simAsMismatch')}</option>
                   <option value="missing-route">{tr('simMissingRoute')}</option>

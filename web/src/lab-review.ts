@@ -30,10 +30,13 @@ export function challengeReview({fault, target}: Challenge, checks: ReturnType<t
 export const neighborCommand = (port: string) => `nv show vrf default router bgp neighbor ${port}`;
 export const routeCommand = (prefix: string) => `nv show vrf default router rib ipv4 route ${prefix}`;
 
+interface Probe {node: string; command: string; label: string}
+interface GuidedRepair {node: string; command: string; text: string; probe?: Probe}
+
 interface ExerciseHint {
   inspect: string;
   explain: string;
-  probes?: {node: string; command: string; label: string}[];
+  probes?: Probe[];
 }
 
 export function linkProbe({node, iface}: LabEnd){
@@ -44,12 +47,19 @@ function loopbackProbe(node: string){
   return {node, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: node})};
 }
 
-function neighborProbe({node, iface}: LabEnd){
+export function neighborProbe({node, iface}: LabEnd){
   return {node, command: neighborCommand(iface), label: tr('simInspectNeighbor', {name: node, port: iface})};
 }
 
+function neighborRepair({node, iface}: LabEnd, missing: boolean){
+  return {
+    node, command: `nv set vrf default router bgp neighbor ${iface} remote-as external`,
+    text: tr(missing ? 'simRepairHint' : 'simAsHint', {name: node, port: iface}),
+  };
+}
+
 // Only guided exercises offer a command. Use the applied configuration to pick its terminal.
-export function guidedRepair(mode: LabMode, sim: Sim, target: LabLink, checks: ReturnType<typeof checkRepair>){
+export function guidedRepair(mode: LabMode, sim: Sim, target: LabLink, checks: ReturnType<typeof checkRepair>): GuidedRepair | undefined{
   const {session, complete, asMatch, spinePrefix} = checks;
   if (sim.challenge || mode === 'challenge' || complete || !asMatch) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
@@ -61,10 +71,14 @@ export function guidedRepair(mode: LabMode, sim: Sim, target: LabLink, checks: R
     };
     if (session?.reason === 'Interface down') return; // Reconnect the cable in the topology.
   }
-  if (!session || session.reason === 'Bad peer AS') return {
-    node: leaf, command: `nv set vrf default router bgp neighbor ${port} remote-as external`,
-    text: tr(session ? 'simAsHint' : 'simRepairHint', {leaf, port}),
-  };
+  if (!session) return neighborRepair(target.a, true);
+  if (mode === 'missing-peer'){
+    const remote = sim.devices[spine].neighbors[target.b.iface];
+    if (session.reason === 'Waiting for peer' && remote === undefined) return neighborRepair(target.b, true);
+    if (session.reason === 'Bad peer AS' && typeof remote === 'number' && remote !== checks.leafAs)
+      return neighborRepair(target.b, false);
+  }
+  if (session.reason === 'Bad peer AS') return neighborRepair(target.a, false);
   const command = `nv set ${REDISTRIBUTE}`;
   if (!sim.devices[leaf].redistributeConnected) return {node: leaf, command, text: tr('simRouteHint', {leaf, port})};
   if (mode === 'forward-route' && session.up && !sim.devices[spine].redistributeConnected) return {
