@@ -6,7 +6,7 @@ Both Spectrum-X exports passed offline checks. Live import is on hold until DSX 
 
 [Open the two-rack GB300 lab](https://datahall.qfc.network/?lang=en&lab) and stay on `leaf01`. The browser starts with a configured teaching model. No JSON upload is needed.
 
-Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting, changing exercises or cases, and closing the lab clear all drafts.
+Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting and changing exercises or cases clear all drafts. Closing the lab keeps them until the page reloads.
 
 Under **Resume work** above the terminal, **Draft** means a command is still in the input field. **Staged** means a switch has configuration changes waiting for you to apply or discard. A device can show both. Select its name to focus its terminal and return to the draft, even if you were browsing history. Selecting a device never runs a command.
 
@@ -39,7 +39,7 @@ The first cut removes one path. A successful ping alone can hide that loss of re
 2. Apply the fix and check the review. **Next fault** becomes available only while the repair passes verification. A wrong diagnosis still lets you advance after a successful repair. **Copy debrief** covers just that round and links to a random starter round of the same type.
 3. After four repairs, compare each first diagnosis with the original fault. The score divides correct answers by answered rounds. Skipped rounds are counted separately. If you skipped all four, the lab shows the repairs without a percentage.
 
-**New set** reshuffles all four faults. Switching exercises, closing or reloading clears progress. The link starts a fresh set and carries no answers or scores.
+**New set** reshuffles all four faults. Reopening the same lab resumes the set, including the order, first diagnoses and results. Switching exercises or reloading the page clears progress. The link starts a fresh set and carries no answers or scores.
 
 ### Forward or return route challenge
 
@@ -103,7 +103,7 @@ ping spine01
 
 Before apply, only the candidate has the new neighbor. After apply, check for an established session on `swp3` and three replies. To repeat the fault, run `nv unset vrf default router bgp neighbor swp3` followed by `nv config apply`.
 
-Select **Start from scratch** to clear switch fabric settings. On each switch, type its planned commands or stage them with `nv config patch /home/cumulus/datahall/fabric.txt`. Apply on that switch before moving on. The starter plan has eight leaf–spine sessions. Changing exercises, restarting or closing the lab clears your work.
+Select **Start from scratch** to clear switch fabric settings. On each switch, type its planned commands or stage them with `nv config patch /home/cumulus/datahall/fabric.txt`. Apply on that switch before moving on. The starter plan has eight leaf–spine sessions. Changing exercises or restarting clears your work. Closing the lab keeps it until the page reloads.
 
 ### Compare six causes of a failed ping
 
@@ -192,7 +192,7 @@ The first command after `cd` checks both committed files. The second compares a 
 2. 应用修复后查看复盘。只有验证通过时才能进入下一题，判断错误不影响修复结果。「复制复盘摘要」只分享当前题，链接会在示例网络中随机抽取同类盲测。
 3. 四题都修好后，逐题核对首次判断和原始故障。准确率按答对题数除以已作答题数计算，未作答单列。全部跳过时只显示修复结果，不计算准确率。
 
-「再练一组」会重新打乱四种故障。切换练习、关闭或刷新页面都会清空进度。链接不包含答案或成绩。
+「再练一组」会重新打乱四种故障。关闭窗口后重新打开同一机房练习，可继续原有题序、判断和成绩。切换练习或刷新页面会清空进度。链接不包含答案或成绩。
 
 **[去程或回程路由盲测](https://datahall.qfc.network/?lang=zh&lab=route-challenge)**　BGP 会话已建立，但 ping 失败。每次打开链接，系统随机停用叶交换机或脊交换机的直连路由重分发。先在叶交换机检查 BGP 和 ping，再对照两端的路由。去程要在叶交换机查脊交换机的环回前缀，回程要在脊交换机查叶交换机的环回前缀。按钮上标明了设备和前缀。
 
@@ -224,7 +224,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 修好带题号的示例挑战后，点击「复制复盘摘要」，即可分享原始故障原因、BGP 会话、回程路由、ping 往返和本地 AS 号的验证结果，以及同题链接。点击时按当前界面语言生成，不含命令、终端记录或个人机房信息。若浏览器阻止复制，点击文本框即可全选，手动复制。想让对方独立排查时，只需点击「复制本题链接」。
 
-**终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习、换题或关闭窗口时，所有草稿都会清空。
+**终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习或换题时，所有草稿都会清空；关闭窗口会保留，直到刷新页面。
 
 **继续操作**　终端上方的设备列表中，「草稿」表示有尚未执行的命令，「待应用」表示交换机有暂存的配置改动。同一台设备可以同时显示两种状态。点击设备名即可把光标移回对应终端，即使之前在翻阅历史命令，也能直接回到草稿。点击不会执行命令。
 
@@ -266,7 +266,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 **RoCE 与自适应路由**　打开 [RoCE 练习](https://datahall.qfc.network/?lang=zh&lab=roce)。除两处设置外，每台交换机都已应用 `roce-practice.txt`。逐台运行 `nv show qos roce` 比较 mode，再在叶交换机上对照 `nv config show -o commands` 和 `cat /home/cumulus/datahall/roce-practice.txt`。在发现差异的交换机上用 `nv set` 修正并执行 `nv config apply`。六台交换机全部为无损模式、十六个规划上联端口全部启用自适应路由时完成。练习只检查配置，不发送 RoCE 流量。
 
-**从空白开始**　逐台选择交换机，输入该机的参考命令，或用 `nv config patch /home/cumulus/datahall/fabric.txt` 暂存整份参考配置。每台都要执行 `nv config apply`。两柜示例应建立 8 条 BGP 会话。切换练习、重新开始或关闭窗口都会清空本次改动。
+**从空白开始**　逐台选择交换机，输入该机的参考命令，或用 `nv config patch /home/cumulus/datahall/fabric.txt` 暂存整份参考配置。每台都要执行 `nv config apply`。两柜示例应建立 8 条 BGP 会话。切换练习或重新开始会清空本次改动；关闭窗口会保留，直到刷新页面。
 
 **导出文件**　两份示例均通过离线检查，真实导入暂缓。点击上方导出表中的机房链接，进入「设计 → 动手实验」，选择第一个平面，每柜一台主机，保留默认镜像。GB300 保持默认设置，Vera Rubin 勾选启动时应用网络配置。下载后可用上面的命令在本地比对。
 

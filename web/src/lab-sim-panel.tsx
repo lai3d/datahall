@@ -1,6 +1,6 @@
 // Practice lab (lab-sim.ts): a flat topology of one plane next to a terminal for the selected device.
 // Everything here is view state of the open dialog: which links are disconnected, the scrollback of every device and
-// the drafts and command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
+// the drafts and command history. Closing the dialog keeps the session in memory. Nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type PracticeMode, type StarterRequest} from './lab-config.ts';
@@ -331,16 +331,34 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
   </>;
 }
 
+// A closed lab keeps its session in memory until the page reloads, one per lab, so closing the dialog by mistake loses
+// nothing. Restart and switching exercises still clear it. `elapsed` keeps the lab's clock where it stopped
+interface Kept {sim: Sim; state: SimState; round: number; node: string; logs: Record<string, Line[]>; inputs: Record<string, TerminalInput>;
+  variant: number; invalidCase: boolean; elapsed: number; mixed?: MixedSession}
+const kept = new Map<string, Kept>();
+const keptKey = (lab: Lab, starter?: boolean) => JSON.stringify([starter ? 'starter' : 'hall', lab.name, lab.nodes.map(n => n.name), lab.commands]);
+const keptParam = ({sim, mixed}: Kept) => {
+  if (mixed) return 'mixed';
+  const id = sim.challenge && starterCaseId(sim.challenge);
+  return id ? caseParam(id) : sim.mode;
+};
+// A plain open resumes whatever was left; a link to another exercise or case starts that one instead
+const resumes = (k: Kept, request: StarterRequest) =>
+  request === 'ready' || keptParam(k) === (typeof request === 'object' ? request.caseParam : request);
+
 export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onClose}: {
   lab: Lab; starter?: boolean; initialMode?: StarterRequest; onParamChange?(param: string): void; onClose(): void;
 }){
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null), out = useRef<HTMLPreElement>(null);
-  const started = useRef(Date.now());
+  const [key] = useState(() => keptKey(lab, starter));
+  const [saved] = useState(() => { const k = kept.get(key); return k && resumes(k, initialMode) ? k : undefined; });
+  const started = useRef(Date.now() - (saved?.elapsed ?? 0));
   const first = repairLink(lab);
-  const [shared] = useState(() => typeof initialMode === 'object' ? readStarterCase(lab, initialMode.caseParam) : undefined);
-  const [invalidCase, setInvalidCase] = useState(typeof initialMode === 'object' && !shared);
-  const [mixed, setMixed] = useState(() => initialMode === 'mixed' && first ? startMixed(first) : undefined);
+  const [shared] = useState(() => typeof initialMode === 'object' && !saved ? readStarterCase(lab, initialMode.caseParam) : undefined);
+  const [invalidCase, setInvalidCase] = useState(saved ? saved.invalidCase : typeof initialMode === 'object' && !shared);
+  const [mixed, setMixed] = useState(() => saved?.mixed ?? (initialMode === 'mixed' && first ? startMixed(first) : undefined));
   const [sim, setSim] = useState(() => {
+    if (saved) return saved.sim;
     if (initialMode === 'mixed') return buildSim(lab, mixed?.rounds[0]);
     if (typeof initialMode === 'object') return buildSim(lab, shared);
     return buildSim(lab, roundSetup(lab, first || initialMode === 'empty' ? initialMode : 'ready'));
@@ -349,9 +367,10 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
   const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && target;
-  const [state, setState] = useState<SimState>(START);
+  const [state, setState] = useState<SimState>(saved?.state ?? START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
-  const [round, setRound] = useState(0);
+  const [round, setRound] = useState(saved?.round ?? 0);
+  const [variant, setVariant] = useState(saved?.variant ?? 0);
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
@@ -360,9 +379,9 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     if (mixed && checks?.complete && mixed.rounds[mixed.index].prediction === undefined) setMixed(recordPrediction(mixed, null));
   }, [mixed, checks?.complete]);
   const practiceMode = mixed ? 'mixed' : mode;
-  const [node, setNode] = useState(() => target?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
-  const [logs, setLogs] = useState<Record<string, Line[]>>({});
-  const [inputs, setInputs] = useState<Record<string, TerminalInput>>({});
+  const [node, setNode] = useState(() => saved?.node ?? target?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
+  const [logs, setLogs] = useState<Record<string, Line[]>>(saved?.logs ?? {});
+  const [inputs, setInputs] = useState<Record<string, TerminalInput>>(saved?.inputs ?? {});
   const current = inputs[node] ?? EMPTY_INPUT;
   const draft = inputLine(current);
   function updateInput(name: string, change: (input: TerminalInput) => TerminalInput){
@@ -374,6 +393,11 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const now = () => 600 + (Date.now() - started.current) / 1000;   // the lab has been up for ten minutes when it opens
 
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
+  // A resumed case puts its own parameter back in the address
+  useEffect(() => { if (saved) onParamChange?.(keptParam(saved)); }, []);
+  useEffect(() => { kept.set(key, {sim, mixed, state, round, node, logs, inputs, variant, invalidCase, elapsed: 0}); },
+    [key, sim, mixed, state, round, node, logs, inputs, variant, invalidCase]);
+  useEffect(() => () => { const k = kept.get(key); if (k) k.elapsed = Date.now() - started.current; }, [key]);
   useEffect(() => { if (out.current) out.current.scrollTop = out.current.scrollHeight; }, [logs, node]);
 
   const device = sim.devices[node]!, log = logs[node] ?? [];
@@ -385,7 +409,6 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     return {at, width};
   }, [lab]);
 
-  const [variant, setVariant] = useState(0);
   function restart(next: PracticeMode, redraw = false, v = variant){
     let session: MixedSession | undefined;
     if (next === 'mixed' && first){
