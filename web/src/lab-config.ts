@@ -6,7 +6,7 @@ import type {SimDevice} from './lab-sim.ts';
 
 const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
 type Fault = typeof FAULTS[number];
-export type LabMode = 'ready' | 'empty' | Fault | 'challenge';
+export type LabMode = 'ready' | 'empty' | 'roce' | Fault | 'challenge';
 export interface Challenge {fault: Fault; target: LabLink}
 
 // Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
@@ -57,7 +57,7 @@ export type StarterRequest = LabMode | {caseParam: string};
 export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
-  return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' ? param : 'ready';
+  return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' || param === 'roce' ? param : 'ready';
 }
 
 export function repairLink(lab: Lab){
@@ -70,6 +70,7 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, '
   const reference = lab.commands[node] ?? [];
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
+  if (mode === 'roce') return roceStart(lab, node);
   if (!target || target.a.node !== node) return reference;
 
   // Change only the applied leaf configuration. The solver derives the fault on both ends.
@@ -133,4 +134,51 @@ export function editOptions(reference: string[], tokens: string[]): string[]{
   const matched = paths.filter(parts => !(unset && parts[0] === 'system') &&
     tokens.slice(1).every((word, i) => parts[i] === word));
   return [...new Set(matched.map(parts => parts[tokens.length - 1]).filter(Boolean))];
+}
+
+// ---- RoCE and adaptive routing: the commands of roce-practice.txt ----
+const AR = 'router adaptive-routing';
+const ROCE_MODE = 'nv set qos roce mode ';
+// The RoCE exercise starts from a working fabric with roce-practice.txt applied everywhere, except for two settings:
+// the last spine runs RoCE in lossy mode, and one leaf uplink is left out of adaptive routing
+export function roceFaults(lab: Lab): {lossy?: string; port?: {node: string; iface: string}}{
+  const spines = lab.nodes.filter(n => n.role === 'spine'), leaves = lab.nodes.filter(n => n.role === 'leaf');
+  const leaf = leaves[1] ?? leaves[0];
+  const line = leaf && lab.practice[leaf.name]?.find(l => l.startsWith('nv set interface '));
+  return {lossy: spines.at(-1)?.name, port: leaf && line ? {node: leaf.name, iface: line.split(' ')[3]!} : undefined};
+}
+function roceStart(lab: Lab, node: string): string[]{
+  const {lossy, port} = roceFaults(lab);
+  const practice = (lab.practice[node] ?? [])
+    .map(l => node === lossy && l === ROCE_MODE + 'lossless' ? ROCE_MODE + 'lossy' : l)
+    .filter(l => !(port?.node === node && l.startsWith(`nv set interface ${port.iface} ${AR} `)));
+  return [...(lab.commands[node] ?? []), ...practice];
+}
+
+// Like editCommands, for the settings in roce-practice.txt. Adaptive routing takes the spelling the lab's image uses
+// (`state enabled` or `enable on`), and only on the ports the plan names
+export function editRoce(practice: string[], current: string[], unset: boolean, path: string): string[] | null{
+  const line = 'nv set ' + path;
+  const remove = (key: string) => current.filter(l => l !== key && !l.startsWith(key + ' '));
+  const put = (key: string, full: string) => current.includes(full) ? current : [...remove(key), full];
+  const roce = /^qos(?: roce(?: mode(?: (\S+))?)?)?$/.exec(path);
+  if (roce){
+    const mode = roce[1], has = current.some(l => l.startsWith(ROCE_MODE));
+    if (mode && mode !== 'lossless' && mode !== 'lossy') return null;
+    if (path === 'qos' && !unset) return null;
+    if (unset) return !path.includes(' mode') ? remove('nv set qos') : !has || (mode && !current.includes(line)) ? current : put('nv set qos', ROCE_MODE + 'lossless');
+    // `nv set qos roce` turns RoCE on in lossless mode and leaves a mode already chosen alone
+    return mode ? put('nv set qos', line) : path === 'qos roce' ? (has ? current : [...current, ROCE_MODE + 'lossless']) : null;
+  }
+  const form = practice.find(l => l.startsWith(`nv set ${AR} `))?.split(' ')[4];   // state | enable
+  const ar = new RegExp(`^(?:interface (\\S+) )?${AR}(?: (\\S+)(?: (\\S+))?)?$`).exec(path);
+  if (ar && form){
+    const [, iface, word, value] = ar, key = `nv set ${iface ? `interface ${iface} ` : ''}${AR}`;
+    if (iface && !practice.some(l => l.startsWith(key + ' '))) return null;
+    if (word && word !== form) return null;
+    if (value && !(form === 'state' ? ['enabled', 'disabled'] : ['on', 'off']).includes(value)) return null;
+    if (unset) return value && !current.includes(line) ? current : remove(key);
+    return value ? put(key, line) : null;
+  }
+  return null;
 }
