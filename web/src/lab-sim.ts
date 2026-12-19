@@ -319,7 +319,7 @@ function table(head: string[], rows: string[][]): string[]{
 const tree = (rows: [string, string?, string?][]): string[] => table(['', 'operational', 'applied'], rows.map(r => [r[0], r[1] ?? '', r[2] ?? '']));
 const clock = (s: number): string => { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
 
-export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'help';
+export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'noRoce' | 'help';
 export interface Result {out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean}
 interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
@@ -464,6 +464,52 @@ function showAdaptive({d}: Ctx): Result{
   return text(tree([['state', onOff(d.adaptive), onOff(d.adaptive)]]));
 }
 // A port follows adaptive routing only while the feature is on for the switch
+// Per-port RoCE views, in the layout of the 5.16 RoCE page. No traffic is modeled, so usage and every counter read zero
+const named = (title: string, head: string[], rows: string[][]): string[] =>
+  [title, '='.repeat(title.length + 3), ...table(['', ...head], rows).map(l => '    ' + l)];
+const described = (rows: [string, string?, string?][]): string[] =>
+  table(['', 'operational', 'applied', 'description'], rows.map(r => [r[0], r[1] ?? '', '', r[2] ?? '']));
+function rocePort(d: SimDevice, name: string | undefined): Result | null{
+  if (!d.ports.some(p => p.name === name)) return note('noInterface', name);
+  return d.roce ? null : note('noRoce', d.name);
+}
+function showPortRoce({d}: Ctx, [name]: string[]): Result{
+  const stop = rocePort(d, name);
+  if (stop) return stop;
+  const lossless = d.roce === 'lossless', yes = lossless ? 'yes' : 'no';
+  const pool = (n: string, id: string, sp: string, tc: string, size = '15.16 MB') => [n, 'DYNAMIC', id, sp, tc, size, '0 Bytes', '0 Bytes'];
+  const pools = lossless
+    ? [pool('lossy-default-ingress', '2', '0,1,2,4,5,6,7', '-'), pool('roce-reserved-ingress', '3', '3', '-'), pool('lossy-default-egress', '13', '-', '0,6'), pool('roce-reserved-egress', '14', '-', '3', 'inf')]
+    : [pool('lossy-default-ingress', '2', '0,1,2,3,4,5,6,7', '-'), pool('lossy-default-egress', '13', '-', '0,6'), pool('roce-reserved-egress', '14', '-', '3')];
+  return text([
+    ...described([['congestion-control'], ['  congestion-mode', 'ecn, absolute', 'Congestion config mode'], ['  enabled-tc', '0,3', 'Congestion config enabled Traffic Class'],
+      ['  max-threshold', '1.43 MB', 'Congestion config max-threshold'], ['  min-threshold', '153.00 KB', 'Congestion config min-threshold'], ['  probability', '100'],
+      ['lldp-app-tlv'], ['  priority', '3'], ['  protocol-id', '4791'], ['  selector', 'UDP'],
+      ['pfc'], ['  pfc-priority', '3', 'switch-prio on which PFC is enabled'], ['  rx-enabled', yes, 'PFC Rx Enabled status'], ['  tx-enabled', yes, 'PFC Tx Enabled status'],
+      ['trust'], ['  trust-mode', 'pcp,dscp', 'Trust Setting on the port for packet classification'], ['mode', d.roce!, 'Roce Mode']]),
+    '', ...named('RoCE PCP/DSCP->SP mapping configurations', ['pcp', 'dscp', 'switch-prio'], [['cnp', '6', '48', '6'], ['roce', '3', '26', '3']]),
+    '', ...named('RoCE SP->TC mapping and ETS configurations', ['switch-prio', 'traffic-class', 'scheduler-weight'], [['cnp', '6', '6', 'strict priority'], ['roce', '3', '3', 'dwrr-50%']]),
+    '', ...named('RoCE Pool Status', ['name', 'mode', 'pool-id', 'switch-priorities', 'traffic-class', 'size', 'current-usage', 'max-usage'], pools.map((r, i) => [String(i), ...r]))]);
+}
+function showPortRoceCounters({d}: Ctx, [name]: string[]): Result{
+  const stop = rocePort(d, name);
+  if (stop) return stop;
+  const bytes = (key: string, what: string): [string, string, string] => [`    ${key}`, '0 Bytes', what], count = (key: string, what: string): [string, string, string] => [`    ${key}`, '0', what];
+  const usage = (kind: string, dir: string, unit: 'pg' | 'tc') => [
+    bytes('buffer-max-usage', `Max ${dir} Pool-buffer usage for ${kind} traffic`), bytes('buffer-usage', `Current ${dir} Pool-buffer usage for ${kind} traffic`),
+    bytes(`${unit}-max-usage`, `Max ${unit.toUpperCase()}-buffer usage for ${kind} traffic`), bytes(`${unit}-usage`, `Current ${unit.toUpperCase()}-buffer usage for ${kind} traffic`)];
+  const pfc = (dir: string) => [count('pause-duration', `${dir} PFC pause duration for RoCE traffic`), count('pause-packets', `${dir} PFC pause packets for RoCE traffic`)];
+  const sorted = (rows: [string, string, string][]) => rows.sort((a, b) => a[0].localeCompare(b[0]));
+  return text(described([['rx-stats'],
+    ['  rx-non-roce-stats'], ...sorted([...usage('non-RoCE', 'Ingress', 'pg'), count('no-buffer-discard', 'Rx buffer discards for non-RoCE traffic'), bytes('non-roce-bytes', 'non-roce rx bytes'), count('non-roce-packets', 'non-roce rx packets')]),
+    ['  rx-pfc-stats'], ...pfc('Rx'),
+    ['  rx-roce-stats'], ...sorted([...usage('RoCE', 'Ingress', 'pg'), count('no-buffer-discard', 'Rx buffer discards for RoCE traffic'), bytes('roce-bytes', 'Rx RoCE Bytes'), count('roce-packets', 'Rx RoCE Packets')]),
+    ['tx-stats'],
+    ['  tx-cnp-stats'], ...sorted([...usage('CNP', 'Egress', 'tc'), bytes('cnp-bytes', 'Tx CNP Packet Bytes'), count('cnp-packets', 'Tx CNP Packets'), count('unicast-no-buffer-discard', 'Tx buffer discards for CNP traffic')]),
+    ['  tx-ecn-stats'], count('ecn-marked-packets', 'Tx ECN marked packets'),
+    ['  tx-pfc-stats'], ...pfc('Tx'),
+    ['  tx-roce-stats'], ...sorted([...usage('RoCE', 'Egress', 'tc'), bytes('roce-bytes', 'Tx RoCE Packet bytes'), count('roce-packets', 'Tx RoCE Packets'), count('unicast-no-buffer-discard', 'Tx buffer discards for RoCE traffic')])]));
+}
 function showPortAdaptive({d}: Ctx, [name]: string[]): Result{
   if (!ifaceNames(d).includes(name!)) return note('noInterface', name);
   const applied = d.adaptivePorts?.has(name!);
@@ -573,7 +619,7 @@ interface G {kw?: Record<string, G>; arg?: {kind: ArgKind; next: G}; run?: (c: C
 const NV: G = {kw: {
   show: {kw: {
     interface: {run: showInterfaces, arg: {kind: 'iface', next: {run: showInterface, kw: {link: {run: showLink}, ip: {kw: {address: {run: showAddress}}},
-      router: {kw: {'adaptive-routing': {run: showPortAdaptive}}}}}}},
+      router: {kw: {'adaptive-routing': {run: showPortAdaptive}}}, qos: {kw: {roce: {kw: {status: {run: showPortRoce}, counters: {run: showPortRoceCounters}}}}}}}}},
     vrf: {kw: {default: {kw: {router: {kw: {
       bgp: {kw: {
         neighbor: {run: showNeighbors, arg: {kind: 'neighbor', next: {run: showNeighbor}}},
@@ -684,6 +730,7 @@ export const HELP: Record<'switch' | 'host', string[]> = {
     'nv show vrf default router bgp address-family ipv4-unicast route', 'nv show vrf default router bgp address-family ipv4-unicast route <prefix>',
     'nv show vrf default router rib ipv4 route', 'nv show vrf default router rib ipv4 route <prefix>', 'nv show router bgp', 'nv show system',
     'nv show qos roce', 'nv show router adaptive-routing', 'nv show interface <interface> router adaptive-routing',
+    'nv show interface <interface> qos roce status', 'nv show interface <interface> qos roce counters',
     'nv config show', 'nv config show -o commands', 'nv config show --pending -o commands',
     'nv set <setting>', 'nv unset <setting>', 'nv config diff', 'nv config apply', `nv config patch ${LAB_DIR}/fabric.txt`, `nv config patch ${LAB_DIR}/roce-practice.txt`,
     `cat ${LAB_DIR}/fabric.txt`, `cat ${LAB_DIR}/roce-practice.txt`,
