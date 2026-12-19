@@ -1,0 +1,40 @@
+# DSX Air lab examples
+
+These two Spectrum-X labs have passed offline checks. Their first import into NVIDIA DSX Air is pending.
+
+| Open in DataHall | Download JSON | Switches | Hosts | Access + trunk links | vCPUs | GiB | Apply switch config at boot |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [GB300, 2 racks](https://datahall.qfc.network/#layout=4,5,gb300:5.3-6.3,sx:5.5-6.5-7.5,cdu:3.5,rpp:8.5,crah:9.5,@f:1_rail_sx) | [gb300.json](gb300.json) | 4 leaf + 2 spine | 2 | 8 + 8 = 16 | 14 | 26 | Off |
+| [Vera Rubin, 3 racks](https://datahall.qfc.network/#layout=4,5,vr200:5.3-6.3-7.3,sx6:5.5-6.5,cdu:3.5,rpp:8.5,crah:9.5,@f:1_rail_sx) | [vr200.json](vr200.json) | 4 leaf + 2 spine | 3 | 12 + 8 = 20 | 15 | 27 | On |
+
+Each file contains plane 1 only. Each host represents one GPU rack and connects to all four leaves. Each leaf has one link to each spine. Parallel cables collapse into one link. Counts exclude management resources added by Air.
+
+## Reproduce and check offline
+
+Open a hall above and select **Design → Hands-on lab**. Keep plane 1, one host per rack and the default image. Enable **Apply the fabric configuration at boot** only for Vera Rubin. Download the topology.
+
+From the repository root with Node 24 or later and the web dependencies installed, run the following commands.
+
+```sh
+cd web
+npm run air-samples
+npm run air-samples -- ~/Downloads/datahall-air.json
+npm test -- tests/lab-export.test.ts
+```
+
+The first command after `cd` checks both committed files. The second compares a downloaded example with a fresh export, ignoring whitespace and object key order. It reads JSON locally and never executes the embedded commands. Custom layouts or settings will differ. The tests independently check counts, wiring, port use and boot instructions. After intentional export changes, regenerate both files with `npm run air-samples -- --write` and review the diff.
+
+## First import checklist
+
+1. Review the JSON, particularly the boot commands. Follow NVIDIA’s [custom topology import guide](https://docs.nvidia.com/dsx-air/custom-topology/). Import one lab at a time and keep out-of-band management and DHCP enabled for [node instructions](https://docs.nvidia.com/dsx-air/node-instructions/).
+2. Record the date, available images and any validation error from simulation history. Check for `cumulus-vx-5.16.1` and `generic/ubuntu2404`. Compare the data network with the table above before starting the lab.
+3. After boot, check each node’s instruction status. Verify that hosts have `/etc/netplan/60-datahall.yaml` and addresses on `eth1` through `eth4`. Verify that switches have `fabric.txt` and `roce-practice.txt` in `/home/cumulus/datahall/`.
+4. On GB300 the switch files are for practice. On Vera Rubin check that the patch and apply commands completed. Look for two established BGP neighbors per leaf and four per spine. Try pinging `10.1.0.9` on `r04c07n1` from `r04c06n1`. Record the observed results separately from the offline checks.
+
+[Export assumptions and limits](../../docs/spectrum-x-review-2026-12-19.md#lab-export)
+
+## 中文速查
+
+两份示例均通过离线检查，尚待首次导入 DSX Air。点击表中机房链接，进入「设计 → 动手实验」，选择第一个平面，每柜一台主机，保留默认镜像。GB300 保持默认设置，Vera Rubin 勾选启动时应用网络配置。下载后可用上面的命令在本地比对。
+
+导入时保留带外管理和 DHCP，核对表中数量时排除管理节点和管理链路。启动后检查主机的 Netplan 文件和交换机的两个命令文件。GB300 只保存交换机命令。Vera Rubin 还需核对配置是否应用成功、BGP 邻居是否建立、主机之间能否互通。

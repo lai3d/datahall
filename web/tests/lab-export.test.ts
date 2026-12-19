@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {AIR_DIR, AIR_SAMPLES, renderAirSample} from '../scripts/air-samples.ts';
 import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
@@ -120,6 +122,50 @@ describe('DSX Air topology', () => {
     instructions: {node: string; executor: string; data: {files: {path: string; content: string}[]; post_commands?: string[]}}[];
   }};
   const air = (l: Lab) => JSON.parse(airText(l)) as Air;
+
+  for (const sample of AIR_SAMPLES){
+    it(`checks the published ${sample.type} lab against the share link and expected wiring`, () => {
+      const {type, hash, preconfigure} = sample;
+      expect(readFileSync(new URL('README.md', AIR_DIR), 'utf8')).toContain(hash);
+      const text = readFileSync(new URL(type + '.json', AIR_DIR), 'utf8');
+      expect(text).toBe(renderAirSample(sample));
+      const {name, content: {nodes, links, instructions}} = JSON.parse(text) as Air;
+      expect(name).toBe(`datahall-${type}-plane1`);
+      const byRole = (role: string) => Object.keys(nodes).filter(n => nodes[n].labels.role === role);
+      const leaves = byRole('leaf'), spines = byRole('spine'), hosts = byRole('host');
+      const racks = type === 'gb300' ? 2 : 3;
+      expect([leaves.length, spines.length, hosts.length]).toEqual([4, 2, racks]);
+      expect(Object.keys(nodes)).toHaveLength(6 + racks);
+      expect(Object.values(nodes).reduce((sum, n) => sum + n.cpu, 0)).toBe(12 + racks);
+      expect(Object.values(nodes).reduce((sum, n) => sum + n.memory, 0)).toBe((24 + racks) * 1024);
+
+      // Each host and each spine connects once to every leaf. No management ports or duplicate endpoints.
+      expect(links).toHaveLength(4 * racks + 8);
+      expect(links.map(pair => pair.map(e => e.node).join('/')).sort())
+        .toEqual(leaves.flatMap(leaf => [...hosts, ...spines].map(peer => leaf + '/' + peer)).sort());
+      const ports = links.flat().map(e => {
+        expect(e.interface).toMatch(hosts.includes(e.node) ? /^eth[1-4]$/ : /^swp[1-9]\d*$/);
+        return e.node + '/' + e.interface;
+      });
+      expect(new Set(ports).size).toBe(2 * links.length);
+
+      expect(instructions.map(i => i.node).sort()).toEqual(Object.keys(nodes).sort());
+      for (const {node, executor, data} of instructions){
+        expect(executor).toBe('file');
+        if (hosts.includes(node)){
+          expect(data.files.map(f => f.path)).toEqual(['/etc/netplan/60-datahall.yaml']);
+          expect(data.post_commands).toEqual(['chmod 600 /etc/netplan/60-datahall.yaml', 'netplan apply']);
+          for (const [, end] of links.filter(pair => pair[1].node === node))
+            expect(data.files[0].content).toContain(`    ${end.interface}:\n`);
+        } else {
+          expect(data.files.map(f => f.path)).toEqual([`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`]);
+          expect(data.files[0].content).toContain(`nv set system hostname ${node}\n`);
+          expect(data.files[0].content).not.toMatch(/roce|adaptive-routing/);
+          expect(data.post_commands).toEqual(preconfigure ? [`nv config patch ${LAB_DIR}/fabric.txt`, 'nv config apply -y'] : undefined);
+        }
+      }
+    });
+  }
 
   it('uses the documented envelope, node keys and link form', () => {
     const l = lab(2), a = air(l);

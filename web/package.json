@@ -10,6 +10,7 @@
     "typecheck": "tsc -p .",
     "e2e": "playwright test",
     "sample": "node scripts/update-sample.ts",
+    "air-samples": "node scripts/air-samples.ts",
     "capacity-cases": "node scripts/capacity-cases.ts",
     "examples": "node scripts/examples-doc.ts",
     "catalog-check": "node scripts/catalog-freshness.ts",
