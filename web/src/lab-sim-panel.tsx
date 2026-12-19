@@ -4,6 +4,7 @@
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
+import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
@@ -249,7 +250,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const {devices, challenge} = sim;
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
-  const exercise = mode !== 'empty' && mode !== 'ready' && target;
+  const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && target;
   const [state, setState] = useState<SimState>(START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
   const [round, setRound] = useState(0);
@@ -327,6 +328,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     ? ['ip route', ...(other('host') ? [`ping ${other('host')!.name}`, `traceroute ${other('host')!.name}`] : []), 'cat /etc/netplan/60-datahall.yaml']
     : ['nv show interface', 'nv show vrf default router bgp neighbor', 'nv show vrf default router rib ipv4 route', 'nv config show -o commands',
       ...(challenge ? [] : [`cat ${LAB_DIR}/fabric.txt`]), ...(mode === 'empty' ? [`nv config patch ${LAB_DIR}/fabric.txt`] : []),
+      ...(mode === 'roce' || mode === 'ready' ? ['nv show qos roce', `cat ${LAB_DIR}/roce-practice.txt`] : []),
       ...(exercise && target.a.node === node ? [`ping ${target.b.node}`] : []),
       ...(other('leaf') ? [`ping ${other('leaf')!.name}`] : [])];
 
@@ -361,6 +363,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                   <option value="as-mismatch">{tr('simAsMismatch')}</option>
                   <option value="missing-route">{tr('simMissingRoute')}</option>
                 </>}
+                <option value="roce">{tr('simRoce')}</option>
                 <option value="empty">{tr('simEmpty')}</option>
               </select>
               <button type="button" id="simRestart" onClick={() => restart(mode)}>{tr('simRestart')}</button>
@@ -373,6 +376,11 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               hasDraft={!!inputs[exercise.a.node]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
+            {mode === 'roce' && <RoceExercise key={round} sim={sim} inspect={cmd => {
+              // These are switch commands: from a host terminal, run them on the first leaf
+              const name = device.role === 'host' ? lab.nodes.find(n => n.role === 'leaf')!.name : node;
+              pick(name); exec(cmd, name);
+            }} />}
             {mode === 'empty' && <p id="simGoal" role="status">{tr('simBuildHint',
               {up: up / 2, total: lab.links.filter(l => l.kind === 'trunk').length})}</p>}
           </div>

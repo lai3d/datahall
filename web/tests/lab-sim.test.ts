@@ -2,8 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
-import {drawChallenge, repairLink, starterMode, type Challenge} from '../src/lab-config.ts';
-import {buildSim, checkRepair, complete, HELP, ping, previewSwitch, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
+import {drawChallenge, repairLink, roceFaults, starterMode, type Challenge} from '../src/lab-config.ts';
+import {buildSim, checkRepair, checkRoce, complete, HELP, ping, previewSwitch, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
 
 const row = (type: string, z: number, n: number): Item[] => Array.from({length: n}, (_, i) => ({type, x: i, z}));
@@ -139,7 +139,8 @@ describe('commands', () => {
     const fill = (h: string, host: boolean) => h.replace('<setting>', 'interface swp3').replace('<interface>', host ? 'eth1' : 'swp3').replace('<prefix>', '10.255.1.2/32').replace('<address or device>', 'leaf02');
     for (const [node, list] of [['leaf01', HELP.switch], ['r03c01n1', HELP.host]] as const) for (const h of list){
       const r = out(node, fill(h, node !== 'leaf01'));
-      if (h.startsWith('nv set ') || h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('unchanged');
+      if (h.endsWith('/roce-practice.txt') && h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('staged');
+      else if (h.startsWith('nv set ') || h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('unchanged');
       else if (h.startsWith('nv unset ')) expect(r.note?.key, h).toBe('staged');
       else if (h === 'nv config diff' || h === 'nv config apply') expect(r.note?.key, h).toBe('noPending');
       else expect(r.note, h).toBeUndefined();
@@ -349,7 +350,7 @@ describe('switch configuration practice', () => {
     expect(s.send('nv config show --pending -o commands').out).toContain(restore);
     expect(s.send('nv s router bgp autonomous-system 65150').note?.key).toBe('ambiguous');
     expect(s.send('nv set interface s ip address 10.1.0.0/31').note?.key).toBe('invalidEdit');
-    expect(s.send('nv config patch')).toMatchObject({out: ['  /home/cumulus/datahall/fabric.txt'], note: {key: 'incomplete'}});
+    expect(s.send('nv config patch')).toMatchObject({out: ['  /home/cumulus/datahall/fabric.txt', '  /home/cumulus/datahall/roce-practice.txt'], note: {key: 'incomplete'}});
     expect(complete(s.sim, s.net, 'leaf01', 'nv se router bgp auto').line).toBe('nv se router bgp autonomous-system ');
     expect(s.send('nv sh int swp1').out.join(' ')).toContain('oper-status');
   });
@@ -369,6 +370,54 @@ describe('switch configuration practice', () => {
     s.send('nv unset interface lo'); s.send('nv config apply');
     expect(s.send('ping leaf01', 'leaf02')).toMatchObject({out: ['ping: leaf01: No address associated with hostname']});
     expect(s.send('ping nowhere', 'leaf02').note?.key).toBe('noHost');
+  });
+
+  it('leaves RoCE and adaptive routing off until roce-practice.txt is applied, and prints both in the documented layout', () => {
+    const s = session();
+    expect(s.send('nv show qos roce').out).toEqual(['       operational  applied', '-----  -----------  --------', 'state               disabled']);
+    expect(checkRoce(s.sim)).toMatchObject({switches: 6, lossless: 0, ports: 16, routed: 0, complete: false});
+    expect(s.send('nv conf patch /home/cumulus/datahall/roce-practice.txt').note?.key).toBe('staged');
+    expect(s.send('nv config diff').out).toEqual(L.practice.leaf01.map(l => '+ ' + l));
+    expect(s.sim.devices.leaf01.roce).toBeUndefined();
+    s.send('nv config apply');
+    const roce = s.send('nv show qos roce').out;
+    expect(roce.slice(0, 7)).toEqual(['                    operational  applied', '------------------  -----------  --------', 'state                            enabled',
+      'mode                lossless     lossless', 'pfc', '  pfc-priority      3', '  rx-enabled        enabled']);
+    expect(roce).toContain('RoCE pool config');
+    expect(roce).toContain('    3  roce-reserved-egress   Dynamic  inf   -                  3');
+    expect(roce.at(-1)).toBe('No Data');
+    expect(s.send('nv show router adaptive-routing').out.at(-1)).toBe('state  enabled      enabled');
+    expect(s.send('nv show interface swp3 router adaptive-routing').out.at(-1)).toBe('state  enabled      enabled');
+    expect(s.send('nv show interface swp1 router adaptive-routing').out.at(-1)).toMatch(/^state +disabled +disabled$/);
+    expect(s.send('nv config show').out.join('\n')).toContain('    qos:\n      roce:\n        enable: on\n        mode: lossless\n    router:\n      adaptive-routing:\n        state: enabled\n      bgp:');
+    expect(s.net.sessions.leaf01.every(x => x.up && x.since === 0)).toBe(true);
+    // A port follows the switch: turning the feature off leaves the port applied but not operational
+    s.send('nv set router adaptive-routing state disabled'); s.send('nv config apply');
+    expect(s.send('nv show interface swp3 router adaptive-routing').out.at(-1)).toMatch(/^state +disabled +enabled$/);
+  });
+
+  it('starts the RoCE exercise with one lossy spine and one uplink outside adaptive routing, and completes when both match the plan', () => {
+    const s = session('roce');
+    expect(roceFaults(L)).toEqual({lossy: 'spine02', port: {node: 'leaf02', iface: 'swp3'}});
+    expect(checkRoce(s.sim)).toMatchObject({lossless: 5, routed: 15, complete: false});
+    expect(Object.values(s.net.sessions).flat().filter(x => x.up)).toHaveLength(16);
+    expect(s.send('nv show qos roce', 'spine02').out.join('\n')).toMatch(/mode +lossy +lossy/);
+    expect(s.send('nv show qos roce', 'spine02').out).not.toContain('pfc');
+    // `nv set qos roce` keeps a mode already chosen, as on the switch
+    expect(s.send('nv set qos roce', 'spine02').note?.key).toBe('unchanged');
+    expect(s.send('nv set qos roce mode lossless-single-ipool', 'spine02').note?.key).toBe('invalidEdit');
+    s.send('nv set qos roce mode lossless', 'spine02'); s.send('nv config apply', 'spine02');
+    expect(checkRoce(s.sim)).toMatchObject({lossless: 6, routed: 15, complete: false});
+    expect(s.send('nv set interface swp1 router adaptive-routing state enabled', 'leaf02').note?.key).toBe('invalidEdit');
+    expect(s.send('nv set interface swp3 router adaptive-routing enable on', 'leaf02').note?.key).toBe('invalidEdit');
+    s.send('nv se int swp3 router adaptive-routing state enabled', 'leaf02');
+    expect(checkRoce(s.sim).complete).toBe(false);
+    s.send('nv config apply', 'leaf02');
+    expect(checkRoce(s.sim)).toMatchObject({lossless: 6, routed: 16, complete: true});
+    s.send('nv unset qos roce', 'leaf01'); s.send('nv config apply', 'leaf01');
+    expect(checkRoce(s.sim)).toMatchObject({lossless: 5, complete: false});
+    expect(complete(s.sim, s.net, 'leaf01', 'nv set q').line).toBe('nv set qos ');
+    expect(starterMode('roce')).toBe('roce');
   });
 
   it('keeps the cable up but rejects the wrong remote AS until the leaf edit is applied', () => {
