@@ -424,11 +424,13 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simNext:disabled{opacity:.5;cursor:not-allowed}
 #simMixedProgress,#simMixedDiagnosis .row{margin-top:8px}
 #simMixedProgress progress{flex:1;min-width:48px;height:8px;accent-color:var(--ok)}
-#simMixedResults{width:100%;text-align:left;border-collapse:collapse;font-size:13px}
-#simMixedResults caption{text-align:left;font-weight:600;margin:6px 0}
-#simMixedResults th,#simMixedResults td{border-bottom:1px solid var(--line);padding:4px 6px 4px 0}
-#simMixedResults td[data-pass=true]{color:var(--ok)}
-#simMixedResults td[data-pass=false]{color:var(--bad)}
+#simRetryMissed{margin-top:8px;color:var(--net);border-color:currentColor}
+#simOriginalScore{margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.sim-results{width:100%;text-align:left;border-collapse:collapse;font-size:13px}
+.sim-results caption{text-align:left;font-weight:600;margin:6px 0}
+.sim-results th,.sim-results td{border-bottom:1px solid var(--line);padding:4px 6px 4px 0}
+.sim-results td[data-pass=true]{color:var(--ok)}
+.sim-results td[data-pass=false]{color:var(--bad)}
 #simChecks button{font-variant-numeric:tabular-nums}
 #simChecks button[data-ok=true]{color:var(--ok)}
 #simChecks button[data-ok=false]{color:var(--bad)}
