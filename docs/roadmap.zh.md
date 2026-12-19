@@ -10,9 +10,9 @@ DataHall 面向想了解 AI 机房如何运行、如何做初步规划的人。�
 - **规划**　用户能找回原方案，比较两种布局，并说明预算、供电和空间中哪一项限制了 GPU 数量。
 - **衡量**　用 Vercel Web Analytics 跟踪访问量、教程完成（`/tutorial-done`）和场景完成（`/scenario-<id>-done`）。用虚拟页面分别记录应用内复制链接成功（`/share-copy`）、新打开的非空分享预览（`/shared`）和页面刷新（`/reload`）。这些次数无法推算独立收件人数。此前 `/shared` 包含刷新，不能直接对比新旧数据。统计中不发送布局、预算或导入文件内容。
 
-## Now（独立诊断 Waiting for peer）
+## Now（独立诊断去程或回程路由缺失）
 
-增加一个隐藏故障原因的练习入口，每轮随机选择脊交换机缺少邻居或缺少本地 AS 号。让学习者检查两端输出、判断原因并修复，完成后再展示诊断依据。重新开始保留当前故障，换题切换原因。保持现有引导练习链接和 24 道挑战题不变。
+增加一组 BGP 会话正常、ping 不通的盲测。每轮随机撤销叶交换机或脊交换机的直连路由发布。让学习者检查两端的路由表，判断缺失方向，在前缀所属的交换机恢复发布。修复后用两端的前缀和 ping 结果解释原因。保留原有练习链接和 24 道编号挑战题。
 
 **目录维护**　12 月 18 日发现的 42 项超期参数和随后将超期的 26 项均已复核。按 12 月 21 日和 28 日试跑均无超期项。[每周检查](../.github/workflows/catalog-freshness.yml)会列出超过 90 天未核对的参数。更新日期前先复核来源。
 
@@ -30,6 +30,7 @@ DataHall 面向想了解 AI 机房如何运行、如何做初步规划的人。�
 日期是合并到 main 的时间。历史条目中的 P0–P4 对应[长期产品提案](product-roadmap-proposal.md)的分组。
 
 **教学**
+- ✅ [Waiting for peer 盲测](https://datahall.qfc.network/?lang=zh&lab=peer-challenge)。检查两端的邻居和本地 AS 号，判断脊交换机的故障并修复。全部会话和 ping 恢复后查看诊断依据。重新开始保留原题，下一题切换原因（2026-12-19）。
 - ✅ [脊交换机缺少本地 AS 号](https://datahall.qfc.network/?lang=zh&lab=missing-local-as)。对照两端的 `Waiting for peer` 和 `No local AS`，恢复规划的 AS 号，预览并验证脊交换机上的全部计划会话和目标 ping（2026-12-19）。
 - ✅ [脊交换机缺少邻居](https://datahall.qfc.network/?lang=zh&lab=missing-peer)。从叶交换机的 `Waiting for peer` 出发，核对两端的邻居和本地 AS 号，在脊交换机恢复邻居并验证 BGP 和 ping（2026-12-19）。
 - ✅ [上联端口未启用](https://datahall.qfc.network/?lang=zh&lab=disabled-uplink)。对照两端的管理状态和运行状态，区分端口未启用与线缆断开。预览并应用脊交换机的端口配置，再验证 BGP 和 ping（2026-12-19）。

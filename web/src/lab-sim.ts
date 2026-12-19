@@ -6,7 +6,7 @@
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
 import {applyEvpn, editEvpn, evpnCommands, evpnYaml, overlayNetplan, overlayPlan, overlayReach, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, type EvpnConf, type Overlay} from './lab-evpn.ts';
-import {configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode} from './lab-config.ts';
+import {challengeMode, configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode, type LabSetup} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
@@ -82,7 +82,7 @@ function configuredDevice(d: SimDevice, commands: string[], changedAt: number): 
 }
 
 // `variant` picks the case of an exercise that has several (EVPN)
-export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challenge = 'ready', variant = 0): Sim{
+export function buildSim(lab: Lab, setup: LabSetup = 'ready', variant = 0): Sim{
   const challenge = typeof setup === 'string' ? undefined : setup;
   const mode = typeof setup === 'string' ? setup : setup.fault;
   const target = challenge?.target ?? repairLink(lab);
@@ -115,7 +115,7 @@ export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challe
     h.addresses[m.hostIface] = [m.ip];
     h.statics = h.statics.filter(s => s.iface !== m.hostIface);
   }
-  return {lab, mode: challenge ? 'challenge' : mode, overlay, variant: overlay && variant, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  return {lab, mode: challenge ? challengeMode(challenge) : mode, overlay, variant: overlay && variant, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -314,7 +314,7 @@ function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   const learned = (node: string, dst: string) => net.rib[node].some(r => r.prefix === dst && r.proto === 'bgp');
   const returnRoute = learned(spine.name, prefix), forwardRoute = learned(leaf.name, spinePrefix);
   const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
-  const sessions = sim.mode === 'missing-local-as' ? spineSessions(sim, net, spine) : undefined;
+  const sessions = sim.mode === 'missing-local-as' || sim.mode === 'peer-challenge' ? spineSessions(sim, net, spine) : undefined;
   return {prefix, spinePrefix, returnRoute, forwardRoute, replied, spineSessions: sessions};
 }
 

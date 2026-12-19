@@ -12,11 +12,11 @@ Under **Resume work** above the terminal, **Draft** means a command is still in 
 
 Once you stage an edit, select **Review staged changes**. Each switch shows the same additions (`+`) and removals (`-`) as its own `nv config diff`. The comparison uses the current applied settings and excludes unfinished commands. Open a switch’s terminal from the overview to apply or discard its edits. The other switches keep their changes.
 
-In an exercise, stage a switch edit and select **Preview BGP and connectivity**. Compare the current and projected results for the target path. Can the spine learn the route back to the leaf loopback? Does the leaf receive a ping reply from the spine? For example, restoring connected redistribution can fix both while BGP stays up. Only applied changes count toward the exercise.
+In guided exercises and the numbered challenges, stage a switch edit and select **Preview BGP and connectivity**. Compare the current and projected results for the target path. Can the spine learn the route back to the leaf loopback? Does the leaf receive a ping reply from the spine? For example, restoring connected redistribution can fix both while BGP stays up. Only applied changes count toward the exercise.
 
 If either endpoint has a missing or incorrect local AS number now or after the proposed change, the preview adds a row for that switch. Compare **Current** and **Projected** with the planned number in the row label. **Not set** means the switch has no local AS. Ping can succeed even with the wrong AS, so the exercise checks both switches against the plan.
 
-If you changed or removed a local AS, both `Waiting for peer` exercises show AS checks for each switch. In the missing local AS exercise, open **Show hint** for the planned number. In other BGP exercises, open **Show hint** and **How to read the output** to see the plan. Select a switch’s AS check button to run `nv show router bgp` in its terminal. Read the **applied** column of `autonomous-system`. A blank value means the local AS is unset. Each check preserves drafts and staged settings.
+If you changed or removed a local AS, both `Waiting for peer` exercises show AS checks for each switch. In the missing local AS exercise, open **Show hint** for the planned number. In the blind round, compare the AS checks with the plan above the diagnosis selector. In other BGP exercises, open **Show hint** and **How to read the output** to see the plan. Select a switch’s AS check button to run `nv show router bgp` in its terminal. Read the **applied** column of `autonomous-system`. A blank value means the local AS is unset. Each check preserves drafts and staged settings.
 
 In configured and empty labs, choose **Preview BGP sessions**. Both previews list the ports at each end of sessions that would come up or go down. They use only the selected switch’s staged edits, keep the other switches’ applied settings and update as you edit settings or toggle links.
 
@@ -30,6 +30,14 @@ Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 | Select **Reconnect all links** | established / established | 3 replies |
 
 The first cut removes one path. A successful ping alone can hide that loss of redundancy. The browser exercise does not verify how DSX Air imports files or runs commands at boot.
+
+### Waiting for peer challenge
+
+[Open a blind round](https://datahall.qfc.network/?lang=en&lab=peer-challenge). The leaf reports `Waiting for peer`. The lab picks one of two causes on the first uplink. Each visit draws a new round. **Restart** repeats the same fault and **Next fault** switches causes. Both clear edits and the diagnosis.
+
+1. Inspect the neighbor on both ends. Compare the output on the spine with its local AS and the planned values. Check the full list of spine sessions to see how many links are affected.
+2. Optionally record your prediction under **Your diagnosis**. The lab withholds hints, reference configuration, session colors and the connectivity preview. Review `nv config diff` and run `nv config apply` on the edited switch.
+3. Restore the planned local AS numbers, all sessions on the target spine, both routes and a successful ping. The review explains the original evidence and compares it with your prediction. A wrong prediction does not block a successful repair.
 
 ### Random fault challenge
 
@@ -152,6 +160,10 @@ The first command after `cd` checks both committed files. The second compares a 
 
 ## 中文速查
 
+**[Waiting for peer 盲测](https://datahall.qfc.network/?lang=zh&lab=peer-challenge)**　叶交换机报告 `Waiting for peer`。分别检查两端邻居，对照脊交换机的本地 AS 号和规划值，再查看该机的全部会话，判断影响范围。可在「你的判断」中选择原因。盲测隐藏提示、参考配置、会话颜色和连通性预览。在修改的交换机上运行 `nv config diff` 核对，再执行 `nv config apply`。
+
+两端本地 AS 号符合规划、目标脊交换机的全部会话建立、双向路由和 ping 恢复后，复盘会解释原始故障并核对你的判断。判断错误不影响修复通过。「重新开始」保留原题，「下一题」切换原因，两者都会清空改动和判断。重新打开链接会随机抽题。
+
 **[随机故障挑战](https://datahall.qfc.network/?lang=zh&lab=challenge)**　从一次 ping 失败开始。点击「查看 BGP 邻居」「查回程路由」和 ping，在对应设备上收集证据。留意终端提示符，在叶交换机上暂存修复，用 `nv config diff` 核对，再执行 `nv config apply`。两端本地 AS 号应保持不变。挑战中隐藏会话颜色和参考文件。修复后会显示原因与验证结果。「重新开始」重试本题，「下一题」换一种故障。重新打开随机挑战会重新抽题。
 
 卡住时点击「查看提示」，先看要在哪台交换机上查哪个端口、哪些字段。再点「如何解读输出」，根据当前网络状态理解检查结果。断开或恢复链路、应用配置后，记得重新运行检查，查看最新输出。打开提示不会执行命令。重新开始或切题时，两步提示都会收起。
@@ -176,11 +188,11 @@ The first command after `cd` checks both committed files. The second compares a 
 
 **核对待应用配置**　暂存改动后，点击「核对待应用配置」。总览按交换机列出相对当前生效配置的新增项（`+`）和删除项（`-`），与逐台运行 `nv config diff` 的结果一致，不含未执行的草稿。从总览返回对应终端后，可单独应用或放弃这台交换机的改动。其他交换机的暂存配置会保留。
 
-**预览 BGP 和连通性**　在排障练习中，暂存配置后点击「预览 BGP 和连通性」，对比当前和预计的结果。目标脊交换机能否学到返回叶交换机环回地址的路由？叶交换机能否收到 ping 回包？例如，恢复直连路由重分发后，两项都可能恢复正常，而 BGP 会话始终保持连接。只有已应用的配置参与判题。
+**预览 BGP 和连通性**　在引导练习和编号挑战题中，暂存配置后点击「预览 BGP 和连通性」，对比当前和预计的结果。目标脊交换机能否学到返回叶交换机环回地址的路由？叶交换机能否收到 ping 回包？例如，恢复直连路由重分发后，两项都可能恢复正常，而 BGP 会话始终保持连接。只有已应用的配置参与判题。
 
 如果目标链路任一端当前或预计的本地 AS 号与规划不符，预览会为该交换机增加一行。行标题标明规划值，可与「当前」「预计」两列对照。「未配置」表示该交换机没有本地 AS 号。即使 ping 已通，两端的本地 AS 号也要符合规划才能过关。
 
-如果已应用的本地 AS 号有误或被删除，两种 `Waiting for peer` 练习都会显示两端的 AS 号检查按钮。在「脊交换机缺少本地 AS 号」中，展开「查看提示」可核对规划值。在其他 BGP 练习中，依次展开「查看提示」「如何解读输出」即可查看规划值。点击对应交换机的 AS 号检查按钮，在该设备终端运行 `nv show router bgp`。查看 `autonomous-system` 行的 `applied` 列，空白表示未配置。检查会保留草稿和暂存改动。
+如果已应用的本地 AS 号有误或被删除，两种 `Waiting for peer` 练习都会显示两端的 AS 号检查按钮。在「脊交换机缺少本地 AS 号」中，展开「查看提示」可核对规划值。盲测中，直接核对「你的判断」上方的规划值。在其他 BGP 练习中，依次展开「查看提示」「如何解读输出」即可查看规划值。点击对应交换机的 AS 号检查按钮，在该设备终端运行 `nv show router bgp`。查看 `autonomous-system` 行的 `applied` 列，空白表示未配置。检查会保留草稿和暂存改动。
 
 在已配置或空白实验中，点击「预览 BGP 会话」。两种预览都会列出预计建立或中断的会话及两端端口。预览只代入当前交换机的暂存改动，其他交换机沿用生效配置。修改暂存配置或切换链路时，预览会更新。
 

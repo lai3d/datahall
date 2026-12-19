@@ -190,6 +190,69 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 });
 
 for (const lang of ['en', 'zh']){
+  test(`Waiting for peer challenge hides both causes and reviews the original fault in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=peer-challenge`);
+    const sim = page.locator('#sim'), mode = page.locator('#simMode'), goal = page.locator('#simGoal');
+    const probe = page.locator('#simProbe button'), log = page.locator('#simOut'), input = page.locator('#simInput');
+    const choice = page.locator('#simDiagnosis'), review = page.locator('#simReview');
+    const send = async (cmd: string) => { await input.fill(cmd); await input.press('Enter'); };
+    await expect(mode).toHaveValue('peer-challenge');
+    const initial = await page.locator('.sim-exercise').innerText();
+    const inspect = async () => {
+      expect(new URL(page.url()).searchParams.get('lab')).toBe('peer-challenge');
+      await expect(choice).toHaveValue('');
+      await expect(goal).toContainText('Waiting for peer');
+      await expect(goal).toHaveAttribute('data-complete', 'false');
+      await expect(sim).not.toHaveAttribute('data-sessions');
+      await expect(sim.locator('#simReview, #simChecks, #simHints, #simFill, #simCaseId, #simCopyCase, #simDownPeers, [data-ok], .sim-link.bgp')).toHaveCount(0);
+      await expect(page.locator('#simTry')).not.toContainText('fabric.txt');
+      await expect(page.locator('#simSpineSessions')).not.toContainText('/4');
+      expect(await page.locator('.sim-exercise').innerText()).toBe(initial);
+      await input.fill('leaf draft');
+      await probe.first().click();
+      await expect(log).toContainText(/last-reset-reason +Waiting for peer/);
+      await probe.nth(2).click();
+      await expect(sim).toHaveAttribute('data-node', 'spine01');
+      const missingAs = (await log.innerText()).includes('No local AS');
+      if (!missingAs) await expect(log).toContainText(zh ? '没有配置 BGP 邻居' : 'no BGP neighbor');
+      await probe.nth(3).click();
+      await expect(log).toContainText('nv show router bgp');
+      return missingAs;
+    };
+    const first = await inspect();
+    await choice.selectOption('missing-peer');
+    await send('nv config patch /home/cumulus/datahall/fabric.txt');
+    await expect(log).toContainText(zh ? '不提供参考配置' : 'omits the reference');
+    await page.locator('#simRestart').click();
+    for (const next of [false, true]){
+      if (next) await page.locator('#simNext').click();
+      const missingAs = await inspect();
+      expect(missingAs).toBe(next ? !first : first);
+      // Make one right and one wrong prediction. Neither gives feedback while the fault persists.
+      await choice.selectOption(missingAs !== next ? 'missing-local-as' : 'missing-peer');
+      await send(missingAs ? 'nv set router bgp autonomous-system 65200'
+        : 'nv set vrf default router bgp neighbor swp1 remote-as external');
+      await expect(page.locator('#simPreviewSessions, #simReview, #simConnectivity')).toHaveCount(0);
+      await expect(goal).toHaveAttribute('data-complete', 'false');
+      await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+      await expect(goal).toHaveAttribute('data-complete', 'true');
+      await expect(review).toContainText(next ? (zh ? '判断与原始故障不符' : 'differed from') : (zh ? '判断正确' : 'matched the fault'));
+      await expect(review).toContainText(missingAs ? 'No local AS' : (zh ? '未配置 BGP 邻居' : 'no BGP neighbor'));
+      await expect(page.locator('#simSpineSessions')).toContainText('4/4');
+      await page.locator('#simChecks button').last().click();
+      await expect(log).toContainText('3 received');
+      await expect(input).toHaveValue('leaf draft');
+    }
+    await mode.selectOption('challenge');
+    await expect(page.locator('#simCaseId')).toBeVisible();
+    await mode.selectOption('peer-challenge');
+    await expect(choice).toHaveValue('');
+    await expect(page.locator('#simCaseId')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('lab')).toBe('peer-challenge');
+    expect(errors).toEqual([]);
+  });
+
   test(`missing local AS exercise grades every planned spine session in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=missing-local-as`);
