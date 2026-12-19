@@ -46,6 +46,12 @@ Closing and reopening the lab resumes the guide until you reload the page. Exiti
 
 Reconnecting both links together starts a new baseline. Closing the window preserves the table until you reload. Exiting the drill leaves cables and configuration as they are.
 
+### Share the drill results
+
+After restoring the second uplink, select **Copy drill summary**. The text follows your actual cable order. Each of the five rows shows both BGP states, the installed next hops and the ping result. The summary explains when connectivity and redundancy returned and includes a link to start a fresh drill.
+
+You can also copy the summary while taking the quiz. It excludes quiz answers, terminal contents and hall layouts. If the browser blocks clipboard access, select the text below the button and copy it manually. Disconnecting an uplink again clears the summary until you complete the drill again.
+
 ### Network quiz
 
 After restoring both links one at a time, choose **Optional network quiz**. The question uses a separate simulation. The topology and terminal still show your practice network.
@@ -274,6 +280,10 @@ The first command after `cd` checks both committed files. The second compares a 
 2. 先恢复一条上联。此时只有一个下一跳，已经能 ping 通。再恢复另一条上联，网络才重新具备冗余。
 
 一次恢复两条链路会从初始状态重新记录。关闭窗口后可继续练习，直到刷新页面。退出练习会保留当前接线和配置。
+
+**分享练习结果**　逐条恢复两条上联后，点击「复制双上联复盘」。摘要按实际接线顺序列出五个阶段的 BGP 会话状态、下一跳和 ping 结果，说明何时恢复连通、何时恢复冗余，并附上从头开始的练习链接。
+
+小测中也可以复制复盘。摘要不含小测答案、终端内容或机房设计。若浏览器限制剪贴板访问，可选中按钮下方的文本手动复制。再次断开上联后，需要重新完成练习才可复制新复盘。
 
 **网络状态小测**　逐条恢复两条上联后，点击「选做网络状态小测」。小测使用独立的模拟网络，拓扑图和终端仍显示刚才的练习网络。
 

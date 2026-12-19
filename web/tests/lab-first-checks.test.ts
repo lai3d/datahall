@@ -1,4 +1,6 @@
-import {expect, it} from 'vitest';
+import {afterEach, expect, it} from 'vitest';
+import {DEFAULT_LANG, setLang} from '../src/i18n.ts';
+import {uplinkDebrief} from '../src/lab-uplink-review.ts';
 import {CAT, CABLES} from '../src/catalog.ts';
 import {starterLab} from '../src/lab-export.ts';
 import {REDISTRIBUTE} from '../src/lab-config.ts';
@@ -6,6 +8,8 @@ import {FIRST_PING, FIRST_TRACE, firstNetwork, NEIGHBORS, observeFirstStep, obse
   syncFirstStep, syncFirstWalk, type FirstStep, type FirstWalk} from '../src/lab-first-checks.ts';
 import {nextUplink, pathCounts, quizResult, startUplinkQuiz, syncUplinks, type UplinkDrill} from '../src/lab-uplinks.ts';
 import {buildSim, run, solve, START, type SimState} from '../src/lab-sim.ts';
+
+afterEach(() => setLang(DEFAULT_LANG));
 
 const lab = starterLab(CAT, CABLES)!;
 const sim = buildSim(lab);
@@ -211,4 +215,44 @@ it('keeps a quiz stable until submission, changes the next case and clears it wh
   expect(next.quiz?.choice).toBeUndefined();
   expect(next.quiz?.submitted).toBe(false);
   expect(syncUplinks(next, read(single)).quiz).toBeUndefined();
+});
+
+it.each(['en', 'zh'])('copies all five readings in the actual cable order without the quiz or private URL in %s', lang => {
+  setLang(lang);
+  const zh = lang === 'zh';
+  const href = 'https://user:secret@example.test/editor/?lang=en&campaign=private&lab=mixed#layout=private';
+  const done = [cut('spine02'), isolated, single, START].reduce(
+    (drill, state) => syncUplinks(drill, read(state)), begin());
+  const copy = uplinkDebrief(done, read())!(href);
+  const [title, table, explanation, footer] = copy.split('\n\n');
+  expect(title).toContain(zh ? '双上联中断练习' : 'Dual uplink outage drill');
+  expect(title).toContain('leaf01 → leaf02 · 10.255.1.2/32');
+  const ok = zh ? '通' : 'passed';
+  expect(table.split('\n')).toEqual([
+    [zh ? '阶段' : 'Stage', 'BGP swp3', 'BGP swp4', zh ? '下一跳' : 'Next hops', 'ping'],
+    [zh ? '初始' : 'Start', 'established', 'established', 'spine01, spine02', ok],
+    [zh ? '断开一条' : 'One down', 'established', 'idle', 'spine01', ok],
+    [zh ? '全部断开' : 'Both down', 'idle', 'idle', zh ? '无路由' : 'No route', zh ? '不通' : 'failed'],
+    [zh ? '恢复一条' : 'One back', 'idle', 'established', 'spine02', ok],
+    [zh ? '全部恢复' : 'Both back', 'established', 'established', 'spine01, spine02', ok],
+  ].map(fields => fields.join(' | ')));
+  expect(explanation).toContain(zh ? '恢复第一条上联时就能 ping 通' : 'first uplink restored connectivity');
+  expect(explanation).toContain(zh ? '重新具备冗余' : 'second restored redundancy');
+  expect(footer.split('\n').at(-1)).toBe(`https://example.test/editor/?lang=${lang}&lab=dual-uplink`);
+  expect(copy).not.toMatch(/private|secret|campaign|layout|mixed|user/);
+  const question = startUplinkQuiz(done, lab, read(), () => 0.5);
+  const answered = {...question, quiz: {...question.quiz!, choice: 0 as const, submitted: true}};
+  expect(uplinkDebrief(answered, read())!(href)).toBe(copy);
+});
+
+it('withholds the summary until separate recovery steps and removes it on another cut', () => {
+  let drill = begin();
+  for (const state of [single, isolated, cut('spine02'), START]){
+    expect(uplinkDebrief(drill, read())).toBeUndefined();
+    drill = syncUplinks(drill, read(state));
+  }
+  expect(uplinkDebrief(drill, read())).toBeDefined();
+  expect(uplinkDebrief(drill, read(single))).toBeUndefined();
+  const interrupted = syncUplinks(drill, read(single));
+  expect(uplinkDebrief(syncUplinks(interrupted, read()), read())).toBeUndefined();
 });
