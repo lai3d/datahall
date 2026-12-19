@@ -142,7 +142,9 @@ def check_schema_conformance(prim, errors):
         allowed = attr_def.GetMetadata("allowedTokens") if attr_def else None
         if allowed:
             value = prim.GetAttribute(name).Get()
-            if value not in allowed:
+            # Optional tokens can be absent (e.g. a hall with no fabric plan).
+            # REQUIRED above checks the fields that must be authored.
+            if value is not None and value not in allowed:
                 errors.append(f"{where}: {name} = {value!r} is not one of {list(allowed)}")
 
 

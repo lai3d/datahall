@@ -42,6 +42,15 @@ class ValidateUsdTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual((summary["equipment"], summary["it_load_kw"], summary["gpus"]), (17, 2502, 864))
 
+    def test_optional_network_token(self):
+        token = '    token dchall:fabricNetwork = "x800"'
+        self.assertEqual(self.run_mutated(token, ""), [])
+        self.assertError(self.run_mutated(token, token.replace("x800", "unknown")), "not one of")
+
+    def test_width_only_applies_to_helios(self):
+        self.assertError(self.run_mutated(R04_C05, R04_C05 + "            int dchall:widthCells = 2\n"),
+                         "invalid dchall:widthCells")
+
     def test_fabric_rejects_invalid_slots_and_switch_indices(self):
         self.assertError(self.run_mutated("switchSlots = [1, 2, 0", "switchSlots = [1, 1, 0"),
                          "duplicate switch slot")
