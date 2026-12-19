@@ -832,3 +832,47 @@ test('connectivity preview shows a route-only repair without grading staged chan
   await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
   expect(errors).toEqual([]);
 });
+
+test('local AS preview explains a working ping without revealing the challenge answer', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=case-v1-18');
+  const input = page.locator('#simInput'), table = page.locator('#simConnectivity');
+  const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+  await page.locator('[data-sim-node="spine01"]').click();
+  await send('nv set router bgp autonomous-system 65201');
+  await page.locator('#simPreviewSessions').click();
+  const row = table.locator('[data-local-as="spine01"]');
+  await expect(table.locator('tbody td')).toHaveText(['missing', 'learned', 'failed', 'passed', '65200', '65201']);
+  await expect(row.locator('th')).toHaveText('Local AS · spine01 (plan 65200)');
+  await expect(row.locator('[data-pass=false]')).toHaveText('65201');
+  await expect(table.locator('caption')).toContainText('Both local AS numbers must match the plan');
+  await expect(table).not.toContainText('nv set');
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'false');
+  await send('nv config apply');
+  await expect(table).toHaveCount(0);
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'false');
+  await send('nv set router bgp autonomous-system 65200');
+  await page.locator('#simPreviewSessions').click();
+  await expect(row.locator('td')).toHaveText(['65201', '65200']);
+  await expect(row.locator('[data-pass=true]')).toHaveText('65200');
+  await expect(page.locator('#simReview, #simDebrief, #simChecks')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Chinese local AS preview marks a missing value and hides the row once it matches', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh&lab=case-v1-02');
+  const input = page.locator('#simInput'), table = page.locator('#simConnectivity');
+  const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+  await send('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+  await send('nv unset router bgp autonomous-system');
+  await page.locator('#simPreviewSessions').click();
+  const row = table.locator('[data-local-as="leaf01"]');
+  await expect(row.locator('th')).toHaveText('本地 AS 号 · leaf01（规划值 65101）');
+  await expect(row.locator('td')).toHaveText(['65101', '未配置']);
+  await expect(table.locator('caption')).toContainText('两端的本地 AS 号也必须符合规划');
+  await send('nv set router bgp autonomous-system 65101');
+  await expect(table.locator('[data-local-as]')).toHaveCount(0);
+  await expect(table.locator('caption')).toHaveText('只有已应用的配置参与判题。');
+  await expect(table.locator('tbody td')).toHaveText(['缺失', '已学习', '不通', '通']);
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'false');
+  expect(errors).toEqual([]);
+});

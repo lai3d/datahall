@@ -24,6 +24,7 @@ it.each(['en', 'zh'])('only offers a debrief for verified starter repairs in %s'
     send(fault === 'missing-route' ? 'nv set ' + REDISTRIBUTE : `nv set vrf default router bgp neighbor ${iface} remote-as external`);
     expect(challengeReview(challenge, check(), id)).toBeUndefined();
     const path = previewSwitch(sim, solve(sim, START), START, node, target).connectivity!;
+    expect(path.asMismatches).toEqual([]);
     expect(check()).toMatchObject(path.current);
     expect(check().complete).toBe(false);
     send('nv config apply');

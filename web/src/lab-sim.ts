@@ -229,6 +229,9 @@ export function previewSwitch(sim: Sim, net: Net, state: SimState, name: string,
   const connectivity = target && {
     current: checkConnectivity(sim, net, target),
     projected: checkConnectivity(next, projected, target),
+    asMismatches: [target.a, target.b].map(({node}) => ({
+      node, current: localAs(sim, node), projected: localAs(next, node),
+    })).filter(row => !row.current.matches || !row.projected.matches),
   };
   return {sessions, connectivity};
 }
@@ -281,16 +284,21 @@ function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   return {prefix, returnRoute, replied};
 }
 
+function localAs(sim: Sim, node: string){
+  const {index, asn} = sim.devices[node];
+  const planned = sim.lab.nodes[index].asn!;
+  return {value: asn, planned, matches: asn === planned};
+}
+
 // Check the intended uplink and both directions of the path. Changing the spine's local AS to
 // agree with a mistyped neighbor can make ping work while leaving the fabric off plan.
 export function checkRepair(sim: Sim, net: Net, target: LabLink){
-  const leaf = sim.devices[target.a.node], spine = sim.devices[target.b.node];
-  const plannedLeaf = sim.lab.nodes[leaf.index], plannedSpine = sim.lab.nodes[spine.index];
-  const session = net.sessions[leaf.name].find(s => s.iface === target.a.iface);
+  const leaf = localAs(sim, target.a.node), spine = localAs(sim, target.b.node);
+  const session = net.sessions[target.a.node].find(s => s.iface === target.a.iface);
   const {prefix, returnRoute, replied} = checkConnectivity(sim, net, target);
-  const asMatch = leaf.asn === plannedLeaf.asn && spine.asn === plannedSpine.asn;
+  const asMatch = leaf.matches && spine.matches;
   const complete = !!session?.up && returnRoute && replied && asMatch;
-  return {session, prefix, returnRoute, replied, asMatch, complete, leafAs: plannedLeaf.asn!, spineAs: plannedSpine.asn!};
+  return {session, prefix, returnRoute, replied, asMatch, complete, leafAs: leaf.planned, spineAs: spine.planned};
 }
 
 // ---- output ----

@@ -245,6 +245,7 @@ describe('switch configuration practice', () => {
     expect(preview.connectivity).toEqual({
       current: {prefix: '10.255.1.1/32', returnRoute: true, replied: true},
       projected: {prefix: '10.255.1.1/32', returnRoute: true, replied: false},
+      asMismatches: [],
     });
     expect(checkRepair(s.sim, s.net, target).complete).toBe(true);
     s.send('nv config apply', 'spine01');
@@ -386,11 +387,42 @@ describe('switch configuration practice', () => {
     expect(checkRepair(s.sim, solve(s.sim, cut(['leaf01', 'spine01'])), target).complete).toBe(false);
   });
 
-  it('does not accept a change to the spine AS as a repair even when ping succeeds', () => {
-    const s = session('as-mismatch');
+  it('flags an off-plan spine AS even when ping would succeed, then previews its restoration', () => {
+    const s = session('as-mismatch'), target = repairLink(L)!;
+    const preview = () => previewSwitch(s.sim, s.net, START, 'spine01', target).connectivity!;
     s.send('nv set router bgp autonomous-system 65201', 'spine01');
+    const planned = {value: 65200, planned: 65200, matches: true};
+    const changed = {value: 65201, planned: 65200, matches: false};
+    const path = preview();
+    expect(path.asMismatches).toEqual([{node: 'spine01', current: planned, projected: changed}]);
+    expect(path.projected.replied).toBe(true);
+    expect(checkRepair(s.sim, s.net, target)).toMatchObject({asMatch: true, replied: false, complete: false});
     s.send('nv config apply', 'spine01');
-    expect(checkRepair(s.sim, s.net, repairLink(L)!)).toMatchObject({asMatch: false, replied: true, complete: false});
+    expect(checkRepair(s.sim, s.net, target)).toMatchObject({asMatch: false, replied: true, complete: false});
+    s.send('nv set router bgp autonomous-system 65200', 'spine01');
+    expect(preview().asMismatches).toEqual([{node: 'spine01', current: changed, projected: planned}]);
+    expect(preview().projected.replied).toBe(false);
+  });
+
+  it('checks both endpoints of the selected exercise against their own plan, ignoring staged peers', () => {
+    const target = L.links.filter(l => l.kind === 'trunk').at(-1)!;
+    const leaf = target.a.node, spine = target.b.node;
+    const s = session({target, fault: 'repair'});
+    const preview = (node: string) => previewSwitch(s.sim, s.net, START, node, target).connectivity!.asMismatches;
+    s.send('nv unset router bgp autonomous-system', leaf);
+    s.send('nv set router bgp autonomous-system 65300', spine);
+    expect(preview(leaf)).toEqual([{
+      node: leaf,
+      current: {value: 65104, planned: 65104, matches: true},
+      projected: {value: undefined, planned: 65104, matches: false},
+    }]);
+    s.send('nv config apply', leaf);
+    expect(preview(spine)).toMatchObject([
+      {node: leaf, current: {matches: false}, projected: {matches: false}},
+      {node: spine, current: {matches: true}, projected: {value: 65300, matches: false}},
+    ]);
+    s.send('nv set router bgp autonomous-system 65301', 'leaf01');
+    expect(preview('leaf01').map(row => row.node)).toEqual([leaf]);
   });
 
   it('loses only the return path with established neighbors and recovers on redistribution', () => {
