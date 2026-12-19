@@ -408,6 +408,8 @@ export default {
 
   // Details panel
   infoEmpty: 'Click a device to see its details, or pick a device above to start placing.',
+  legacyWidth: 'This older layout keeps this rack in one cell. Remove it and place it again to use two cells.',
+  usdWidth: ({where}: {where: string}) => `${where} has an invalid rack width and was skipped.`,
   infoAt: ({loc}: {x: number; z: number; loc: string}) => `, ${loc}`,
   infoPlaceHint: ', click an empty floor cell to place',
   rowPower: 'Power',
@@ -724,7 +726,8 @@ export default {
   designsCurrentCol: 'This hall',
   designsChange: 'Change',
   designsRacks: 'GPU racks',
-  designsDevices: 'Devices (floor cells)',
+  designsDevices: 'Devices',
+  designsCells: 'Floor cells',
   designsStatus: 'Power-on check',
   designsOk: 'Passes',
   designsBlocked: ({reasons}: {reasons: string}) => `Cannot power on: ${reasons}`,

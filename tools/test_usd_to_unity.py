@@ -216,6 +216,10 @@ class UsdToUnityTest(unittest.TestCase):
         web = json.loads(subprocess.run(["node", "scripts/layout-from-usda.ts", path], cwd=WEB,
                                         check=True, capture_output=True, text=True).stdout)
         self.assertEqual(layout["fabric"], web["fabric"])
+        self.assertEqual(layout["equipment"], web["equipment"])
+        helios = next(e for e in layout["equipment"] if e["type"] == "helios")
+        self.assertEqual(helios["widthCells"], 2)
+        self.assertEqual(usd_to_unity.validate_usd.validate(path)[0], [])
         self.assertEqual([(p["type"], p["number"]) for p in layout["fabric"]["planes"]],
                          [("gb300", 1), ("vr200", 1), ("vr200", 2)])
         self.assertEqual(self.warnings, [])

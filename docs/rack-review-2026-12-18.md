@@ -21,7 +21,7 @@ The simulator uses the MI455X version of [AMD Helios](https://www.amd.com/en/pro
 
 The AC comparison spans 235–256 kW. [HPE](https://www.hpe.com/us/en/collaterals/collateral.a50014674enw.html) lists 256 kW at the AC input and 245 kW at the DC busbar. The previous [225–245 kW workload estimate](https://www.storagereview.com/news/amd-mi455x-and-helios-432gb-hbm4-72-gpu-racks-and-a-real-answer-to-vera-rubin) describes a different measurement. The budget is the midpoint of the [reported $5–5.5M estimate](https://www.trendforce.com/news/2026/07/21/news-amds-first-rack-scale-ai-system-helios-challenges-nvidia-with-hbm4-memory-edge-but-reportedly-comes-at-a-higher-price/).
 
-The details and front view use 18 compute trays with four GPUs and one CPU each, six scale-up switch trays and eight 74 kW power shelves. Shelf ratings describe installed capacity. The simulator uses the rack input budget for demand. The drawing remains schematic and the 1.2 m wide rack still occupies one grid cell.
+The details and front view use 18 compute trays with four GPUs and one CPU each, six scale-up switch trays and eight 74 kW power shelves. Shelf ratings describe installed capacity. The simulator uses the rack input budget for demand. The drawing remains schematic. From December 19, new placements of the 1.2 m wide rack occupy two grid cells. Older layouts keep their original single-cell footprint.
 
 ## MI355X
 

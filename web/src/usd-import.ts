@@ -2,7 +2,8 @@
 // Reads the root layer only, without expanding sublayers or external references; device parameters always come from catalog.json, and parameters in the file only produce difference warnings.
 // Supports schema 0.1 (custom attributes) and 0.2–0.3 (applied API schemas), as well as files re-saved by usdview, usdcat or Omniverse.
 import {parseUsda, UsdaSyntaxError} from './usda-parser.ts';
-import {keyOf, FEEDS, supplyLinks} from './grid.ts';
+import {toItems} from './edit.ts';
+import {cellKeys, centerX, newWidth, FEEDS, supplyLinks} from './grid.ts';
 import {isFabricOptions, type FabricOptions} from './fabric.ts';
 import {MAX_PHASE} from './growth.ts';
 import {CATALOG_VERSION} from './catalog.ts';
@@ -110,28 +111,36 @@ export function importUsda(text: string, CAT: Catalog, GRID: Grid): ImportResult
       [z, x] = [+m[1] - 1, +m[2] - 1];
       warn(tr('usdGridFromName', {where, loc: loc(x, z)}));
     }
-    if (x < 0 || x >= GRID.GW || z < 0 || z >= GRID.GD){ skip(tr('usdOutside', {where, loc: loc(x, z)})); continue; }
-    const key = keyOf(x, z);
-    if (seen.has(key)){ skip(tr('usdOverlap', {where, other: seen.get(key)!, loc: loc(x, z)})); continue; }
+    const width = valueOf(prim, 'dchall:widthCells');
+    if (width !== undefined && width !== 1 && !(width === 2 && newWidth(id) === 2)){
+      skip(tr('usdWidth', {where})); continue;
+    }
+    const rack = {x, z, widthCells: width ?? 1};
+    if (x < 0 || x + rack.widthCells > GRID.GW || z < 0 || z >= GRID.GD){ skip(tr('usdOutside', {where, loc: loc(x, z)})); continue; }
+    const keys = cellKeys(rack), key = keys.find(k => seen.has(k));
+    if (key){ skip(tr('usdOverlap', {where, other: seen.get(key)!, loc: loc(x, z)})); continue; }
 
     // Devices dragged in usdview or Omniverse will have a translate that does not match the grid position
     const t = valueOf(prim, 'xformOp:translate');
     if (zUpMeters && Array.isArray(t)){
-      const ex = (x - (GRID.GW - 1) / 2) * GRID.CX, ey = -((z - (GRID.GD - 1) / 2) * GRID.CZ);
+      const ex = (centerX(rack) - (GRID.GW - 1) / 2) * GRID.CX, ey = -((z - (GRID.GD - 1) / 2) * GRID.CZ);
       if (Math.hypot(t[0] - ex, t[1] - ey) > 0.05) warn(tr('usdTranslate', {where, loc: loc(x, z)}));
     }
-    seen.set(key, where);
+    for (const k of keys) seen.set(k, where);
     const phase = valueOf(prim, 'dchall:phase');
     const validPhase = Number.isInteger(phase) && phase >= 1 && phase <= MAX_PHASE;
     if (phase !== undefined && !validPhase) warn(tr('usdPhase', {where, v: phase}));
-    list.push(validPhase && phase > 1 ? [id, x, z, {phase}] : [id, x, z]);
+    const props: EntryProps = {};
+    if (validPhase && phase > 1) props.phase = phase;
+    if (width === 2) props.widthCells = width;
+    list.push(Object.keys(props).length ? [id, x, z, props] : [id, x, z]);
     rels.push({where, entry: list.at(-1)!, targets: {coolantSource: relTarget(prim, 'dchall:coolantSource'), powerFeed: relTarget(prim, 'dchall:powerFeed')}});
   }
 
   // Supply relations: dchall:coolantSource / powerFeed values in the file that differ from nearest assignment are recorded as manual assignments;
   // those pointing to devices not imported or of the wrong type produce a warning and fall back to nearest
   const byName = new Map(rels.map(r => [r.where, r.entry]));
-  const auto = supplyLinks(list.map(([type, x, z]) => ({type, x, z})), CAT);
+  const auto = supplyLinks(toItems(list), CAT);
   const autoOf = [...auto.values()];
   rels.forEach(({where, entry, targets}, i) => {
     for (const [field, name] of Object.entries(targets) as [FeedField, string | null][]){

@@ -212,6 +212,11 @@ class "DataHallEquipmentAPI" (
             string userDocBrief = "True for roadmap products that have not shipped yet."
         }
     )
+    int dchall:widthCells = 1 (
+        customData = {
+            string userDocBrief = "Number of columns occupied from gridColumn towards increasing X."
+        }
+    )
 }
 
 class "LiquidCooledAPI" (

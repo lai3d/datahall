@@ -14,7 +14,7 @@ import {FabricDrillPanel} from './fabric-drill-panel.tsx';
 import {LabPanel} from './lab-panel.tsx';
 import {toItems} from './edit.ts';
 import {fmt, MODEL_VERSION, PUE_FACTORS, UTILITY_OPTIONS} from './sim.ts';
-import {compareRacks} from './compare.ts';
+import {compareRacks, hallCells} from './compare.ts';
 import {addCounts, planRepair} from './repair.ts';
 import type {RepairOption, SupportType} from './repair.ts';
 import type {Goal} from './goal.ts';
@@ -26,7 +26,7 @@ import type {EnergyInputs} from './energy.ts';
 import {BANDS, MAINT_RANGE, YEAR_OPTIONS, ownership} from './ownership.ts';
 import type {OwnershipInputs} from './ownership.ts';
 import {scaleRefs} from './scale.ts';
-import {GRID, keyOf, nearest, FEEDS} from './grid.ts';
+import {GRID, keyOf, nearest, FEEDS, occupiedCells, anchorKey, centerX, newWidth} from './grid.ts';
 import {canFail} from './redundancy.ts';
 import {state} from './state.ts';
 import {PANEL_MODES} from './state.ts';
@@ -279,7 +279,7 @@ function Verdict({model}: {model: HallModel}){
 function cursorText(): string{
   const c = state.cursor;
   if (!c) return '';
-  const it = state.items.get(keyOf(c.x, c.z));
+  const it = state.items.get(anchorKey(state.items, c));
   return it ? tr('cursorOn', {name: catName(CAT[it.type]), loc: loc(c.x, c.z)}) : tr('cursorEmpty', {loc: loc(c.x, c.z)});
 }
 
@@ -550,8 +550,8 @@ function repairSentence(o: RepairOption): string{
   return tr('repairSentence', {steps: steps.join(tr('repairThen'))});
 }
 function Repair({model}: {model: HallModel}){
-  const signature = `${state.utility}|${[...state.items.keys()].join(' ')}|${model.active.map(i => `${i.type}@${i.x},${i.z}${JSON.stringify(i.feeds ?? '')}`).join(' ')}`;
-  const options = useMemo(() => model.blocking && model.totals.it ? planRepair(model.active, CAT, state.utility, new Set(state.items.keys()), GRID) : null, [signature, model.blocking]);
+  const signature = `${state.utility}|${[...occupiedCells(state.items.values())].join(' ')}|${model.active.map(i => `${i.type}@${i.x},${i.z}${JSON.stringify(i.feeds ?? '')}`).join(' ')}`;
+  const options = useMemo(() => model.blocking && model.totals.it ? planRepair(model.active, CAT, state.utility, occupiedCells(state.items.values()), GRID) : null, [signature, model.blocking]);
   if (!options || state.tutorial !== null) return null;
   return (
     <div className="repair" id="repair">
@@ -590,7 +590,7 @@ function supplyRows(t: CatalogItem, info: SupplyInfo | undefined, key: string): 
     const near = nearest(it, info.active.filter(i => i.type === FEEDS[field].type))?.a;
     const loadOf = (i: Item) => { const a = info.active.find(a => a.x === i.x && a.z === i.z), sup = a && info.loads.supplies.get(a); return sup ? `${fmt(sup.loadKw)} / ${fmt(sup.capacityKw)}` : tr('statusFailed'); };
     const value = want && all.some(i => i.x === want[0] && i.z === want[1]) ? `${want[0]},${want[1]}` : 'auto';
-    const options = all.sort((a, b) => Math.hypot(a.x - it.x, (a.z - it.z) * 2) - Math.hypot(b.x - it.x, (b.z - it.z) * 2));
+    const options = all.sort((a, b) => Math.hypot(a.x - centerX(it), (a.z - it.z) * 2) - Math.hypot(b.x - centerX(it), (b.z - it.z) * 2));
     rows.push([tr(row), <>
       <select data-feed={field} aria-label={tr(row)} value={value} onChange={e => actions.setFeedChoice(key, field, e.target.value)}>
         <option value="auto">{tr('feedNearest', {source: near ? tr('supplyAt', {label, loc: loc(near.x, near.z)}) : tr('feedNone')})}</option>
@@ -667,6 +667,7 @@ function Info({model}: {model: HallModel}){
       <table><tbody>{rows.map(([label, value]) => <tr key={label}><td>{label}</td><td>{value}</td></tr>)}</tbody></table>
       {it && assigning && <p className="assign-hint">{tr('assignHint', {label: it.type.toUpperCase()})}</p>}
       <Parts t={t} />
+      {it && newWidth(it.type) === 2 && !it.widthCells && <p className="warn">{tr('legacyWidth')}</p>}
       <p>{catNote(t)}</p>
       <SourceList t={t} compact />
       {it && key && (
@@ -842,14 +843,14 @@ function Compare({model}: {model: HallModel}){
   const counts = new Map<string, number>();
   model.all.forEach(i => { if (CAT[i.type].gpus) counts.set(i.type, (counts.get(i.type) || 0) + 1); });
   const main = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const maxCells = Math.max(...halls.map(h => h.racks + h.support.cdu + h.support.rpp + h.support.crah + h.support.ib));
+  const maxCells = Math.max(...halls.map(hallCells));
   return (
     <>
       <h2>{tr('hCompare')}</h2>
       <p className="sub">{tr('compareIntro', {u: state.utility})}</p>
       <div className="compare" id="compare">
         {halls.map(h => {
-          const t = CAT[h.type], cells = h.racks + h.support.cdu + h.support.rpp + h.support.crah + h.support.ib;
+          const t = CAT[h.type], cells = hallCells(h);
           return (
             <div key={h.type} className="cmp" data-t={h.type} aria-current={h.type === main || undefined}>
               <i style={{background: `var(${t.c})`}}></i>

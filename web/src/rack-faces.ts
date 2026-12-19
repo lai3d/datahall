@@ -226,7 +226,7 @@ const cache = new Map<string, FaceMaps>();
 
 // Front maps for a device type, cached per palette; `h` is the device height in meters
 export function faceMaps(t: CatalogItem, width: number, pal: FacePalette): FaceMaps{
-  const key = `${t.id}|${pal.body}|${pal.accent}`;
+  const key = `${t.id}|${width}|${pal.body}|${pal.accent}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const p = new Painter(Math.round(width * PX_PER_M), Math.round(t.h * PX_PER_M), pal.body);

@@ -6,11 +6,37 @@ export const GRID: Grid = {GW: 16, GD: 10, CX: 0.6, CZ: 1.2};
 export const keyOf = (x: number, z: number): string => x + ',' + z;
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
+// The map stores one device at its left column. Unmarked instances predate wide
+// racks and retain their single cell even in a hall with new Helios racks.
+export const newWidth = (type: string) => type === 'helios' ? 2 : 1;
+export type Footprint = Pos & {widthCells?: number};
+export const centerX = (it: Footprint) => it.x + ((it.widthCells ?? 1) - 1) / 2;
+export const cellKeys = ({x, z, widthCells}: Footprint) =>
+  widthCells === 2 ? [keyOf(x, z), keyOf(x + 1, z)] : [keyOf(x, z)];
+
+export const floorCells = (list: Footprint[]) => list.reduce((n, i) => n + (i.widthCells ?? 1), 0);
+
+export function occupiedCells(items: Iterable<Footprint>, ignore?: Footprint): Set<string>{
+  const taken = new Set<string>();
+  for (const it of items) if (it !== ignore) for (const k of cellKeys(it)) taken.add(k);
+  return taken;
+}
+
+export function anchorKey(items: ReadonlyMap<string, Item>, {x, z}: Pos): string{
+  const left = keyOf(x - 1, z);
+  return items.get(left)?.widthCells === 2 ? left : keyOf(x, z);
+}
+
+export function fits(it: Footprint, taken: ReadonlySet<string>, grid: Grid): boolean{
+  return it.x >= 0 && it.x + (it.widthCells ?? 1) <= grid.GW && it.z >= 0 && it.z < grid.GD &&
+    cellKeys(it).every(k => !taken.has(k));
+}
+
 // Nearest supply equipment (CDU / RPP); cross-row distance is doubled to prefer the same row
 // Ties go to the lower row, then the lower column, so the result depends only on positions and not on list
 // order (dragging a device moves it to the end of the list)
 export const nearest = <T extends Pos>(it: Pos, arr: T[]): {a: T; d: number} | null => arr.reduce<{a: T; d: number} | null>((b, a) => {
-  const d = Math.hypot(a.x - it.x, (a.z - it.z) * 2);
+  const d = Math.hypot(centerX(a) - centerX(it), (a.z - it.z) * 2);
   if (!b || d < b.d - 1e-9) return {a, d};
   return Math.abs(d - b.d) <= 1e-9 && (a.z - b.a.z || a.x - b.a.x) < 0 ? {a, d} : b;
 }, null);

@@ -397,6 +397,8 @@ const zh: typeof en = {
   powerOff: '已通电，点击断电',
 
   infoEmpty: '点一个设备查看参数，或者从上面选设备开始摆放。',
+  legacyWidth: '此机柜沿用旧版单格布局。删除后重新放置即可占两格。',
+  usdWidth: ({where}) => `${where} 的机柜宽度无效，已跳过。`,
   infoAt: ({x, z}) => `，位置 ${x} 列 ${z} 排`,
   infoPlaceHint: '，点地板空位放置',
   rowPower: '功耗',
@@ -708,7 +710,8 @@ const zh: typeof en = {
   designsCurrentCol: '当前机房',
   designsChange: '变化',
   designsRacks: 'GPU 机柜',
-  designsDevices: '设备（占地格数）',
+  designsDevices: '设备数',
+  designsCells: '占地格数',
   designsStatus: '开机检查',
   designsOk: '通过',
   designsBlocked: ({reasons}) => `不能开机：${reasons}`,

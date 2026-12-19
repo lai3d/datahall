@@ -142,8 +142,14 @@ def check_schema_conformance(prim, errors):
         allowed = attr_def.GetMetadata("allowedTokens") if attr_def else None
         if allowed:
             value = prim.GetAttribute(name).Get()
-            if value not in allowed:
+            # Optional tokens can be absent (e.g. a hall with no fabric plan).
+            # REQUIRED above checks the fields that must be authored.
+            if value is not None and value not in allowed:
                 errors.append(f"{where}: {name} = {value!r} is not one of {list(allowed)}")
+
+
+def valid_width(width, type_id):
+    return type(width) is int and (width == 1 or (width == 2 and type_id == "helios"))
 
 
 def check_equipment(p, grid, occupied, errors):
@@ -151,11 +157,16 @@ def check_equipment(p, grid, occupied, errors):
     val = lambda n: p.GetAttribute(n).Get()
     col, row = val("dchall:gridColumn"), val("dchall:gridRow")
     cols, rows = grid
-    if not (0 <= col < cols and 0 <= row < rows):
+    width = val("dchall:widthCells")
+    if not valid_width(width, catalog_id(p)):
+        errors.append(f"{where}: invalid dchall:widthCells {width!r}")
+        width = 1
+    if not (0 <= col and col + width <= cols and 0 <= row < rows):
         errors.append(f"{where}: grid column {col}, row {row} is outside {cols} x {rows}")
-    if (col, row) in occupied:
-        errors.append(f"{where}: grid column {col}, row {row} is already used by {occupied[(col, row)]}")
-    occupied[(col, row)] = where
+    for x in range(col, col + width):
+        if (x, row) in occupied:
+            errors.append(f"{where}: grid column {x}, row {row} is already used by {occupied[(x, row)]}")
+        occupied[(x, row)] = where
     m = PRIM_NAME.match(p.GetName())
     if not m or (int(m.group(1)) - 1, int(m.group(2)) - 1) != (row, col):
         errors.append(f"{where}: name must be R{row + 1:02d}_C{col + 1:02d} for its grid position")

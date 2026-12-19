@@ -268,6 +268,12 @@
             "type": "integer",
             "minimum": 0
           },
+          "widthCells": {
+            "description": "Number of columns from the leftmost column. New Helios racks occupy two cells. Older placements occupy one.",
+            "type": "integer",
+            "enum": [1, 2],
+            "default": 1
+          },
           "phase": {
             "description": "Deployment phase, starting at 1. Treat a missing value as 1.",
             "type": "integer",

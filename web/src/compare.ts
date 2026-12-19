@@ -2,6 +2,7 @@
 // and IB switch racks to pass the capacity check. Pure functions, no DOM dependency.
 // Only hall-wide totals count (the same simplification as headroom in growth.ts): per-device nearest assignment is not checked,
 // and the floor limit is the number of grid cells, not a real placement.
+import {newWidth} from './grid.ts';
 import {compute} from './sim.ts';
 import type {Catalog, Grid, Item} from './types.ts';
 
@@ -32,13 +33,15 @@ function hallItems(type: string, racks: number, support: HallSize['support'], gr
   return types.map((t, i) => ({type: t, x: i % grid.GW, z: Math.floor(i / grid.GW)}));
 }
 
+export const hallCells = ({type, racks, support}: Pick<HallSize, 'type' | 'racks' | 'support'>) =>
+  racks * newWidth(type) + support.cdu + support.rpp + support.crah + support.ib;
+
 export function largestHall(type: string, CAT: Catalog, utility: number, grid: Grid): HallSize{
   const cells = grid.GW * grid.GD;
   let best: HallSize | null = null;
   for (let racks = 1; ; racks++){
     const support = supportFor(type, racks, CAT);
-    const devices = racks + support.cdu + support.rpp + support.crah + support.ib;
-    if (devices > cells) return finish(best, type, support, 'floor');
+    if (hallCells({type, racks, support}) > cells) return finish(best, type, support, 'floor');
     const s = compute(hallItems(type, racks, support, grid), CAT, utility);
     if (s.blocking) return finish(best, type, support, 'utility');
     best = {type, racks, support, gpus: s.gpus, itKw: s.it, facilityKw: s.facility, pue: s.pue, capex: s.capex, limit: 'utility'};

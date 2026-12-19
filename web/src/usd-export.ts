@@ -2,7 +2,7 @@
 // Coordinate conversion: (x, y, z)_three → (x, -z, y)_usd, Z up, meters
 // Attributes are defined by DataHallAPI, DataHallEquipmentAPI, DataHallFabricPlaneAPI and LiquidCooledAPI in schema/schema.usda;
 // when changing attributes, change the schema first; web tests check that both sides agree
-import {equipmentName, supplyLinks} from './grid.ts';
+import {centerX, equipmentName, supplyLinks} from './grid.ts';
 import type {Catalog, Grid, Item} from './types.ts';
 import {CATALOG_VERSION} from './catalog.ts';
 import {MODEL_VERSION} from './sim.ts';
@@ -51,7 +51,7 @@ export function buildUsda(list: Item[], CAT: Catalog, utility: number, g: Grid, 
   const rgb = (h: string): string => { const n = parseInt(h.slice(1), 16); return `(${[n >> 16 & 255, n >> 8 & 255, n & 255].map(v => f(linear(v / 255))).join(', ')})`; };
   const str = (s: string): string => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
   const primName = equipmentName;
-  const pos = (it: Item): [number, number] => [(it.x - (g.GW - 1) / 2) * g.CX, -((it.z - (g.GD - 1) / 2) * g.CZ)];
+  const pos = (it: Item): [number, number] => [(centerX(it) - (g.GW - 1) / 2) * g.CX, -((it.z - (g.GD - 1) / 2) * g.CZ)];
   // Unit cube mesh: SimReady VG.MESH.001 requires non-subdivided Meshes. Faces are counter-clockwise seen from outside (rightHanded), normals given per face
   const BOX = [
     'float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]',
@@ -153,12 +153,16 @@ export function buildUsda(list: Item[], CAT: Catalog, utility: number, g: Grid, 
     L.push(`        def Xform "${primName(it)}" (`, '            kind = "component"', '            instanceable = true',
       `            prepend references = </DataHall/Catalog/${it.type}>`, '        )', '        {',
       `            int dchall:gridColumn = ${it.x}`, `            int dchall:gridRow = ${it.z}`);
+    if (it.widthCells) L.push(`            int dchall:widthCells = ${it.widthCells}`);
     if (it.phase && it.phase > 1) L.push(`            int dchall:phase = ${it.phase}`);
     const {coolantSource, powerFeed} = links.get(it)!;
     if (coolantSource) L.push(`            rel dchall:coolantSource = </DataHall/Equipment/${primName(coolantSource)}>`);
     if (powerFeed) L.push(`            rel dchall:powerFeed = </DataHall/Equipment/${primName(powerFeed)}>`);
-    L.push(`            double3 xformOp:translate = (${f(px)}, ${f(py)}, 0.0)`,
-      '            uniform token[] xformOpOrder = ["xformOp:translate"]', '        }');
+    L.push(`            double3 xformOp:translate = (${f(px)}, ${f(py)}, 0.0)`);
+    if (it.widthCells) L.push(`            float3 xformOp:scale = (${it.widthCells}, 1, 1)`,
+      '            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]');
+    else L.push('            uniform token[] xformOpOrder = ["xformOp:translate"]');
+    L.push('        }');
   });
   L.push('    }', '}', '');
   return L.join('\n');
@@ -190,7 +194,8 @@ DataHallAPI           on /DataHall: utilityMw, gridColumns, gridRows, cellWidthM
 DataHallFabricPlaneAPI on each plane under /DataHall/Fabric, as described below
 DataHallEquipmentAPI  on Catalog prototypes: displayName, category, powerKw, gpuCount, liquidCoolingKw,
                       airCoolingKw, overheadKw, distributionKw, fabricPorts, capexMusd, roadmap, heightM;
-                      on instances: gridColumn, gridRow, phase (deployment phase, written only when greater than 1), powerFeed
+                      on instances: gridColumn (left edge), gridRow, widthCells (default 1, new Helios 2),
+                                    phase (deployment phase, written only when greater than 1), powerFeed
 LiquidCooledAPI       on liquid-cooled rack prototypes: liquidFraction; on instances: coolantSource
 
 Without the schema plugin loaded, the file still opens and all attribute values are present; they are just treated as an unregistered API.

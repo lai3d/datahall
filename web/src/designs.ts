@@ -1,6 +1,7 @@
 // Compare two designs: the hall on screen against one the user pinned (or opened from a share link), pure functions.
 // A design is summarized from its whole layout, every phase and ignoring the failure drill, like the architecture report,
 // so the comparison never depends on what the panel is showing. The design table formats the numbers
+import {floorCells} from './grid.ts';
 import {compute} from './sim.ts';
 import {blockingReasons, singlePointsOfFailure} from './redundancy.ts';
 import type {FailureCheck, Reason} from './redundancy.ts';
@@ -10,7 +11,8 @@ import {toItems} from './edit.ts';
 import type {Catalog, Layout} from './types.ts';
 
 export interface DesignSummary {
-  devices: number;                      // also the floor cells used: one device per cell
+  devices: number;
+  cells: number;
   racks: [type: string, n: number][];   // GPU racks by type, most first
   gpus: number;
   itKw: number;
@@ -32,7 +34,7 @@ export function summarize(layout: Layout, CAT: Catalog, energy: EnergyInputs, ch
   for (const i of list) if (CAT[i.type].gpus) racks.set(i.type, (racks.get(i.type) ?? 0) + 1);
   const spof = check(list, CAT, layout.u);
   return {
-    devices: list.length,
+    devices: list.length, cells: floorCells(list),
     racks: [...racks].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
     gpus: s.gpus,
     itKw: s.it,
@@ -49,10 +51,11 @@ export function summarize(layout: Layout, CAT: Catalog, energy: EnergyInputs, ch
 
 // Figures compared side by side, in panel order; `better` says which direction is an improvement, so the panel can
 // mark it (more GPUs is better, more power or cost is not). Neutral rows are context, like the feed
-export type Metric = 'gpus' | 'devices' | 'itKw' | 'facilityKw' | 'pue' | 'utilityMw' | 'capexM' | 'energyMWh' | 'costUsd';
+export type Metric = 'gpus' | 'devices' | 'cells' | 'itKw' | 'facilityKw' | 'pue' | 'utilityMw' | 'capexM' | 'energyMWh' | 'costUsd';
 export const METRICS: {key: Metric; better: 'up' | 'down' | null}[] = [
   {key: 'gpus', better: 'up'},
   {key: 'devices', better: null},
+  {key: 'cells', better: null},
   {key: 'itKw', better: null},
   {key: 'facilityKw', better: null},
   {key: 'pue', better: 'down'},

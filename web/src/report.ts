@@ -3,6 +3,7 @@
 // Everything but the screenshot and the share link is recomputed here from the device list, so the report never
 // depends on the panel's view state (failure drill, viewed phase): it always describes the whole hall.
 // Every value that comes from data (device names, notes, source titles, the share link) goes through esc().
+import {floorCells} from './grid.ts';
 import {compute, fmt, MODEL_VERSION, PUE_FACTORS} from './sim.ts';
 import type {Issue, Totals} from './sim.ts';
 import {supplyLoads, supplyIssues} from './supply.ts';
@@ -111,14 +112,14 @@ function sourceLine(t: {sources: Source[]}): string{
 }
 
 function summarySection(s: Totals, list: Item[], utility: number, g: Grid, bom: BomRow[]): string{
-  const cells = g.GW * g.GD, phases = phasesIn(list);
+  const cells = g.GW * g.GD, used = floorCells(list), phases = phasesIn(list);
   const rows = [
     row(tr('repGpus'), s.gpus.toLocaleString()),
     row(tr('hudIt'), fmt(s.it)),
     row(tr('repFacility'), fmt(s.facility)),
     row(tr('hudPue'), s.it ? s.pue.toFixed(2) : '–'),
     row(tr('hUtility'), `${utility} MW`),
-    row(tr('repFloor'), tr('repFloorValue', {used: list.length, total: cells, area: Math.round(list.length * g.CX * g.CZ)})),
+    row(tr('repFloor'), tr('repFloorValue', {used, total: cells, area: Math.round(used * g.CX * g.CZ)})),
     row(tr('repDevices'), list.length.toLocaleString()),
     ...(phases.length > 1 ? [row(tr('repPhases'), phases.length)] : []),
     row(tr('gaugeCapex'), tr('capex', {m: bom.reduce((n, b) => n + b.capex, 0).toFixed(1)})),

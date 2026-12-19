@@ -11,7 +11,7 @@ import type {MessageKey} from './i18n.ts';
 import {fmt} from './sim.ts';
 import type {Layout} from './types.ts';
 
-const METRIC_LABEL = {gpus: 'rowGpu', devices: 'designsDevices', itKw: 'hudIt', facilityKw: 'repFacility', pue: 'hudPue',
+const METRIC_LABEL = {gpus: 'rowGpu', devices: 'designsDevices', cells: 'designsCells', itKw: 'hudIt', facilityKw: 'repFacility', pue: 'hudPue',
   utilityMw: 'hUtility', capexM: 'gaugeCapex', energyMWh: 'designsEnergy', costUsd: 'rowCost'} as const satisfies Record<Metric, MessageKey>;
 function metricText(key: Metric, v: number): string{
   switch (key){

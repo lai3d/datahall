@@ -1,6 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {lineCells, freeCells, sameLayout, createHistory} from '../src/edit.ts';
-import {keyOf} from '../src/grid.ts';
+import {lineCells, placementCells, sameLayout, createHistory} from '../src/edit.ts';
 import type {Layout} from '../src/types.ts';
 
 describe('lineCells', () => {
@@ -14,9 +13,9 @@ describe('lineCells', () => {
   it('along the row when the differences are equal', () => expect(lineCells({x: 0, z: 0}, {x: 2, z: 2}).map(c => c.z)).toEqual([0, 0, 0]));
 });
 
-it('freeCells skips occupied cells', () => {
-  const occupied = new Set([keyOf(1, 0)]);
-  expect(freeCells(lineCells({x: 0, z: 0}, {x: 2, z: 0}), occupied)).toEqual([{x: 0, z: 0}, {x: 2, z: 0}]);
+it('placementCells skips occupied cells', () => {
+  const occupied = [{type: 'cdu', x: 1, z: 0}];
+  expect(placementCells(lineCells({x: 0, z: 0}, {x: 2, z: 0}), 'gb200', occupied)).toEqual([{x: 0, z: 0}, {x: 2, z: 0}]);
 });
 
 it('sameLayout ignores order, compares utility power and equipment', () => {
