@@ -42,7 +42,9 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
   if (!session) return {inspect, explain: tr('simHintReadMissing', {leaf, port})};
   if (session.reason === 'Interface down') return {inspect, explain: tr('simHintReadLink', {leaf, spine})};
   if (session.reason === 'Waiting for peer') return {inspect, explain: tr('simHintReadPeer', {spine, port: target.b.iface})};
-  if (session.reason === 'Bad peer AS') return {inspect, explain: tr('simHintReadAs', {leaf, spine})};
+  if (session.reason === 'Bad peer AS') return {
+    inspect, explain: tr('simHintReadAs', {leaf, spine}), neighbors: [target.a, target.b],
+  };
   if (!returnRoute) return {inspect, explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix})};
   return {inspect, explain: tr('simHintReadPing', {leaf, spine})};
 }

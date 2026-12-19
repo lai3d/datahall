@@ -33,6 +33,7 @@ function noteText(key: NoteKey, arg: string): string{
 }
 
 type Inspect = (node: string, line: string) => void;
+const neighborCommand = (port: string) => `nv show vrf default router bgp neighbor ${port}`;
 
 function ExerciseHints({target, checks, inspect}: {
   target: LabLink; checks: ReturnType<typeof checkRepair>; inspect: Inspect;
@@ -53,7 +54,17 @@ function ExerciseHints({target, checks, inspect}: {
         </div>}
         <button type="button" className="link" aria-expanded={step === 2} aria-controls="simHintReading"
           onClick={() => setStep(step === 2 ? 1 : 2)}>{tr(step === 2 ? 'simHideReading' : 'simReadOutput')}</button>
-        <p id="simHintReading" aria-live="polite" hidden={step !== 2}>{step === 2 && hints.explain}</p>
+        <div id="simHintReading" aria-live="polite" hidden={step !== 2}>
+          {step === 2 && <>
+            {hints.explain}
+            {hints.neighbors && <div className="row">
+              {hints.neighbors.map(({node, iface}) =>
+                <button key={node} type="button" onClick={() => inspect(node, neighborCommand(iface))}>
+                  {tr('simInspectNeighbor', {name: node, port: iface})}
+                </button>)}
+            </div>}
+          </>}
+        </div>
       </>}
     </div>
   </div>;
@@ -78,7 +89,7 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
     <p id="simGoal" role="status" data-complete={complete}>{tr(hidden ? 'simChallengeGoal' : goal, {leaf, spine})}</p>
     {review && <p id="simReview">{review.cause}</p>}
     <div id={hidden ? 'simProbe' : 'simChecks'} className="row">
-      <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, `nv show vrf default router bgp neighbor ${port}`)}>
+      <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, neighborCommand(port))}>
         {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
       </button>
       <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, `nv show vrf default router rib ipv4 route ${prefix}`)}>

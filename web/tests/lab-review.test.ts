@@ -57,7 +57,8 @@ it.each(['en', 'zh'])('starts with the same inspection for each uplink and expla
     const {target, fault} = challenge;
     const sim = buildSim(lab, challenge);
     const checks = checkRepair(sim, solve(sim, START), target);
-    const {inspect, explain} = challengeHints(target, checks)!;
+    const {inspect, explain, neighbors} = challengeHints(target, checks)!;
+    expect(neighbors).toEqual(fault === 'as-mismatch' ? [target.a, target.b] : undefined);
     for (const field of [target.a.node, target.a.iface, 'session-state', target.b.node, checks.prefix]){
       expect(inspect).toContain(field);
     }
@@ -69,6 +70,28 @@ it.each(['en', 'zh'])('starts with the same inspection for each uplink and expla
     expect(inspect + explain).not.toMatch(/nv (set|unset|config)|fabric\.txt/);
   }
   expect(first.size).toBe(8);
+});
+
+it('offers neighbor checks only for a live peer AS mismatch, even in a different starter fault', () => {
+  const challenge = readStarterCase(lab, caseParam('02'))!;
+  const {target} = challenge, {node, iface} = target.b;
+  let sim = buildSim(lab, challenge);
+  const neighbors = () => challengeHints(target, checkRepair(sim, solve(sim, START), target))?.neighbors;
+  const send = (cmd: string) => { sim = run(sim, solve(sim, START), node, cmd, 700).next!; };
+  const setPeer = 'nv set vrf default router bgp neighbor ' + iface + ' remote-as ';
+  send(setPeer + '65300');
+  expect(neighbors()).toBeUndefined();
+  send('nv config apply');
+  expect(neighbors()).toEqual([target.a, target.b]);
+  send('nv set router bgp autonomous-system 65201');
+  send('nv config apply');
+  expect(neighbors()).toBeUndefined();
+  send('nv set router bgp autonomous-system 65200');
+  send('nv config apply');
+  expect(neighbors()).toEqual([target.a, target.b]);
+  send(setPeer + 'external');
+  send('nv config apply');
+  expect(neighbors()).toBeUndefined();
 });
 
 it('follows applied changes and distinguishes a working ping from a correct local AS', () => {
