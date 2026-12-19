@@ -6,7 +6,8 @@ The data format is OpenUSD-compatible, leaving room to adopt NVIDIA SimReady ass
 
 ## Layout
 
-- `web/`: web version, TypeScript (strict) + Vite + three.js 0.186 (version pinned in npm) + React 19 for the panel, entry `web/index.html` → `web/src/main.ts`
+- `web/`: web version, TypeScript (strict) + Vite + three.js 0.186 (version pinned in npm) + React 19 for the panel, entry `web/index.html` → `web/src/entry.ts`
+  - The default route imports the editor (`src/main.ts`). The `?embed` route loads only the article view (`src/embed.ts`) and its dependencies. It renders the shared layout or the GB200 preset, with read-only camera controls and a localized caption. Keep editor storage, URL writes, analytics and editing handlers out of this route.
   - `tsconfig.json`: `npm run typecheck` (`tsc`, TypeScript 7) only type-checks and emits no files; bundling is done by Vite. `erasableSyntaxOnly` is on:
     no syntax that needs compiling, such as enums or parameter properties, so Node 24+ can run `scripts/*.ts` directly; relative imports all use the `.ts` extension
   - `src/types.ts`: shared data types (catalog, equipment, layout entries, feeds); `src/dom.ts`: `$` for getting page elements

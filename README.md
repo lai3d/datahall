@@ -52,6 +52,17 @@ The builder (utility feed, devices, capacity check, device details) is always on
 - **English and Simplified Chinese UI.**
 - **Unity app (macOS, paused).** It reads the same layout through `layout.json` plus glTF models converted from USD.
 
+## Embed a hall in an article
+
+In **Share**, choose **Copy embed code** and paste the iframe into your article’s HTML. It includes the current layout and interface language. The caption summarizes the equipment, GPU count and estimated IT load across all phases. Readers can drag to orbit or use the arrow keys, then zoom with + and −. The mouse wheel scrolls the article.
+
+[Preview the GB200 example](https://datahall.qfc.network/?embed) or add `?embed` before the `#layout=` fragment of a share link. Use `?embed&lang=zh` for a Chinese caption. The view is read-only, skips editor analytics and never reads or saves the reader’s draft. With no layout it shows the GB200 example.
+
+```html
+<iframe src="https://datahall.qfc.network/?embed" title="3D GPU data hall"
+  loading="lazy" style="display:block;width:100%;height:auto;aspect-ratio:16/9;border:0"></iframe>
+```
+
 ## Examples
 
 Ready-made halls you can open in the live demo, layout and all. The full set, with the numbers behind each one, is in [docs/examples.md](docs/examples.md).

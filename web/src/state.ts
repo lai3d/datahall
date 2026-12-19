@@ -31,7 +31,7 @@ export interface PinnedDesign {layout: Layout; at: string; from: 'pin' | 'link'}
 // Panel-only state that is not part of the layout
 export interface UiState {
   scene: 'loading' | 'ready' | 'loadFailed' | 'initFailed';
-  share: Notice;
+  share: Notice & {embedCode?: string};
   preview: {hasDraft: boolean; saveFailed: boolean} | null;
   usd: Notice;
   exportReady: boolean;   // the download channel is ready (the OpenUSD section is shown)

@@ -99,6 +99,7 @@ export interface Actions {
   savePreview(): void;
   returnToDraft(): void;
   copyShareLink(): void;
+  copyEmbed(): void;
   importUsdFile(file: File): void;
   exportUsd(): void;
   exportLayout(): void;
@@ -1130,15 +1131,17 @@ function Warnings({id, warnings}: {id: string; warnings: string[]}){
   );
 }
 
-function Share({notice}: {notice: Notice}){
+function Share({notice}: {notice: typeof state.ui.share}){
   return (
     <>
       <h2>{tr('hShare')}</h2>
       <div className="row">
         <button type="button" id="shareCopy" onClick={() => actions.copyShareLink()}>{tr('shareCopy')}</button>
+        <button type="button" id="embedCopy" onClick={() => actions.copyEmbed()}>{tr('embedCopy')}</button>
         <button type="button" id="imageSave" disabled={!state.ui.exportReady || state.ui.exporting} onClick={() => actions.saveImage()}>{tr('imageSave')}</button>
       </div>
       <p className="sub" id="shareMsg" role="status" style={{marginTop: 6}}>{notice.text ?? tr('shareHint')}</p>
+      {notice.embedCode && <textarea id="embedCode" readOnly aria-labelledby="shareMsg" rows={4} value={notice.embedCode} onFocus={e => e.target.select()} />}
       <Warnings id="shareWarnings" warnings={notice.warnings} />
     </>
   );

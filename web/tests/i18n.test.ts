@@ -40,6 +40,7 @@ describe('message tables', () => {
     // @ts-expect-error nonexistent key, rejected at compile time
     expect(() => tr('nope')).toThrow(/nope/);
     setLang('fr');
+    setLang('constructor');
     expect(getLang()).toBe('en');
   });
 });

@@ -10,16 +10,15 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (embedding)
+## Now (Vera Rubin networking)
 
-Add an article view at `?embed` with the 3D hall and one sentence explaining it. Hide the editor panel and keep shared layouts viewable.
+Extend Spectrum-X planning to Vera Rubin. Verify the 800G Spectrum-6 switch and rack assumptions against the reference design before adding a second Ethernet rack to the catalog. Keep GB300 plans and existing links compatible.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Spectrum-X for Vera Rubin: its reference designs use 800G Spectrum-6 switches, which need a second Ethernet switch rack in the catalog.
 - An in-browser NVUE practice lab on the planned fabric, for people without DSX Air access. Decide after the first real DSX Air import shows what the export gets right.
 - Defer other vendors’ Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
@@ -76,6 +75,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
 
 **Reach and craft**
+- ✅ Embed a read-only hall in an article with **Copy embed code** in Share. [The `?embed` view](../README.md#embed-a-hall-in-an-article) shows the 3D layout and a short English or Chinese caption. It uses the shared design or a GB200 example and leaves the reader’s draft untouched (2026-12-19).
 - ✅ Tab switches preserve drafts. Drill and design comparisons reuse results on demand, with separate modules for the two panels and pin storage. In the [first Learn render test](../web/tests/panel-render.test.ts) with the GB200 preset and Rubin pinned, failure sweeps fell from 3 to 0 and design summaries from 2 to 0 (2026-12-18).
 - ✅ Sharing metrics distinguish copies, opens and reloads. Older links still open, and restoring a draft or traversing browser history adds no new share opens (2026-12-18).
 - ✅ The editor waits for the first 3D frame before enabling edits or saving the layout. Language, theme and help remain available while loading. If loading or rendering fails at startup, retry reloads the current URL and preserves the local draft (2026-12-18).
@@ -105,5 +105,5 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 
 - Record a GIF or short video. The material is ready: scenarios, one-click repair, layout from a goal, and the flow along the links.
 - Pick distribution channels (HN, X, Zhihu, WeChat) and write the launch copy.
-- Review analytics after a meaningful period before deciding on the language and embed-mode items in Later.
+- Review analytics after a meaningful period before deciding whether to add a third language.
 - Import an exported lab into NVIDIA DSX Air. It needs an NGC account with a business email address. Check the three open points at the end of the [Spectrum-X note](spectrum-x-review-2026-12-19.md).

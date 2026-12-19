@@ -1,6 +1,6 @@
 import {CAT} from './catalog.ts';
 import {GRID, clamp, keyOf, FEEDS, fits, anchorKey, newWidth, occupiedCells} from './grid.ts';
-import {DEFAULT_FABRIC, sameFabric, type FabricOptions} from './fabric.ts';
+import {sameFabric, type FabricOptions} from './fabric.ts';
 import {phasesIn, MAX_PHASE} from './growth.ts';
 import {cleanInputs} from './energy.ts';
 import {cleanOwnership} from './ownership.ts';
@@ -31,8 +31,8 @@ import {buildLayout, layoutToText} from './layout-export.ts';
 import {createSaver} from './download.ts';
 import type {Saver} from './download.ts';
 import {encodeLayout, decodeLayout} from './share-link.ts';
-import {DEFAULT_LANG, setLang, htmlLang, tr, catName, catSpec} from './i18n.ts';
-import {lineCells, placementCells, toEntry, sameLayout, createHistory, toItem} from './edit.ts';
+import {DEFAULT_LANG, getLang, setLang, htmlLang, tr, catName, catSpec} from './i18n.ts';
+import {lineCells, placementCells, toEntry, sameLayout, createHistory} from './edit.ts';
 import {canFail} from './redundancy.ts';
 import {drillStep, type DrillAction} from './drill.ts';
 import {clearPinned, pinDesign, pinFromLink, pinLayout, restorePinned, setPinned} from './pinned-design.ts';
@@ -41,7 +41,7 @@ import {advance, LAST} from './tutorial.ts';
 import type {TutorialContext} from './tutorial.ts';
 import {hasShareLink, initAnalytics, reportScenarioDone, reportShare, reportTutorialDone, reportVisit} from './analytics.ts';
 import {$} from './dom.ts';
-import type {PanelMode, PinnedDesign, PlacedItem} from './state.ts';
+import type {PanelMode, PinnedDesign} from './state.ts';
 import type {Actions} from './ui.tsx';
 import type {Notice} from './state.ts';
 import type {PresetName} from './layout.ts';
@@ -57,28 +57,14 @@ interface LayoutEdit {
 }
 type EditorEdit = LayoutEdit | {fabricOnly: true; before: FabricOptions; after: FabricOptions};
 let undoStack = createHistory<EditorEdit>();
-// extra: {feeds?, phase?}, from the snapshot entry
-function place(type: string, x: number, z: number, extra: EntryProps = {}){
-  const key = keyOf(x, z);
-  if (!Object.hasOwn(CAT, type) || !fits({...extra, x, z}, occupiedCells(state.items.values()), GRID)) return;
-  const it: Omit<PlacedItem, 'mesh'> & {mesh?: PlacedItem['mesh']} = {...extra, type, x, z};
-  view.addMesh(key, it);
-  state.items.set(key, it as PlacedItem);
+function place(type: string, x: number, z: number, extra: EntryProps){
+  view.placeItem({...extra, type, x, z});
 }
 function remove(key: string){
   const it = state.items.get(key); if (!it) return;
   view.removeMesh(it);
   state.items.delete(key);
   if (state.selected === key) state.selected = null;
-}
-function clearAll(){
-  state.items.forEach(it => view.removeMesh(it));
-  state.items.clear(); state.selected = null;
-}
-function replaceLayout(p: Layout){
-  clearAll(); state.utility = p.u;
-  state.fabric = {...(p.fabric ?? DEFAULT_FABRIC)};
-  p.list.map(toItem).forEach(({type, x, z, ...extra}) => place(type, x, z, extra));
 }
 function edit(fn: (before: Layout) => void){
   const before = snapshot(), pin = state.ui.pinned;
@@ -105,7 +91,7 @@ function resetContext(keepScenario = false){
 }
 function switchHall(p: Layout, keepScenario = false){
   resetContext(keepScenario);
-  replaceLayout(p);
+  view.replaceLayout(p);
   frameHall(false);
 }
 const loadLayout = (p: Layout, keepScenario = false) => edit(() => switchHall(p, keepScenario));
@@ -117,7 +103,7 @@ function frameHall(resetAngles: boolean){
   controls?.frame(frameFor(AUTO_FRAME ? [...state.items.values()] : [], GRID), resetAngles);
 }
 // Not recorded in undo history: loading at startup, and undo/redo themselves
-function showLayout(p: Layout){ state.drill = []; replaceLayout(p); state.powered = false; state.rowAnchor = null; changed(); }
+function showLayout(p: Layout){ state.drill = []; view.replaceLayout(p); state.powered = false; state.rowAnchor = null; changed(); }
 function replay(direction: 'undo' | 'redo'){
   if (drag) return;
   const entry = undoStack[direction]();
@@ -586,6 +572,27 @@ function loadFromLink(): 'opened' | 'resumed' | false{
   return !returning && link.list.length ? 'opened' : 'resumed';
 }
 
+async function copyEmbed(){
+  if (!state.items.size){ showNotice('share', tr('shareEmpty')); return; }
+  // Build from the current snapshot, excluding unrelated query parameters and fragments.
+  const url = new URL(location.href);
+  url.search = '?embed&lang=' + getLang();
+  url.hash = encodeLayout(snapshot());
+  const frame = document.createElement('iframe');
+  frame.src = url.href;
+  frame.title = tr('embedTitle');
+  frame.loading = 'lazy';
+  frame.style.cssText = 'display:block;width:100%;height:auto;aspect-ratio:16/9;border:0';
+  const embedCode = frame.outerHTML;
+  try {
+    await navigator.clipboard.writeText(embedCode);
+    showNotice('share', tr('embedCopied'));
+  } catch {
+    state.ui.share = {text: tr('embedManual'), warnings: [], embedCode};
+    notify();
+  }
+}
+
 async function copyShareLink(){
   if (!state.items.size){ showNotice('share', tr('shareEmpty')); return; }
   const url = new URL(location.href);
@@ -840,6 +847,7 @@ const actions: Actions = {
   resetView: () => frameHall(true),
   savePreview,
   returnToDraft,
+  copyEmbed: () => { void copyEmbed(); },
   copyShareLink: () => { void copyShareLink(); },
   importUsdFile: file => { void importUsdFile(file); },
   exportUsd: () => { void exportUsd(); },
