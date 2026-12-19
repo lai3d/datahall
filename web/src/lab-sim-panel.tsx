@@ -3,7 +3,7 @@
 // the drafts and command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
-import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type LabMode, type PeerFault, type StarterRequest} from './lab-config.ts';
+import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
@@ -106,14 +106,16 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
   const {session, spineSessions, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
   const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = !!sim.challenge && !complete;
-  const blind = mode === 'peer-challenge';
-  const [diagnosis, setDiagnosis] = useState<PeerFault | ''>('');
-  const forwardExercise = mode === 'forward-route';
-  const peerExercise = blind || mode === 'missing-peer' || mode === 'missing-local-as';
+  const routeRound = mode === 'route-challenge';
+  const blind = mode === 'peer-challenge' || routeRound;
+  const [diagnosis, setDiagnosis] = useState('');
+  const forwardExercise = mode === 'forward-route' || routeRound;
+  const peerExercise = mode === 'peer-challenge' || mode === 'missing-peer' || mode === 'missing-local-as';
   const ports = mode === 'disabled-uplink' && [target.a, target.b].map(end => ({
     ...linkProbe(end), iface: end.iface, admin: adminUp(sim.devices[end.node], end.iface), oper: net.portUp[end.node][end.iface],
   }));
   function goal(){
+    if (hidden && routeRound) return 'simRouteChallengeGoal';
     if (hidden) return blind ? 'simPeerChallengeGoal' : 'simChallengeGoal';
     if (complete) return spineSessions ? 'simSpineFixed' : 'simFixed';
     if (spineSessions && session?.reason === 'Waiting for peer' && sim.devices[spine].asn === undefined) return 'simLocalAsGoal';
@@ -126,6 +128,7 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
     return forwardExercise && returnRoute && !forwardRoute ? 'simForwardGoal' : 'simNoPing';
   }
   function instructions(){
+    if (routeRound) return tr('simRoutePlan', {leaf, spine, leafAs: checks.leafAs, spineAs: checks.spineAs});
     if (blind) return tr('simPeerPlan', {leaf, spine, leafAs: checks.leafAs, spineAs: checks.spineAs});
     if (spineSessions && sim.devices[spine].asn === undefined) return tr('simLocalAsInspect');
     if (peerExercise && !asMatch) return tr('simHintReadLocal', {leaf, spine, leafAs: checks.leafAs, spineAs: checks.spineAs});
@@ -154,10 +157,11 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
         {tr('simSpineSessions', {spine})}{!hidden && ` · ${spineSessions.up}/${spineSessions.total}`}
       </button>}
       <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, routeCommand(prefix))}>
-        {hidden ? tr('simInspectRoute') : <>{tr('simReturnRoute')} · {tr(returnRoute ? 'simPresent' : 'simMissing')}</>}
+        {hidden && !routeRound ? tr('simInspectRoute') :
+          <>{tr('simReturnRoute')} · {hidden ? `${spine} · ${prefix}` : tr(returnRoute ? 'simPresent' : 'simMissing')}</>}
       </button>
-      {forwardExercise && <button type="button" data-ok={forwardRoute} onClick={() => inspect(leaf, routeCommand(spinePrefix))}>
-        {tr('simForwardRoute')} · {tr(forwardRoute ? 'simPresent' : 'simMissing')}
+      {forwardExercise && <button type="button" data-ok={hidden ? undefined : forwardRoute} onClick={() => inspect(leaf, routeCommand(spinePrefix))}>
+        {tr('simForwardRoute')} · {hidden ? `${leaf} · ${spinePrefix}` : tr(forwardRoute ? 'simPresent' : 'simMissing')}
       </button>}
       <button type="button" data-ok={hidden ? undefined : replied} onClick={() => inspect(leaf, `ping ${spine}`)}>
         {hidden ? `ping ${spine}` : <>Ping · {tr(replied ? 'simPingOk' : 'simPingFail')}</>}
@@ -172,13 +176,18 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
     <p className="sub">{instructions()}</p>
     {blind && hidden && <div className="row">
       <label htmlFor="simDiagnosis">{tr('simDiagnosis')}</label>
-      <select id="simDiagnosis" value={diagnosis} onChange={e => setDiagnosis(e.target.value as PeerFault | '')}>
+      <select id="simDiagnosis" value={diagnosis} onChange={e => setDiagnosis(e.target.value)}>
         <option value="">{tr('simUndecided')}</option>
-        <option value="missing-peer">{tr('simMissingPeer')}</option>
-        <option value="missing-local-as">{tr('simMissingLocalAs')}</option>
+        {routeRound ? <>
+          <option value="forward-route">{tr('simForwardExercise')}</option>
+          <option value="missing-route">{tr('simMissingReturn')}</option>
+        </> : <>
+          <option value="missing-peer">{tr('simMissingPeer')}</option>
+          <option value="missing-local-as">{tr('simMissingLocalAs')}</option>
+        </>}
       </select>
     </div>}
-    {((hidden && !blind) || (!asMatch && !peerExercise)) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
+    {(!blind && (hidden || (!asMatch && !peerExercise))) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {repair && <details key={repair.node + repair.command}>
       <summary>{tr('simHint')}</summary>
@@ -265,7 +274,7 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
   return <>
     <div className="row">
       <button type="button" onClick={() => execute('nv config diff')}>nv config diff</button>
-      {sim.mode !== 'peer-challenge' && <button type="button" id="simPreviewSessions" aria-expanded={open} aria-controls="simSessionChanges"
+      {(!sim.challenge || sim.mode === 'challenge') && <button type="button" id="simPreviewSessions" aria-expanded={open} aria-controls="simSessionChanges"
         onClick={() => setOpen(!open)}>{open ? tr('simHidePreview') : label}</button>}
       <button type="button" onClick={() => execute('nv config apply')}>nv config apply</button>
       <button type="button" id="simDiscard" onClick={discard}>{tr('simDiscard', {name: node})}</button>
@@ -450,6 +459,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 <option value="ready">{tr('simReady')}</option>
                 {target && <>
                   <option value="challenge">{tr('simChallenge')}</option>
+                  <option value="route-challenge">{tr('simRouteChallenge')}</option>
                   <option value="peer-challenge">{tr('simPeerChallenge')}</option>
                   <option value="repair">{tr('simRepair')}</option>
                   <option value="missing-peer">{tr('simMissingPeer')}</option>

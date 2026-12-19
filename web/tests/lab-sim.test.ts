@@ -363,15 +363,62 @@ describe('switch configuration practice', () => {
   it('opens only supported exercise names and preserves bare and unknown lab links', () => {
     expect(starterMode(null)).toBeNull();
     for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
-    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'missing-local-as', 'empty', 'challenge', 'peer-challenge']) expect(starterMode(mode)).toBe(mode);
+    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'missing-local-as', 'empty', 'challenge', 'peer-challenge', 'route-challenge']) expect(starterMode(mode)).toBe(mode);
+  });
+
+  it('keeps the blind return route separate from case 02 on the same trunk', () => {
+    const target = repairLink(L)!;
+    const numbered: Challenge = {target, fault: 'missing-route'};
+    const forward: Challenge = {target, mode: 'route-challenge', fault: 'forward-route'};
+    const back: Challenge = {target, mode: 'route-challenge', fault: 'missing-route'};
+    expect(starterCaseId(numbered)).toBe('02');
+    expect(starterCaseId(forward)).toBeUndefined();
+    expect(starterCaseId(back)).toBeUndefined();
+    expect(roundSetup(L, 'route-challenge', numbered, false, () => 0)).toEqual(forward);
+    expect(roundSetup(L, 'route-challenge', undefined, false, () => 0.99)).toEqual(back);
+    expect(roundSetup(L, 'route-challenge', back)).toBe(back);
+    expect(roundSetup(L, 'route-challenge', back, true)).toEqual(forward);
+    expect(roundSetup(L, 'route-challenge', forward, true)).toEqual(back);
+    expect(roundSetup(L, 'challenge', back, false, () => 0)).toEqual({target, fault: 'repair'});
+    expect(roundSetup(L, 'peer-challenge', forward, false, () => 0)).toMatchObject({mode: 'peer-challenge'});
+    expect(roundSetup({...L, links: []}, 'route-challenge')).toBe('ready');
+  });
+
+  it.each(['forward-route', 'missing-route'] as const)('reviews both planned prefixes only after repairing %s', fault => {
+    const design = lab(4, {hostsPerRack: 3}), target = repairLink(design)!;
+    const round: Challenge = {mode: 'route-challenge', fault, target};
+    const s = session(round, design), check = () => checkRepair(s.sim, s.net, target);
+    const forward = fault === 'forward-route', leaf = target.a.node, spine = target.b.node;
+    const owner = forward ? spine : leaf, other = forward ? leaf : spine;
+    const fix = 'nv set ' + REDISTRIBUTE;
+    const evidence = forward ? 'Network is unreachable' : '100% packet loss';
+    expect(s.sim.mode).toBe('route-challenge');
+    expect(Object.values(s.net.sessions).flat().every(n => n.up)).toBe(true);
+    expect(check()).toMatchObject({forwardRoute: !forward, returnRoute: forward, replied: false, complete: false});
+    expect(s.send('ping ' + spine, leaf).out.join(' ')).toContain(evidence);
+    expect(s.send(patch, owner).note?.key).toBe('challengeReference');
+    expect(guidedRepair(s.sim, target, check())).toBeUndefined();
+    expect(s.send(fix, other).note?.key).toBe('unchanged');
+    s.send('nv config apply', other);
+    expect(check().complete).toBe(false);
+    s.send(fix, owner);
+    expect(challengeReview(round, check())).toBeUndefined();
+    s.send('nv config apply', owner);
+    expect(check()).toMatchObject({forwardRoute: true, returnRoute: true, replied: true, complete: true});
+    const review = challengeReview(round, check())!;
+    expect(review.debrief).toBeUndefined();
+    for (const value of [leaf, spine, check().prefix, check().spinePrefix, evidence]) expect(review.cause).toContain(value);
+    s.send('nv unset ' + REDISTRIBUTE, owner);
+    s.send('nv config apply', owner);
+    expect(challengeReview(round, check())).toBeUndefined();
   });
 
   it('keeps peer rounds separate from numbered challenges and swaps causes only on Next', () => {
     const first = roundSetup(L, 'peer-challenge', undefined, false, () => 0);
     const other = roundSetup(L, 'peer-challenge', undefined, false, () => 0.99);
     const target = repairLink(L)!;
-    expect(first).toEqual({fault: 'missing-peer', target});
-    expect(other).toEqual({fault: 'missing-local-as', target});
+    expect(first).toEqual({mode: 'peer-challenge', fault: 'missing-peer', target});
+    expect(other).toEqual({mode: 'peer-challenge', fault: 'missing-local-as', target});
     if (typeof first === 'string' || typeof other === 'string') throw new Error('Expected two challenge rounds');
     expect(starterCaseId(first)).toBeUndefined();
     expect(starterCaseId(other)).toBeUndefined();
@@ -386,7 +433,7 @@ describe('switch configuration practice', () => {
 
   it.each(['missing-peer', 'missing-local-as'] as const)('keeps the peer challenge blind through staging for %s', fault => {
     const target = repairLink(L)!;
-    const round = {fault, target}, s = session(round);
+    const round: Challenge = {mode: 'peer-challenge', fault, target}, s = session(round);
     const status = (state = START) => checkRepair(s.sim, solve(s.sim, state), target);
     const review = () => challengeReview(round, status());
     expect(s.sim.mode).toBe('peer-challenge');

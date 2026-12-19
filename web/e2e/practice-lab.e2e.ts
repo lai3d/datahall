@@ -190,6 +190,73 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 });
 
 for (const lang of ['en', 'zh']){
+  test(`route challenge keeps the direction hidden until both paths work in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=route-challenge`);
+    const sim = page.locator('#sim'), goal = page.locator('#simGoal'), mode = page.locator('#simMode');
+    const probe = page.locator('#simProbe button'), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const choice = page.locator('#simDiagnosis'), review = page.locator('#simReview');
+    const missing = zh ? '没有路由' : 'no route';
+    await expect(mode).toHaveValue('route-challenge');
+    const blind = await page.locator('.sim-exercise').innerText();
+    const inspect = async () => {
+      expect(new URL(page.url()).searchParams.get('lab')).toBe('route-challenge');
+      await expect(choice).toHaveValue('');
+      await expect(goal).toHaveAttribute('data-complete', 'false');
+      await expect(probe).toHaveCount(4);
+      await expect(sim.locator('#simReview, #simChecks, #simHints, #simFill, #simCaseId, #simCopyCase, [data-ok], .sim-link.bgp')).toHaveCount(0);
+      await expect(page.locator('#simTry')).not.toContainText('fabric.txt');
+      expect(await page.locator('.sim-exercise').innerText()).toBe(blind);
+      await input.fill('leaf draft');
+      await probe.first().click();
+      await expect(log).toContainText(/session-state +established/);
+      await probe.nth(1).click();
+      await expect(sim).toHaveAttribute('data-node', 'spine01');
+      await expect(log).toContainText('nv show vrf default router rib ipv4 route 10.255.1.1/32');
+      const forward = (await log.innerText()).includes('ResolvedViaIntf');
+      if (!forward) await expect(log).toContainText(missing + ' 10.255.1.1/32');
+      await input.fill('spine draft');
+      await probe.nth(2).click();
+      await expect(sim).toHaveAttribute('data-node', 'leaf01');
+      await expect(input).toHaveValue('leaf draft');
+      await expect(log).toContainText('nv show vrf default router rib ipv4 route 10.255.2.1/32');
+      await expect(log).toContainText(forward ? missing + ' 10.255.2.1/32' : 'ResolvedViaIntf');
+      await probe.last().click();
+      await expect(log).toContainText(forward ? 'Network is unreachable' : '100% packet loss');
+      return forward;
+    };
+    const first = await inspect();
+    await choice.selectOption('forward-route');
+    await page.locator('#simRestart').click();
+    for (const next of [false, true]){
+      if (next) await page.locator('#simNext').click();
+      const forward = await inspect();
+      expect(forward).toBe(next ? !first : first);
+      await choice.selectOption(forward !== next ? 'forward-route' : 'missing-route');
+      if (forward) await probe.nth(1).click();
+      await expect(input).toHaveValue(forward ? 'spine draft' : 'leaf draft');
+      await input.fill('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+      await input.press('Enter');
+      await expect(page.locator('#simPreviewSessions, #simReview, #simConnectivity')).toHaveCount(0);
+      await expect(goal).toHaveAttribute('data-complete', 'false');
+      await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+      await expect(goal).toHaveAttribute('data-complete', 'true');
+      await expect(page.locator('#simChecks button[data-ok=true]')).toHaveCount(4);
+      await expect(review).toContainText(next ? (zh ? '判断与原始故障不符' : 'differed from') : (zh ? '判断正确' : 'matched the fault'));
+      await expect(review).toContainText(forward ? 'Network is unreachable' : '100% packet loss');
+      await expect(review).toContainText('10.255.1.1/32');
+      await expect(review).toContainText('10.255.2.1/32');
+      await page.locator('#simChecks button').last().click();
+      await expect(log).toContainText('3 received');
+    }
+    await mode.selectOption('challenge');
+    await expect(page.locator('#simCaseId')).toBeVisible();
+    await mode.selectOption('route-challenge');
+    await expect(page.locator('#simCaseId')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('lab')).toBe('route-challenge');
+    expect(errors).toEqual([]);
+  });
+
   test(`Waiting for peer challenge hides both causes and reviews the original fault in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=peer-challenge`);

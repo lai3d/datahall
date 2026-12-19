@@ -13,10 +13,15 @@ export function stagedChanges({names, devices, pending}: Pick<Sim, 'names' | 'de
 
 // Keep the on-screen explanation and the copied debrief tied to the same verified repair.
 // Only the starter supplies a public case number. Build the text on demand from these fields alone.
-export function challengeReview({fault, target}: Challenge, checks: ReturnType<typeof checkRepair>, caseId?: string){
+export function challengeReview({mode, fault, target}: Challenge, checks: ReturnType<typeof checkRepair>, caseId?: string){
   if (!checks.complete) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
-  if (fault === 'missing-peer' || fault === 'missing-local-as') return {
+  if (mode === 'route-challenge') return {
+    cause: tr(fault === 'forward-route' ? 'simReviewForward' : 'simReviewReturn',
+      {leaf, spine, prefix: checks.prefix, spinePrefix: checks.spinePrefix}),
+    debrief: undefined,
+  };
+  if (mode === 'peer-challenge') return {
     cause: tr(fault === 'missing-peer' ? 'simReviewMissingPeer' : 'simReviewMissingAs',
       {leaf, spine, port: target.b.iface, spineAs: checks.spineAs}),
     debrief: undefined,
