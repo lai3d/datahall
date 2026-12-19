@@ -1,0 +1,74 @@
+// The per-switch fabric.txt is both the answer key and the vocabulary of the exercise.
+// Keep names and address assignments tied to the plan. AS numbers may be changed to practice mismatches.
+import type {Lab} from './lab-export.ts';
+import type {SimDevice} from './lab-sim.ts';
+
+export type LabMode = 'ready' | 'repair' | 'empty';
+
+export function repairLink(lab: Lab){
+  return lab.links.find(l => l.kind === 'trunk');
+}
+
+const peer = 'vrf default router bgp neighbor ';
+export function initialCommands(lab: Lab, node: string, mode: LabMode): string[]{
+  const reference = lab.commands[node] ?? [];
+  if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
+  const target = mode === 'repair' && repairLink(lab)?.a;
+  return target && target.node === node
+    ? reference.filter(line => !line.startsWith(`nv set ${peer}${target.iface} `)) : reference;
+}
+
+export function configDiff(applied: string[], pending: string[]): string[]{
+  const before = new Set(applied), after = new Set(pending);
+  return [...applied.filter(l => !after.has(l)).map(l => '- ' + l), ...pending.filter(l => !before.has(l)).map(l => '+ ' + l)];
+}
+
+const validAs = (s: string) => /^[1-9]\d{0,9}$/.test(s) && Number(s) < 4294967295;
+
+// Return a new candidate, or null for a command outside the modeled subset. A setting is replaced
+// by its full path, so editing swp1 never touches swp10. Replaying the reference is idempotent.
+export function editCommands(d: SimDevice, reference: string[], current: string[], unset: boolean, path: string): string[] | null{
+  const line = 'nv set ' + path;
+  const remove = (key: string) => current.filter(l => l !== key && !l.startsWith(key + ' '));
+  const change = (key: string) => unset ? remove(key) : current.includes(line) ? current : [...remove(key), line];
+  const port = /^interface (\S+)(?: ip address(?: (\S+))?)?$/.exec(path);
+  if (port){
+    const [, name, addr] = port;
+    if (name !== 'lo' && !d.ports.some(p => p.name === name)) return null;
+    const key = 'nv set interface ' + name;
+    if (line === key){
+      if (unset) return remove(key);
+      return current.some(l => l === key || l.startsWith(key + ' ')) ? current : [...current, key];
+    }
+    if (addr && !reference.includes(line)) return null;
+    if (unset) return current.map(l => l.startsWith(key + ' ip address ') ? key : l);
+    return addr ? change(key) : null;
+  }
+  const neighbor = /^vrf default router bgp neighbor (\S+)(?: remote-as(?: (\S+))?)?$/.exec(path);
+  if (neighbor){
+    const [, iface, asn] = neighbor, key = 'nv set ' + peer + iface;
+    if (!reference.includes(key + ' remote-as external')) return null;
+    if (asn && asn !== 'external' && !validAs(asn)) return null;
+    if (unset && asn && !current.includes(line)) return current;
+    return unset || asn ? change(key) : null;
+  }
+  const router = /^router bgp (autonomous-system|router-id)(?: (\S+))?$/.exec(path);
+  if (router){
+    const [, field, value] = router;
+    if (value && !(field === 'autonomous-system' ? validAs(value) : reference.includes(line))) return null;
+    if (unset && value && !current.includes(line)) return current;
+    return unset || value ? change('nv set router bgp ' + field) : null;
+  }
+  if (path === 'system hostname ' + d.name && !unset) return current;
+  if (path === 'vrf default router bgp address-family ipv4-unicast redistribute connected') return change(line);
+  return null;
+}
+
+// Offer the planned values even on a blank switch, where show-completion has no configured neighbors.
+export function editOptions(reference: string[], tokens: string[]): string[]{
+  const unset = tokens[0] === 'unset';
+  const paths = reference.map(line => line.split(' ').slice(2));
+  const matched = paths.filter(parts => !(unset && parts[0] === 'system') &&
+    tokens.slice(1).every((word, i) => parts[i] === word));
+  return [...new Set(matched.map(parts => parts[tokens.length - 1]).filter(Boolean))];
+}

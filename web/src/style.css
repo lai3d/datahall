@@ -402,7 +402,18 @@ dialog.sim[open]{display:flex;flex-direction:column}
 dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 .sim-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;padding:12px 18px 14px}
 .sim-map{min-width:0;overflow:auto}
-.sim-body.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}   /* a plane too wide for half the dialog: map above the terminal */
+.sim-exercise{padding:10px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px}
+.sim-exercise .row{align-items:center;gap:8px}
+.sim-exercise label{font-weight:600}
+.sim-exercise select{flex:1;min-width:0;font:inherit;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.sim-exercise p,.sim-exercise details{margin:6px 0 0}
+.sim-exercise summary{cursor:pointer;color:var(--net)}
+.sim-exercise code{display:block;margin-top:6px;overflow-wrap:anywhere}
+#simGoal[data-complete=true]{color:var(--ok);font-weight:600}
+.sim-pending{font-size:13px;overflow-wrap:anywhere;max-height:120px;overflow:auto;flex:none}
+.sim-pending .row{margin-top:5px}
+.sim-exercise button,.sim-pending button{font-size:13px;min-height:0;padding:5px 9px}
+.sim-body.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}   /* a plane too wide for half the dialog: map above the terminal */
 .sim-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .sim-scroll svg{display:block;margin:0 auto}
 .sim-link line{stroke:var(--muted);stroke-width:1.5}
@@ -421,7 +432,7 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 .sim-node.host.on rect{fill:var(--gpu)}
 .sim-node.on text{fill:var(--panel)}
 .sim-node:focus-visible rect{stroke:var(--ink);stroke-width:3}
-.sim-term{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+.sim-term{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .sim-term pre{flex:1;min-height:160px;margin:0;padding:10px 12px;overflow:auto;border-radius:8px;background:#11171D;color:#D6DEE5;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;tab-size:8}
 .sim-term pre .cmd{color:#8FD14F}
 .sim-term pre .note{color:#E5C07B;white-space:pre-wrap}

@@ -113,8 +113,8 @@ describe('commands', () => {
     expect(out('leaf01', 'nv sh int swp1 ip addr').out).toEqual(['-----------', '10.1.0.0/31']);
     expect(out('leaf01', 'sudo nv show interface lo ip address').out).toEqual(['-------------', '10.255.1.1/32', '127.0.0.1/8']);
     expect(out('leaf01', 'nv s')).toMatchObject({out: ['Error: Ambiguous Command:', '  show', '  set'], note: {key: 'ambiguous'}});
-    expect(out('leaf01', 'nv set interface swp9 ip address 10.0.0.1/31').note).toEqual({key: 'readOnly', arg: 'nv set interface swp9 ip address 10.0.0.1/31'});
-    expect(out('leaf01', 'nv config apply -y').note!.key).toBe('readOnly');
+    expect(out('leaf01', 'nv set interface swp9 ip address 10.0.0.1/31').note?.key).toBe('invalidEdit');
+    expect(out('leaf01', 'nv config apply -y').note!.key).toBe('noPending');
     expect(out('leaf01', 'nv show interface swp99').note).toEqual({key: 'noInterface', arg: 'swp99'});
     expect(out('leaf01', 'nv show vrf default router bgp neighbor swp1').note!.key).toBe('noNeighbor');
     expect(out('leaf01', 'nv show vrf default router rib ipv4 route 10.9.9.9/32').note!.key).toBe('noRoute');
@@ -135,11 +135,14 @@ describe('commands', () => {
   });
 
   it('answers every command its help lists', () => {
-    const fill = (h: string, host: boolean) => h.replace('<interface>', host ? 'eth1' : 'swp3').replace('<prefix>', '10.255.1.2/32').replace('<address or device>', 'leaf02');
+    const fill = (h: string, host: boolean) => h.replace('<setting>', 'interface swp3').replace('<interface>', host ? 'eth1' : 'swp3').replace('<prefix>', '10.255.1.2/32').replace('<address or device>', 'leaf02');
     for (const [node, list] of [['leaf01', HELP.switch], ['r03c01n1', HELP.host]] as const) for (const h of list){
       const r = out(node, fill(h, node !== 'leaf01'));
-      expect(r.note, h).toBeUndefined();
-      if (h !== 'clear') expect(r.out.length, h).toBeGreaterThan(0);
+      if (h.startsWith('nv set ') || h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('unchanged');
+      else if (h.startsWith('nv unset ')) expect(r.note?.key, h).toBe('staged');
+      else if (h === 'nv config diff' || h === 'nv config apply') expect(r.note?.key, h).toBe('noPending');
+      else expect(r.note, h).toBeUndefined();
+      if (h !== 'clear' && !r.note) expect(r.out.length, h).toBeGreaterThan(0);
     }
     expect(out('leaf01', 'help')).toMatchObject({note: {key: 'help'}, out: HELP.switch.map(h => `  ${h}`)});
   });
@@ -167,5 +170,111 @@ describe('commands', () => {
 
   it('uses each system’s prompt', () => {
     expect([prompt(sim.devices.leaf01!), prompt(sim.devices.r03c01n1!)]).toEqual(['cumulus@leaf01:mgmt:~$', 'ubuntu@r03c01n1:~$']);
+  });
+});
+
+describe('switch configuration practice', () => {
+  const neighbor = 'vrf default router bgp neighbor swp3';
+  const restore = `nv set ${neighbor} remote-as external`;
+  const patch = 'nv config patch /home/cumulus/datahall/fabric.txt';
+  const session = (mode: 'empty' | 'repair' | 'ready' = 'ready', design = L) => {
+    let current = buildSim(design, mode);
+    return {
+      get sim(){ return current; },
+      get net(){ return solve(current, START); },
+      send(cmd: string, node = 'leaf01'){
+        const r = run(current, solve(current, START), node, cmd, 800);
+        current = r.next ?? current;
+        return r;
+      },
+    };
+  };
+
+  it('repairs the missing neighbor only on apply, retaining the answer key and independent link state', () => {
+    const s = session('repair'), original = JSON.stringify(L);
+    const before = s.sim.devices;
+    expect(s.send('ping spine01').out.join(' ')).toContain('Network is unreachable');
+    expect(s.send('ping leaf02').out.join(' ')).toContain('3 received');
+    expect(s.net.sessions.spine01[0].reason).toBe('Waiting for peer');
+    expect(s.send(restore).note?.key).toBe('staged');
+    expect(s.send('nv config diff').out).toEqual(['+ ' + restore]);
+    expect(s.send('nv config show -o commands').out).not.toContain(restore);
+    expect(s.send('nv config show --pending -o commands').out).toContain(restore);
+    expect(s.send('cat datahall/fabric.txt').out).toContain(restore);
+    expect(s.sim.devices).toBe(before);
+    expect(s.send('nv config apply -y').note?.key).toBe('applied');
+    expect(s.net.sessions.leaf01[0]).toMatchObject({up: true, since: 800});
+    expect(s.send('ping spine01').out.join(' ')).toContain('3 received');
+    expect(solve(s.sim, cut(['leaf01', 'spine01'])).sessions.leaf01[0].up).toBe(false);
+    expect(s.send('nv config diff').note?.key).toBe('noPending');
+    expect(JSON.stringify(L)).toBe(original);
+  });
+
+  it('keeps candidates separate, cancels inverse edits and replaces AS settings', () => {
+    const s = session();
+    s.send(`nv unset ${neighbor}`);
+    s.send('nv unset router bgp autonomous-system', 'spine02');
+    s.send('nv config apply', 'spine02');
+    expect(s.sim.devices.spine02.asn).toBeUndefined();
+    expect(s.sim.devices.leaf01.neighbors.swp3).toBe('external');
+    expect(s.send('nv config diff').out).toEqual(['- ' + restore]);
+    expect(s.send(restore).note?.key).toBe('noPending');
+    s.send(`nv set ${neighbor} remote-as 65201`);
+    s.send('nv config apply');
+    expect(s.net.sessions.leaf01[0].reason).toBe('Bad peer AS');
+    expect(s.send('ping leaf02').out.join(' ')).toContain('Network is unreachable');
+    s.send(`nv set ${neighbor} remote-as 65200`);
+    s.send('nv config apply');
+    expect(s.net.sessions.leaf01[0].up).toBe(true);
+    expect(s.sim.devices.leaf01.commands.filter(l => l.includes(neighbor))).toHaveLength(1);
+  });
+
+  it('rebuilds an empty fabric from commands or staged reference files', () => {
+    const s = session('empty');
+    expect(s.net.sessions.leaf01).toEqual([]);
+    expect(s.send('nv config show').out.join('\n')).not.toMatch(/undefined|neighbor|redistribute/);
+    expect(s.send('nv show router bgp').out.join('\n')).toContain('disabled');
+    expect(s.send('nv config show -o commands').out).toEqual(['nv set system hostname leaf01']);
+    expect(complete(s.sim, s.net, 'leaf01', 'nv set vrf default router bgp neighbor swp').options).toEqual(['swp3', 'swp4']);
+    for (const [name, commands] of Object.entries(L.commands)){
+      if (name === 'leaf01') for (const cmd of commands) s.send(cmd, name);
+      else s.send(patch, name);
+      expect(s.sim.pending[name]).toEqual(commands);
+      s.send('nv config apply', name);
+      expect(s.sim.devices[name].commands).toEqual(commands);
+    }
+    expect(s.net.rib.leaf01.map(r => r.prefix)).toEqual(solve(sim, START).rib.leaf01.map(r => r.prefix));
+    expect(s.send('ping leaf02').out.join(' ')).toContain('3 received');
+    expect(s.send('ping r03c02n1', 'r03c01n1').out.join(' ')).toContain('3 received');
+  });
+
+  it('removes interfaces and connected redistribution, and restores both on patch', () => {
+    const s = session();
+    s.send('nv unset interface swp1');
+    s.send('nv unset vrf default router bgp address-family ipv4-unicast redistribute connected');
+    s.send('nv config apply');
+    expect(s.net.portUp.leaf01.swp1).toBe(false);
+    expect(s.net.owner.has('10.1.0.0')).toBe(false);
+    expect(s.net.rib.leaf02.some(r => r.prefix === '10.255.1.1/32')).toBe(false);
+    expect(s.send('nv config show').out.join('\n')).not.toContain('redistribute');
+    s.send(patch);
+    s.send('nv config apply');
+    expect(s.net.portUp.leaf01.swp1).toBe(true);
+    expect(s.net.rib.leaf02.some(r => r.prefix === '10.255.1.1/32')).toBe(true);
+  });
+
+  it('rejects edits outside the plan and never treats input as a shell command', () => {
+    const s = session('repair');
+    s.send(restore);
+    const staged = s.sim;
+    for (const cmd of ['nv set interface __proto__', 'nv set interface swp99', 'nv unset interface eth0',
+      'nv set interface swp1 ip address 10.1.0.1/31', 'nv set router bgp autonomous-system 0',
+      `nv set ${neighbor} remote-as 4294967296`, 'nv set vrf default router bgp neighbor swp1 remote-as external',
+      'nv config patch /etc/netplan/60-datahall.yaml', 'nv config apply -x', 'nv config apply; echo x']){
+      expect(['invalidEdit', 'unsupported']).toContain(s.send(cmd).note?.key);
+      expect(s.sim).toBe(staged);
+    }
+    expect(s.send(restore, 'r03c01n1').out).toEqual(['nv: command not found']);
+    expect(s.sim).toBe(staged);
   });
 });

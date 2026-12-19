@@ -4,7 +4,7 @@ import {openApp, openMode} from './helpers.ts';
 
 const HALL = '#layout=4,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,cdu:8.5,rpp:9.5,@f:1_rail_sx';
 
-test('practice lab: read-only commands answer from the fabric, and a cut link shows in the neighbors', async ({page}) => {
+test('practice lab: inspection commands answer from the fabric, and a cut link shows in the neighbors', async ({page}) => {
   const errors = await openApp(page, `/?lang=en${HALL}`);
   await openMode(page, 'design');
   await expect(page.locator('#sim')).toHaveCount(0);
@@ -31,7 +31,7 @@ test('practice lab: read-only commands answer from the fabric, and a cut link sh
   await expect(input).toHaveValue('nv show vrf default router bgp neighbor');
   await input.fill('nv set interface swp9');
   await input.press('Enter');
-  await expect(log).toContainText('the configuration is read-only here');
+  await expect(log).toContainText('use the ports, addresses and command forms');
   await page.locator('#simTry button', {hasText: 'ping leaf02'}).click();
   await expect(log).toContainText('3 packets transmitted, 3 received, 0% packet loss');
 
@@ -111,5 +111,74 @@ test('practice lab opens from the header and from ?lab without a Spectrum-X hall
   expect(new URL(page.url()).search).toBe('?lang=en');
   expect(new URL(page.url()).hash).toBe(hash);
   expect(hash).toContain('gb200:4.3');
+  expect(errors).toEqual([]);
+});
+
+test('practice lab repairs a neighbor after apply, verifies the link and restarts cleanly', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh&lab');
+  const input = page.locator('#simInput'), log = page.locator('#simOut'), goal = page.locator('#simGoal');
+  const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+  await page.locator('#simMode').selectOption('repair');
+  await expect(page.locator('#sim')).toHaveAttribute('data-sessions', '14');
+  await expect(goal).toContainText('缺少 BGP 邻居');
+  await page.locator('#sim details summary').click();
+  const answer = await page.locator('#sim details code').innerText();
+  await send(answer);
+  await expect(page.locator('#simPending')).toContainText('leaf01');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await send('nv config diff');
+  await expect(log).toContainText('+ ' + answer);
+  await page.locator('[data-sim-node="spine01"]').click();
+  await expect(page.locator('#simDiscard')).toHaveCount(0);
+  await send('nv config apply');
+  await expect(log).toContainText('spine01 没有待应用的改动');
+  await page.locator('[data-sim-node="leaf01"]').click();
+  await page.locator('#simDiscard').click();
+  await expect(page.locator('#simDiscard')).toHaveCount(0);
+  await send(answer);
+  await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+  await expect(goal).toContainText('修复成功');
+  await expect(page.locator('#sim')).toHaveAttribute('data-sessions', '16');
+  await send('ping spine01');
+  await expect(log).toContainText('3 received');
+  await page.locator('[data-link="leaf01:swp3"]').press('Enter');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await expect(goal).toContainText('BGP 会话未建立');
+  await page.locator('#simReconnect').click();
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  await send('nv unset vrf default router bgp address-family ipv4-unicast redistribute connected');
+  await send('nv config apply');
+  await expect(goal).toContainText('ping 检查失败');
+  await page.locator('#simRestart').click();
+  await expect(page.locator('#sim')).toHaveAttribute('data-sessions', '14');
+  await expect(log).not.toContainText('3 received');
+  expect(errors).toEqual([]);
+});
+
+test('practice lab builds a session on blank switches and keeps the hall unchanged', async ({page}) => {
+  const errors = await openApp(page, `/?lang=en${HALL}`);
+  await openMode(page, 'design');
+  await page.locator('#simOpen').click();
+  await page.locator('#simMode').selectOption('empty');
+  await expect(page.locator('#simGoal')).toContainText('0/8 BGP sessions');
+  const stage = page.locator('#simTry button', {hasText: 'nv config patch'});
+  const apply = page.locator('.sim-pending button', {hasText: 'nv config apply'});
+  await stage.click();
+  await apply.click();
+  await page.locator('[data-sim-node="spine01"]').click();
+  await stage.click();
+  await expect(page.locator('#simGoal')).toContainText('0/8 BGP sessions');
+  await apply.click();
+  await expect(page.locator('#simGoal')).toContainText('1/8 BGP sessions');
+  const input = page.locator('#simInput');
+  await input.fill('nv unset vrf default router bgp neighbor swp1');
+  await input.press('Enter');
+  await apply.click();
+  await expect(page.locator('#simGoal')).toContainText('0/8 BGP sessions');
+  await page.locator('#simClose').click();
+  await page.locator('#simOpen').click();
+  await expect(page.locator('#sim')).toHaveAttribute('data-sessions', '16');
+  await expect(page.locator('#simMode')).toHaveValue('ready');
+  expect(page.url()).toContain('@f:1_rail_sx');
   expect(errors).toEqual([]);
 });

@@ -1,10 +1,11 @@
-// In-browser practice lab: a small model of the lab `buildLab` describes, enough to answer read-only NVUE and
+// In-browser practice lab: a small model of the lab `buildLab` describes, with a subset of NVUE and
 // Linux commands. Pure functions, no DOM dependency.
 // It is a teaching approximation and not Cumulus Linux: the state of every interface, BGP session and route is
 // derived from each switch's configuration (the `nv set` commands of lab-export.ts) and from which links are
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
+import {configDiff, editCommands, editOptions, initialCommands, type LabMode} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
@@ -26,14 +27,14 @@ export interface SimDevice {
   ports: SimPort[];                         // cabled ports in port order
   addresses: Record<string, string[]>;      // interface → addresses with prefix length
   configured: Set<string>;                  // switch ports the configuration brings up; host ports are always up
-  asn?: number; routerId?: string;
+  asn?: number; routerId?: string; changedAt?: number;
   neighbors: Record<string, 'external' | number>;   // BGP unnumbered neighbors by interface
   redistributeConnected: boolean;
   statics: {to: string; via: string; iface: string; metric: number}[];   // hosts
   commands: string[];                       // the applied nv set commands
   mgmt: string;                             // eth0 address
 }
-export interface Sim {lab: Lab; devices: Record<string, SimDevice>; names: string[]; version: string}
+export interface Sim {lab: Lab; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
 // Which links are disconnected and when each last changed (seconds on the lab clock); boot is 0
 export interface SimState {links: Record<number, {down: boolean; at: number}>}
 export const START: SimState = {links: {}};
@@ -54,7 +55,15 @@ function apply(d: SimDevice, line: string): void{
   d.commands.push(line.trim());
 }
 
-export function buildSim(lab: Lab): Sim{
+// Rebuild derived fields from a complete candidate so removed addresses, neighbors and routes cannot linger.
+function configuredDevice(d: SimDevice, commands: string[], changedAt: number): SimDevice{
+  const device: SimDevice = {...d, addresses: {}, configured: new Set(), neighbors: {}, redistributeConnected: false,
+    asn: undefined, routerId: undefined, commands: [], changedAt};
+  for (const line of commands) apply(device, line);
+  return device;
+}
+
+export function buildSim(lab: Lab, mode: LabMode = 'ready'): Sim{
   const devices: Record<string, SimDevice> = {};
   lab.nodes.forEach((n, index) => {
     devices[n.name] = {name: n.name, role: n.role, index, ports: [], addresses: {}, configured: new Set(), neighbors: {},
@@ -75,9 +84,9 @@ export function buildSim(lab: Lab): Sim{
   });
   for (const d of Object.values(devices)){
     d.ports.sort((a, b) => +/\d+$/.exec(a.name)![0] - +/\d+$/.exec(b.name)![0]);
-    for (const line of lab.commands[d.name] ?? []) apply(d, line);
+    if (d.role !== 'host') devices[d.name] = configuredDevice(d, initialCommands(lab, d.name, mode), 0);
   }
-  return {lab, devices, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  return {lab, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -98,7 +107,7 @@ export interface Net {
 const adminUp = (d: SimDevice, iface: string) => d.role === 'host' || d.configured.has(iface);
 const byPrefix = (a: string, b: string) => { const x = cidr(a), y = cidr(b); return x.net - y.net || x.len - y.len; };
 
-export function solve(sim: Sim, state: SimState): Net{
+export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
   const devs = Object.values(sim.devices), switches = devs.filter(d => d.role !== 'host');
   const linkUp = sim.lab.links.map((l, i) => !state.links[i]?.down && adminUp(sim.devices[l.a.node]!, l.a.iface) && adminUp(sim.devices[l.b.node]!, l.b.iface));
   const portUp: Net['portUp'] = {}, since: Net['since'] = {}, owner: Net['owner'] = new Map();
@@ -122,7 +131,7 @@ export function solve(sim: Sim, state: SimState): Net{
         : theirs === undefined || peer.asn === undefined ? 'Waiting for peer'
           : !accepts(mine, d.asn, peer.asn) || !accepts(theirs, peer.asn, d.asn) ? 'Bad peer AS' : '';
       return {iface: p.name, peer: peer.name, peerAs: peer.asn ?? null, peerId: peer.routerId ?? null, up: !reason,
-        since: since[d.name]![p.name]!, reason, sent: 0, received: 0};
+        since: Math.max(since[d.name]![p.name]!, d.changedAt ?? 0, peer.changedAt ?? 0), reason, sent: 0, received: 0};
     });
   }
 
@@ -158,7 +167,7 @@ export function solve(sim: Sim, state: SimState): Net{
     best = next;
   }
 
-  const changedAt = Math.max(0, ...Object.values(state.links).map(l => l.at));
+  const changedAt = Math.max(0, ...switches.map(d => d.changedAt ?? 0), ...Object.values(state.links).map(l => l.at));
   const bgp: Net['bgp'] = {}, rib: Net['rib'] = {};
   for (const d of devs){
     let nhg = 20;
@@ -238,8 +247,8 @@ function table(head: string[], rows: string[][]): string[]{
 const tree = (rows: [string, string?, string?][]): string[] => table(['', 'operational', 'applied'], rows.map(r => [r[0], r[1] ?? '', r[2] ?? '']));
 const clock = (s: number): string => { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
 
-export type NoteKey = 'unsupported' | 'readOnly' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'help';
-export interface Result {out: string[]; note?: {key: NoteKey; arg: string}; clear?: boolean}
+export type NoteKey = 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'help';
+export interface Result {out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean}
 interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
 const text = (out: string[]): Result => ({out});
@@ -341,7 +350,8 @@ function showRibRoute({net, d}: Ctx, [prefix]: string[]): Result{
       i ? ['', '', '', '', '', '', h.via ?? '', h.iface, '1', 'iA'] : ['1', r.proto, '254', String(r.nhg), String(r.distance), String(r.metric), h.via ?? '', h.iface, '1', 'iA']))]);
 }
 function showRouterBgp({d}: Ctx): Result{
-  return text(tree([['state', 'enabled', 'enabled'], ['autonomous-system', String(d.asn ?? ''), String(d.asn ?? '')], ['router-id', d.routerId ?? '', d.routerId ?? ''],
+  const state = d.asn ? 'enabled' : 'disabled';
+  return text(tree([['state', state, state], ['autonomous-system', String(d.asn ?? ''), String(d.asn ?? '')], ['router-id', d.routerId ?? '', d.routerId ?? ''],
     ['policy-update-timer', '5', '5'], ['graceful-shutdown', 'disabled', 'disabled'], ['wait-for-install', 'disabled', 'disabled'],
     ['graceful-restart'], ['  mode', 'helper-only', 'helper-only'], ['  restart-time', '120', '120'], ['  path-selection-deferral-time', '120', '120'], ['  stale-routes-time', '360', '360']]));
 }
@@ -356,9 +366,14 @@ function configYaml({sim, d}: Ctx): string[]{
     if (d.addresses[name]) out.push('        ip:', '          address:', ...d.addresses[name]!.map(a => `            ${a}: {}`));
     out.push(`        type: ${name === 'lo' ? 'loopback' : 'swp'}`);
   }
-  out.push('    router:', '      bgp:', `        autonomous-system: ${d.asn}`, `        router-id: ${d.routerId}`, '    system:', `      hostname: ${d.name}`,
-    '    vrf:', '      default:', '        router:', '          bgp:', '            address-family:', '              ipv4-unicast:', '                redistribute:', '                  connected: {}',
-    '            neighbor:', ...Object.entries(d.neighbors).flatMap(([n, as]) => [`              ${n}:`, `                remote-as: ${as}`, '                type: unnumbered']));
+  if (d.asn || d.routerId) out.push('    router:', '      bgp:');
+  if (d.asn) out.push(`        autonomous-system: ${d.asn}`);
+  if (d.routerId) out.push(`        router-id: ${d.routerId}`);
+  out.push('    system:', `      hostname: ${d.name}`);
+  const neighbors = Object.entries(d.neighbors);
+  if (neighbors.length || d.redistributeConnected) out.push('    vrf:', '      default:', '        router:', '          bgp:');
+  if (d.redistributeConnected) out.push('            address-family:', '              ipv4-unicast:', '                redistribute:', '                  connected: {}');
+  if (neighbors.length) out.push('            neighbor:', ...neighbors.flatMap(([n, as]) => [`              ${n}:`, `                remote-as: ${as}`, '                type: unnumbered']));
   return out;
 }
 
@@ -388,7 +403,7 @@ function ipCommand(c: Ctx, args: string[]): Result{
 function resolve(sim: Sim, s: string): string | null{
   if (isIp(s)) return s;
   const d = Object.hasOwn(sim.devices, s) ? sim.devices[s] : undefined;
-  const a = d && (d.addresses.lo?.[0] ?? Object.values(d.addresses)[0]?.[0]);
+  const a = d && (d.role === 'host' ? Object.values(d.addresses)[0]?.[0] : d.addresses.lo?.[0]);
   return a ? bare(a) : null;
 }
 function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result{
@@ -427,8 +442,7 @@ function catCommand({sim, d}: Ctx, [file]: string[]): Result{
 
 // ---- command grammar ----
 type ArgKind = 'iface' | 'neighbor' | 'bgpPrefix' | 'ribPrefix';
-interface G {kw?: Record<string, G>; arg?: {kind: ArgKind; next: G}; run?: (c: Ctx, args: string[]) => Result; readOnly?: true}
-const RO: G = {readOnly: true};
+interface G {kw?: Record<string, G>; arg?: {kind: ArgKind; next: G}; run?: (c: Ctx, args: string[]) => Result}
 const NV: G = {kw: {
   show: {kw: {
     interface: {run: showInterfaces, arg: {kind: 'iface', next: {run: showInterface, kw: {link: {run: showLink}, ip: {kw: {address: {run: showAddress}}}}}}},
@@ -442,8 +456,8 @@ const NV: G = {kw: {
     router: {kw: {bgp: {run: showRouterBgp}}},
     system: {run: showSystem},
   }},
-  config: {kw: {show: {run: c => text(configYaml(c))}, apply: RO, save: RO, patch: RO, replace: RO, detach: RO, diff: RO, history: RO}},
-  set: RO, unset: RO, action: RO,
+  config: {kw: {show: {run: c => text(configYaml(c))}, apply: {}, patch: {}, diff: {}}},
+  set: {}, unset: {},
 }};
 function values(kind: ArgKind, {net, d}: Ctx): string[]{
   return kind === 'iface' ? ifaceNames(d) : kind === 'neighbor' ? net.sessions[d.name]!.map(s => s.iface)
@@ -456,20 +470,49 @@ function step(g: G, token: string): G | 'ambiguous' | null{
   const hits = Object.keys(g.kw).filter(k => k.startsWith(token));
   return hits.length === 1 ? g.kw[hits[0]!]! : hits.length > 1 ? 'ambiguous' : null;
 }
+function configure({sim, d, now}: Ctx, tokens: string[]): Result | undefined{
+  const [verb, ...rest] = tokens;
+  const pending = sim.pending[d.name], current = pending ?? d.commands;
+  const reference = sim.lab.commands[d.name];
+  const command = tokens.join(' ');
+  if (verb === 'set' || verb === 'unset' || command === `config patch ${LAB_DIR}/fabric.txt`){
+    // The only patch source is the immutable, generated answer key. No shell or filesystem access.
+    let candidate: string[] | null = current;
+    const paths = verb === 'config' ? reference.map(line => line.slice('nv set '.length)) : [rest.join(' ')];
+    for (const path of paths){
+      candidate = editCommands(d, reference, candidate, verb === 'unset', path);
+      if (!candidate) return note('invalidEdit', path);
+    }
+    if (!configDiff(current, candidate).length) return note('unchanged', d.name);
+    const next = {...sim, pending: {...sim.pending}};
+    if (configDiff(d.commands, candidate).length) next.pending[d.name] = candidate;
+    else delete next.pending[d.name];
+    return {...note(next.pending[d.name] ? 'staged' : 'noPending', d.name), next};
+  }
+  if (command === 'config diff') return pending ? text(configDiff(d.commands, pending)) : note('noPending', d.name);
+  if (command === 'config show --pending -o commands') return text(current);
+  if (command === 'config apply' || command === 'config apply -y'){
+    if (!pending) return note('noPending', d.name);
+    const next = {...sim, pending: {...sim.pending}, devices: {...sim.devices, [d.name]: configuredDevice(d, pending, now)}};
+    delete next.pending[d.name];
+    return {...note('applied', d.name), next};
+  }
+}
+
 function nv(c: Ctx, tokens: string[]): Result{
+  const edit = configure(c, tokens);
+  if (edit) return edit;
   const commands = tokens.includes('commands') && tokens.some(t => t === '-o' || t === '--output');
   const words = tokens.filter((t, i) => !t.startsWith('-') && !(tokens[i - 1] === '-o' || tokens[i - 1] === '--output'));
   let g = NV;
   const args: string[] = [];
   for (const t of words){
-    if (g.readOnly) break;
     const next = step(g, t);
     if (next === 'ambiguous') return {out: ['Error: Ambiguous Command:', ...Object.keys(g.kw!).filter(k => k.startsWith(t)).map(k => `  ${k}`)], note: {key: 'ambiguous', arg: t}};
     if (next) g = next;
     else if (g.arg){ args.push(t); g = g.arg.next; }
     else return note('unsupported', ['nv', ...tokens].join(' '));
   }
-  if (g.readOnly) return note('readOnly', ['nv', ...words].join(' '));
   if (tokens.some(t => t.startsWith('-')) && !commands) return note('unsupported', ['nv', ...tokens].join(' '));
   if (commands) return g === NV.kw!.config!.kw!.show ? text(c.d.commands) : note('unsupported', ['nv', ...tokens].join(' '));
   if (!g.run) return {out: [...Object.keys(g.kw ?? {}), ...(g.arg ? [`<${g.arg.kind === 'iface' ? 'interface' : g.arg.kind === 'neighbor' ? 'neighbor' : 'prefix'}>`] : [])].map(k => `  ${k}`), note: {key: 'incomplete', arg: ['nv', ...words].join(' ')}};
@@ -481,7 +524,9 @@ export const HELP: Record<'switch' | 'host', string[]> = {
     'nv show vrf default router bgp neighbor', 'nv show vrf default router bgp neighbor <interface>',
     'nv show vrf default router bgp address-family ipv4-unicast route', 'nv show vrf default router bgp address-family ipv4-unicast route <prefix>',
     'nv show vrf default router rib ipv4 route', 'nv show vrf default router rib ipv4 route <prefix>', 'nv show router bgp', 'nv show system',
-    'nv config show', 'nv config show -o commands', `cat ${LAB_DIR}/fabric.txt`, `cat ${LAB_DIR}/roce-practice.txt`,
+    'nv config show', 'nv config show -o commands', 'nv config show --pending -o commands',
+    'nv set <setting>', 'nv unset <setting>', 'nv config diff', 'nv config apply', `nv config patch ${LAB_DIR}/fabric.txt`,
+    `cat ${LAB_DIR}/fabric.txt`, `cat ${LAB_DIR}/roce-practice.txt`,
     'ip addr', 'ip -br addr', 'ip route', 'ping <address or device>', 'traceroute <address or device>', 'hostname', 'clear'],
   host: ['ip addr', 'ip -br addr', 'ip route', 'ping <address or device>', 'ping -I <interface> <address or device>', 'traceroute <address or device>',
     'cat /etc/netplan/60-datahall.yaml', 'hostname', 'clear'],
@@ -514,6 +559,9 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
   const tokens = line.trimStart().split(/\s+/), last = tokens.pop() ?? '', c: Ctx = {sim, net, d, now: 0};
   let options: string[] = [];
   if (!tokens.length) options = [...SHELL, ...(d.role === 'host' ? [] : ['nv'])];
+  else if (tokens[0] === 'nv' && d.role !== 'host' && (tokens[1] === 'set' || tokens[1] === 'unset'))
+    options = editOptions(sim.lab.commands[node], tokens.slice(1));
+  else if (tokens.join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`];
   else if (tokens[0] === 'nv' && d.role !== 'host'){
     let g: G | null = NV;
     for (const t of tokens.slice(1)){
