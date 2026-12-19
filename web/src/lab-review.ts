@@ -68,6 +68,15 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
     inspect, explain: tr('simHintReadAs', {leaf, spine}),
     probes: [target.a, target.b].map(neighborProbe),
   };
-  if (!returnRoute) return {inspect, explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix})};
+  if (!session.up) return {inspect, explain: tr('simIdle', {leaf, spine})};
+  if (!returnRoute) return {
+    inspect,
+    explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix}),
+    probes: [
+      {node: leaf, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: leaf})},
+      {node: leaf, command: `nv show vrf default router bgp address-family ipv4-unicast route ${prefix}`,
+        label: tr('simInspectBgpPrefix', {name: leaf, prefix})},
+    ],
+  };
   return {inspect, explain: tr('simHintReadPing', {leaf, spine})};
 }

@@ -47,6 +47,8 @@ To try `Interface down`, open [case 15](https://datahall.qfc.network/?lang=en&la
 
 To reproduce `Waiting for peer` in [case 15](https://datahall.qfc.network/?lang=en&lab=case-v1-15), select `spine02`, run `nv unset vrf default router bgp neighbor swp2` and then `nv config apply`. Inspect the leaf neighbor, then open **Show hint** → **How to read the output** → **Check neighbor on spine02 swp2**. The spine reports no configured neighbor. To compare, restart the case and remove the local AS on `spine02` with `nv unset router bgp autonomous-system` and `nv config apply`. The same check now shows `session-state idle` and `last-reset-reason No local AS`. Restart to return to the original fault.
 
+In [case 02](https://datahall.qfc.network/?lang=en&lab=case-v1-02), BGP is established but the spine has no return route. Open **Show hint** → **How to read the output** and run both checks on `leaf01`. Look for `10.255.1.1/32` on the loopback, then look up that exact prefix in the local BGP table. If the loopback shows only `127.0.0.1/8`, the planned address is missing. If the planned address is present but BGP has no route for it, check connected route redistribution. A nonzero `sent-prefixes` count alone cannot tell you whether the leaf advertised this prefix.
+
 To work on the same problem, open [case 18](https://datahall.qfc.network/?lang=en&lab=case-v1-18) or choose **Copy case link** in any of the 24 starter challenges. If the browser blocks copying, select the link shown below the button. The link contains only the language and case number. Even after a repair, it opens the original fault without your commands, edits, disconnected links or hall layout. Custom planes keep their challenges local.
 
 After you solve a starter challenge, choose **Copy debrief** to share the original cause, the BGP session and return route checks, the ping result, the local AS check and the case link. The lab generates the text in the current UI language when you click. It omits commands, terminal history and personal hall details. If copying is blocked, click the text box to select the full debrief. Use **Copy case link** alone to let someone solve the case without seeing the answer.
@@ -135,6 +137,8 @@ The first command after `cd` checks both committed files. The second compares a 
 要体验 `Interface down`，打开[第 15 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-15)，点击 `leaf02` 与 `spine02` 之间的连线将其断开。依次展开「查看提示」「如何解读输出」，分别点击两个接口检查按钮，在对应设备运行 `nv show interface <端口> link`。断线时两端都显示 `admin-status up` 和 `oper-status down`。如果某一端显示 `admin-status down`，说明该端口未启用。再次点击连线即可恢复连接，继续排查原来的故障。
 
 要复现 `Waiting for peer`，在[第 15 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-15)中选择 `spine02`，依次执行 `nv unset vrf default router bgp neighbor swp2` 和 `nv config apply`。先查看叶交换机的 BGP 邻居，再点「查看提示」→「如何解读输出」→「查看 spine02 swp2 的邻居」。脊交换机会提示没有配置 BGP 邻居。重新开始本题后，在 `spine02` 上改用 `nv unset router bgp autonomous-system` 和 `nv config apply` 删除本地 AS 号。再次检查对端，可看到 `session-state idle` 和 `last-reset-reason No local AS`。重新开始即可恢复原题。
+
+[第 02 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-02)中，BGP 会话已建立，但脊交换机没有回程路由。依次展开「查看提示」「如何解读输出」，在 `leaf01` 上运行两项检查。先在环回接口上找 `10.255.1.1/32`，再查本机 BGP 表中是否有该前缀。如果环回接口上只有 `127.0.0.1/8`，说明缺少规划的地址。如果规划地址存在但 BGP 表里没有该前缀，请检查直连路由重分发。即使 `sent-prefixes` 大于零，也要核对具体前缀。
 
 想和别人练同一道题，可以直接打开[第 18 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-18)，也可以在双柜 GB300 示例的 24 道挑战中点击「复制本题链接」。如果浏览器阻止复制，点击按钮下方的链接框即可全选，手动复制。链接只带语言和题号。即使已经修好，打开时仍从原始故障开始，不带命令、配置改动、断链状态或机房布局。自定义网络的挑战仅供本地练习。
 

@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (trace a missing return route)
+## Now (check the forward path when ping still fails)
 
-When BGP is established but the spine lacks a return route, offer two checks under **How to read the output** in challenges. Inspect the leaf loopback address and look up the planned /32 prefix in the leaf’s BGP table. Help learners distinguish a missing address from a connected route that was never advertised. Preserve drafts and staged edits.
+When BGP is established and the return route is present but ping fails, offer two checks under **How to read the output** in challenges. Look up the route to the planned spine loopback on the leaf, then inspect the actual loopback address on the spine. Preserve drafts and staged edits.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ When BGP is established but the spine lacks a return route, offer two checks und
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Trace a missing return route](../samples/dsx-air/#practice-without-an-account). When the session is established but the spine lacks a return route, compare the leaf loopback address with the planned /32 in the local BGP table to distinguish a missing address from an unadvertised route (2026-12-19).
 - ✅ [Inspect a BGP session waiting for its peer](../samples/dsx-air/#practice-without-an-account). For `Waiting for peer`, check the matching spine port to distinguish a missing neighbor from a configured but idle session. Local AS checks remain available if the spine has no AS number (2026-12-19).
 - ✅ [Inspect both BGP neighbors](../samples/dsx-air/#practice-without-an-account). For `Bad peer AS`, open **How to read the output** to check each endpoint’s port and compare observed and expected remote AS numbers. The first hint stays generic (2026-12-19).
 - ✅ [Inspect both ends of a down link](../samples/dsx-air/#practice-without-an-account). For `Interface down`, open **How to read the output** and check each port. Compare `admin-status` and `oper-status` to distinguish a disabled port from a disconnected cable (2026-12-19).
