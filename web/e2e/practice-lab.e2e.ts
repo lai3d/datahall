@@ -195,6 +195,96 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 });
 
 for (const lang of ['en', 'zh']){
+  test(`mixed practice verifies all four faults and keeps first diagnoses in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=mixed`);
+    const mode = page.locator('#simMode'), next = page.locator('#simNext'), progress = page.locator('#simMixedProgress strong');
+    const results = page.locator('#simMixedResults'), guesses = page.locator('#simMixedDiagnosis button');
+    const probe = page.locator('#simProbe button'), log = page.locator('#simOut'), input = page.locator('#simInput');
+    const faults: string[] = [], predictions: string[] = [];
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    for (let i = 0; i < 4; i++){
+      await expect(mode).toHaveValue('mixed');
+      expect(new URL(page.url()).searchParams.get('lab')).toBe('mixed');
+      await expect(progress).toContainText(`${i + 1}/4`);
+      await expect(progress).toContainText(`${i}/4`);
+      await expect(next).toBeDisabled();
+      await expect(page.locator('#simMixedResults, #simReview, #simCaseId, #simChecks, #simConnectivity, .sim-link.bgp')).toHaveCount(0);
+      await expect(guesses).toHaveCount(2);
+      const peer = (await page.locator('#simGoal').innerText()).includes('Waiting for peer');
+      const inspect = async () => {
+        if (peer){
+          await probe.nth(2).click();
+          return (await log.innerText()).includes('No local AS') ? 'missing-local-as' : 'missing-peer';
+        }
+        await probe.last().click();
+        return (await log.innerText()).includes('Network is unreachable') ? 'forward-route' : 'missing-route';
+      };
+      const fault = await inspect();
+      const correct = page.locator(`#simMixedDiagnosis button[value="${fault}"]`);
+      faults.push(await correct.innerText());
+      if (i === 1) predictions.push('—');
+      else {
+        const choice = i === 0 ? page.locator(`#simMixedDiagnosis button:not([value="${fault}"])`) : correct;
+        predictions.push(await choice.innerText());
+        await choice.click();
+        await expect(guesses).toHaveCount(0);
+        await expect(page.locator('#simReview')).toHaveCount(0);
+      }
+      if (i === 0){
+        await input.fill('temporary draft');
+        await page.locator('#simRestart').click();
+        await expect(input).toHaveValue('');
+        await expect(page.locator('#simMixedDiagnosis')).toContainText(predictions[0]);
+        expect(await inspect()).toBe(fault);
+      }
+      if (fault === 'forward-route') await probe.nth(1).click();
+      await send(fault === 'missing-local-as' ? 'nv set router bgp autonomous-system 65200' :
+        fault === 'missing-peer' ? 'nv set vrf default router bgp neighbor swp1 remote-as external' :
+          'nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+      await expect(next).toBeDisabled();
+      await send('nv config apply');
+      await expect(next).toBeEnabled();
+      await expect(page.locator('#simReview')).toBeVisible();
+      if (i === 1 || i === 3){
+        await page.locator('[data-link="leaf01:swp3"]').press('Enter');
+        await expect(next).toBeDisabled();
+        await expect(results).toHaveCount(0);
+        await expect(guesses).toHaveCount(0);
+        await page.locator('#simReconnect').click();
+        await expect(next).toBeEnabled();
+      }
+      if (i < 3) await next.click();
+    }
+    expect(new Set(faults).size).toBe(4);
+    await expect(progress).toContainText(zh ? '已修复 4/4' : 'Repaired 4/4');
+    await expect(results.locator('caption')).toContainText('67%');
+    await expect(results.locator('tbody td:nth-child(2)')).toHaveText(predictions);
+    await expect(results.locator('tbody td:nth-child(3)')).toHaveText(faults);
+    await expect(results.locator('tbody td:last-child')).toHaveText(zh ? ['错误', '未作答', '正确', '正确'] : ['Incorrect', 'Skipped', 'Correct', 'Correct']);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#sim')).toHaveCount(0);
+    await page.locator('#practiceOpen').click();
+    await expect(mode).toHaveValue('mixed');
+    await expect(results.locator('tbody td:nth-child(2)')).toHaveText(predictions);
+    await expect(results.locator('tbody td:nth-child(3)')).toHaveText(faults);
+    await expect(next).toHaveText(zh ? '再练一组' : 'New set');
+    await next.click();
+    await expect(progress).toContainText('0/4');
+    await expect(guesses).toHaveCount(2);
+    await expect(results).toHaveCount(0);
+    await guesses.first().click();
+    await mode.selectOption('route-challenge');
+    await expect(page.locator('#simMixedProgress')).toHaveCount(0);
+    await expect(page.locator('#simDiagnosis')).toHaveValue('');
+    await mode.selectOption('mixed');
+    await expect(guesses).toHaveCount(2);
+    await page.locator('#simClose').click();
+    await expect(page.locator('#sim')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.has('lab')).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test(`route challenge keeps the direction hidden until both paths work in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=route-challenge&source=private` + HALL);
@@ -783,6 +873,34 @@ test('invalid case links warn instead of drawing a different fault', async ({pag
   await page.locator('#simMode').selectOption('challenge');
   await expect(page.locator('#simInvalidCase')).toHaveCount(0);
   await expect(page.locator('#simCopyCase')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('mixed practice resumes the custom plane with the first diagnosis until reload', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en' + HALL);
+  await openMode(page, 'design');
+  await page.locator('#simOpen').click();
+  const url = page.url();
+  const mode = page.locator('#simMode');
+  await mode.selectOption('mixed');
+  const choice = page.locator('#simMixedDiagnosis button').first();
+  const prediction = await choice.innerText();
+  await choice.click();
+  await expect(page.locator('#simMixedDiagnosis button')).toHaveCount(0);
+  await expect(page.locator('#simCaseId, #simReview')).toHaveCount(0);
+  await page.locator('#simClose').click();
+  await page.locator('#simOpen').click();
+  await expect(mode).toHaveValue('mixed');
+  await expect(page.locator('#simMixedDiagnosis')).toContainText(prediction);
+  await expect(page.locator('#simMixedDiagnosis button')).toHaveCount(0);
+  await expect(page.locator('#simMixedProgress')).toContainText('0/4');
+  expect(page.url()).toBe(url);
+  await page.reload();
+  await openMode(page, 'design');
+  await page.locator('#simOpen').click();
+  await expect(mode).toHaveValue('ready');
+  await mode.selectOption('mixed');
+  await expect(page.locator('#simMixedDiagnosis button')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
 

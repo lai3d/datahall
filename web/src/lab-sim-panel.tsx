@@ -1,9 +1,11 @@
 // Practice lab (lab-sim.ts): a flat topology of one plane next to a terminal for the selected device.
 // Everything here is view state of the open dialog: which links are disconnected, the scrollback of every device and
-// the drafts and command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
+// the drafts and command history. Closing the dialog keeps the session in memory. Nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
-import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
+import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, starterCaseUrl, type PracticeMode, type StarterRequest} from './lab-config.ts';
+import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Prediction} from './lab-mixed.ts';
+import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
@@ -96,18 +98,19 @@ function PeerChecks({sim, net, target, inspect, hidden}: {
 }
 
 // Check each route on the switch that should learn it from its peer.
-function RepairExercise({sim, net, target, caseId, starter, hasDraft, inspect, fill}: {
+function RepairExercise({sim, net, target, checks, mixed, choose, caseId, starter, hasDraft, inspect, fill}: {
+  checks: ReturnType<typeof checkRepair>; mixed?: MixedSession; choose(value: Prediction): void;
   sim: Sim; net: Net; target: LabLink; caseId?: string; starter?: boolean;
   hasDraft(node: string): boolean; inspect: Inspect; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   const {mode} = sim;
-  const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
   const {session, spineSessions, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
   const hidden = !!sim.challenge && !complete;
   const routeRound = mode === 'route-challenge';
   const blind = mode === 'peer-challenge' || routeRound;
-  const [diagnosis, setDiagnosis] = useState('');
+  const [choice, setChoice] = useState('');
+  const diagnosis = mixed ? mixed.rounds[mixed.index].prediction ?? '' : choice;
   const review = sim.challenge && challengeReview(sim.challenge, checks, {caseId, starter, diagnosis});
   const forwardExercise = mode === 'forward-route' || routeRound;
   const peerExercise = mode === 'peer-challenge' || mode === 'missing-peer' || mode === 'missing-local-as';
@@ -174,9 +177,10 @@ function RepairExercise({sim, net, target, caseId, starter, hasDraft, inspect, f
         </button>)}
     </div>}
     <p className="sub">{instructions()}</p>
-    {blind && hidden && <div className="row">
+    {mixed && hidden && <MixedDiagnosis session={mixed} choose={choose} />}
+    {blind && hidden && !mixed && <div className="row">
       <label htmlFor="simDiagnosis">{tr('simDiagnosis')}</label>
-      <select id="simDiagnosis" value={diagnosis} onChange={e => setDiagnosis(e.target.value)}>
+      <select id="simDiagnosis" value={diagnosis} onChange={e => setChoice(e.target.value)}>
         <option value="">{tr('simUndecided')}</option>
         {diagnosisOptions(mode).map(({value, label}) => <option key={value} value={value}>{label}</option>)}
       </select>
@@ -330,10 +334,14 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
 // A closed lab keeps its session in memory until the page reloads, one per lab, so closing the dialog by mistake loses
 // nothing. Restart and switching exercises still clear it. `elapsed` keeps the lab's clock where it stopped
 interface Kept {sim: Sim; state: SimState; round: number; node: string; logs: Record<string, Line[]>; inputs: Record<string, TerminalInput>;
-  variant: number; invalidCase: boolean; elapsed: number}
+  variant: number; invalidCase: boolean; elapsed: number; mixed?: MixedSession}
 const kept = new Map<string, Kept>();
 const keptKey = (lab: Lab, starter?: boolean) => JSON.stringify([starter ? 'starter' : 'hall', lab.name, lab.nodes.map(n => n.name), lab.commands]);
-const keptParam = ({sim}: Kept) => { const id = sim.challenge && starterCaseId(sim.challenge); return id ? caseParam(id) : sim.mode; };
+const keptParam = ({sim, mixed}: Kept) => {
+  if (mixed) return 'mixed';
+  const id = sim.challenge && starterCaseId(sim.challenge);
+  return id ? caseParam(id) : sim.mode;
+};
 // A plain open resumes whatever was left; a link to another exercise or case starts that one instead
 const resumes = (k: Kept, request: StarterRequest) =>
   request === 'ready' || keptParam(k) === (typeof request === 'object' ? request.caseParam : request);
@@ -348,8 +356,10 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const first = repairLink(lab);
   const [shared] = useState(() => typeof initialMode === 'object' && !saved ? readStarterCase(lab, initialMode.caseParam) : undefined);
   const [invalidCase, setInvalidCase] = useState(saved ? saved.invalidCase : typeof initialMode === 'object' && !shared);
+  const [mixed, setMixed] = useState(() => saved?.mixed ?? (initialMode === 'mixed' && first ? startMixed(first) : undefined));
   const [sim, setSim] = useState(() => {
     if (saved) return saved.sim;
+    if (initialMode === 'mixed') return buildSim(lab, mixed?.rounds[0]);
     if (typeof initialMode === 'object') return buildSim(lab, shared);
     return buildSim(lab, roundSetup(lab, first || initialMode === 'empty' ? initialMode : 'ready'));
   });
@@ -362,6 +372,13 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const [round, setRound] = useState(saved?.round ?? 0);
   const [variant, setVariant] = useState(saved?.variant ?? 0);
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
+  const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
+  const progress = mixed && checks && mixedProgress(mixed, checks);
+  // Once the solution is visible, even an unanswered round is final for scoring.
+  useEffect(() => {
+    if (mixed && checks?.complete && mixed.rounds[mixed.index].prediction === undefined) setMixed(recordPrediction(mixed, null));
+  }, [mixed, checks?.complete]);
+  const practiceMode = mixed ? 'mixed' : mode;
   const [node, setNode] = useState(() => saved?.node ?? target?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
   const [logs, setLogs] = useState<Record<string, Line[]>>(saved?.logs ?? {});
   const [inputs, setInputs] = useState<Record<string, TerminalInput>>(saved?.inputs ?? {});
@@ -378,8 +395,8 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   useEffect(() => { const d = dialog.current; if (d && !d.open) d.showModal(); }, []);
   // A resumed case puts its own parameter back in the address
   useEffect(() => { if (saved) onParamChange?.(keptParam(saved)); }, []);
-  useEffect(() => { kept.set(key, {sim, state, round, node, logs, inputs, variant, invalidCase, elapsed: 0}); },
-    [key, sim, state, round, node, logs, inputs, variant, invalidCase]);
+  useEffect(() => { kept.set(key, {sim, mixed, state, round, node, logs, inputs, variant, invalidCase, elapsed: 0}); },
+    [key, sim, mixed, state, round, node, logs, inputs, variant, invalidCase]);
   useEffect(() => () => { const k = kept.get(key); if (k) k.elapsed = Date.now() - started.current; }, [key]);
   useEffect(() => { if (out.current) out.current.scrollTop = out.current.scrollHeight; }, [logs, node]);
 
@@ -392,8 +409,17 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     return {at, width};
   }, [lab]);
 
-  function restart(next: LabMode, redraw = false, v = variant){
-    const fresh = buildSim(lab, roundSetup(lab, next, challenge, redraw), v);
+  function restart(next: PracticeMode, redraw = false, v = variant){
+    let session: MixedSession | undefined;
+    if (next === 'mixed' && first){
+      if (!mixed || (redraw && progress?.score)) session = startMixed(first);
+      else if (!redraw) session = mixed;
+      else if (progress?.canAdvance) session = {...mixed, index: mixed.index + 1};
+      else return;
+    }
+    setMixed(session);
+    const setup = next === 'mixed' ? session?.rounds[session.index] : roundSetup(lab, next, mixed ? undefined : challenge, redraw);
+    const fresh = buildSim(lab, setup, v);
     setVariant(v);
     const id = fresh.challenge && starterCaseId(fresh.challenge);
     onParamChange?.(id ? caseParam(id) : next);
@@ -458,7 +484,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
 
   return (
     <dialog ref={dialog} id="sim" className="sim" aria-labelledby="simTitle" data-node={node} data-starter={!!starter} data-links-down={cut}
-      data-sessions={challenge ? undefined : up} data-mode={mode} onClose={onClose}>
+      data-sessions={challenge ? undefined : up} data-mode={practiceMode} onClose={onClose}>
       <div className="method-head">
         <h2 id="simTitle">{tr('simTitle', {name: lab.name})}</h2>
         <button type="button" id="simClose" onClick={() => dialog.current?.close()}>{tr('methodClose')}</button>
@@ -468,10 +494,11 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
           <div className="sim-exercise">
             <div className="row">
               <label htmlFor="simMode">{tr('simMode')}</label>
-              <select id="simMode" value={mode} onChange={e => restart(e.target.value as LabMode)}>
+              <select id="simMode" value={practiceMode} onChange={e => restart(e.target.value as PracticeMode)}>
                 <option value="ready">{tr('simReady')}</option>
                 {target && <>
                   <option value="challenge">{tr('simChallenge')}</option>
+                  <option value="mixed">{tr('simMixed')}</option>
                   <option value="route-challenge">{tr('simRouteChallenge')}</option>
                   <option value="peer-challenge">{tr('simPeerChallenge')}</option>
                   <option value="repair">{tr('simRepair')}</option>
@@ -486,13 +513,17 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 {lab.nodes.filter(n => n.role === 'host').length > 1 && <option value="evpn">{tr('simEvpn')}</option>}
                 <option value="empty">{tr('simEmpty')}</option>
               </select>
-              <button type="button" id="simRestart" onClick={() => restart(mode)}>{tr('simRestart')}</button>
-              {challenge && <button type="button" id="simNext" onClick={() => restart(mode, true)}>{tr('simNext')}</button>}
+              <button type="button" id="simRestart" onClick={() => restart(practiceMode)}>{tr(mixed ? 'simRetryRound' : 'simRestart')}</button>
+              {challenge && <button type="button" id="simNext" disabled={!!mixed && !checks?.complete}
+                onClick={() => restart(practiceMode, true)}>{tr(progress?.score ? 'simNewSet' : 'simNext')}</button>}
             </div>
-            <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>
+            {mixed && progress ? <MixedResults session={mixed} progress={progress} /> :
+              <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
-            {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId} starter={starter}
+            {exercise && checks && <RepairExercise key={round} checks={checks} mixed={mixed}
+              sim={sim} net={net} target={exercise} caseId={caseId} starter={starter}
+              choose={prediction => setMixed(current => current && recordPrediction(current, prediction))}
               hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}

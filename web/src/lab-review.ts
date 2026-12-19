@@ -16,10 +16,10 @@ export function diagnosisOptions(mode: 'route-challenge' | 'peer-challenge'){
   return mode === 'route-challenge' ? [
     {value: 'forward-route', label: tr('simForwardExercise'), evidence: tr('simBlindForward')},
     {value: 'missing-route', label: tr('simMissingReturn'), evidence: tr('simBlindReturn')},
-  ] : [
+  ] as const : [
     {value: 'missing-peer', label: tr('simMissingPeer'), evidence: tr('simBlindPeer')},
     {value: 'missing-local-as', label: tr('simMissingLocalAs'), evidence: tr('simBlindAs')},
-  ];
+  ] as const;
 }
 
 interface ReviewOptions {caseId?: string; starter?: boolean; diagnosis?: string}

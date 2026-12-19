@@ -421,6 +421,14 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simHintReading{margin-top:2px}
 #simReview{border-left:3px solid var(--ok);padding-left:9px}
 #simNext{background:var(--net);border-color:var(--net);color:var(--panel)}
+#simNext:disabled{opacity:.5;cursor:not-allowed}
+#simMixedProgress,#simMixedDiagnosis .row{margin-top:8px}
+#simMixedProgress progress{flex:1;min-width:48px;height:8px;accent-color:var(--ok)}
+#simMixedResults{width:100%;text-align:left;border-collapse:collapse;font-size:13px}
+#simMixedResults caption{text-align:left;font-weight:600;margin:6px 0}
+#simMixedResults th,#simMixedResults td{border-bottom:1px solid var(--line);padding:4px 6px 4px 0}
+#simMixedResults td[data-pass=true]{color:var(--ok)}
+#simMixedResults td[data-pass=false]{color:var(--bad)}
 #simChecks button{font-variant-numeric:tabular-nums}
 #simChecks button[data-ok=true]{color:var(--ok)}
 #simChecks button[data-ok=false]{color:var(--bad)}
