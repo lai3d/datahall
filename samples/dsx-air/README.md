@@ -8,6 +8,8 @@ Both Spectrum-X exports passed offline checks. Live import is on hold until DSX 
 
 Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting, changing exercises or cases, and closing the lab clear all drafts.
 
+Under **Resume work** above the terminal, **Draft** means a command is still in the input field. **Staged** means a switch has configuration changes waiting for you to apply or discard. A device can show both. Select its name to focus its terminal and return to the draft, even if you were browsing history. Selecting a device never runs a command.
+
 Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
 | Action | BGP on swp3 / swp4 | Ping result |
@@ -104,6 +106,8 @@ The first command after `cd` checks both committed files. The second compares a 
 修好示例挑战后，点击「复制复盘摘要」，即可分享原始故障原因、BGP 会话、回程路由、ping 往返和本地 AS 号的验证结果，以及同题链接。点击时按当前界面语言生成，不含命令、终端记录或个人机房信息。若浏览器阻止复制，点击文本框即可全选，手动复制。想让对方独立排查时，只需点击「复制本题链接」。
 
 **终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习、换题或关闭窗口时，所有草稿都会清空。
+
+**继续操作**　终端上方的设备列表中，「草稿」表示有尚未执行的命令，「待应用」表示交换机有暂存的配置改动。同一台设备可以同时显示两种状态。点击设备名即可把光标移回对应终端，即使之前在翻阅历史命令，也能直接回到草稿。点击不会执行命令。
 
 **免账号练习**　[打开两柜 GB300 练习环境](https://datahall.qfc.network/?lang=zh&lab)，在 `leaf01` 上分别运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。每一步都重新运行这两条命令。
 

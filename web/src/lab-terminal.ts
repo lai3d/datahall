@@ -31,3 +31,11 @@ export function recordCommand(input: TerminalInput, line: string, source: 'submi
   // Enter consumes the displayed line. A recalled command leaves the unfinished draft intact.
   return {history, draft: input.recall ? input.draft : ''};
 }
+
+// Use topology order so the controls stay in place as edits change. Only expose
+// device names and flags, never the commands or the history entry on display.
+export function unfinishedDevices(names: readonly string[], inputs: Record<string, TerminalInput>, pending: Record<string, string[]>){
+  return names.map(name => ({
+    name, draft: !!inputs[name]?.draft.trim(), staged: Object.hasOwn(pending, name),
+  })).filter(device => device.draft || device.staged);
+}
