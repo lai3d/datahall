@@ -363,3 +363,57 @@ test('invalid case links warn instead of drawing a different fault', async ({pag
   await expect(page.locator('#simCopyCase')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a verified challenge copies a Chinese debrief on request and keeps the case link separate', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh&lab=case-v1-02&source=private' + HALL);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {value: {
+      writeText: async (text: string) => sessionStorage.setItem('copied', text),
+    }});
+  });
+  const copied = () => page.evaluate(() => sessionStorage.getItem('copied'));
+  const input = page.locator('#simInput'), copy = page.locator('#simCopyDebrief');
+  const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+  await send('private-note');
+  await send('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+  await expect(copy).toHaveCount(0);
+  await send('nv config apply');
+  await expect(copy).toHaveText('复制复盘摘要');
+  expect(await copied()).toBeNull();
+  await copy.click();
+  await expect(page.locator('#simDebrief')).toContainText('复盘摘要已复制');
+  const link = new URL('/?lang=zh&lab=case-v1-02', page.url()).href;
+  const text = (await copied())!;
+  expect(text.split('\n')).toEqual(['DataHall · GB300 · 第 02 题', await page.locator('#simReview').innerText(),
+    expect.stringMatching(/BGP 会话已建立.*spine01.*10\.255\.1\.1\/32.*ping 往返成功.*本地 AS 号/), link]);
+  expect(text).not.toMatch(/private|layout|nv set|nv config|cumulus@/);
+  await page.locator('#simCopyCase').click();
+  await expect(page.locator('#simShare')).toContainText('链接已复制');
+  expect(await copied()).toBe(link);
+  await page.locator('#simNext').click();
+  await expect(page.locator('#simDebrief')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('manual debrief selection disappears when a repair regresses or restarts', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=case-v1-07');
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+  const input = page.locator('#simInput');
+  for (const line of ['nv set vrf default router bgp neighbor swp3 remote-as external', 'nv config apply']){
+    await input.fill(line);
+    await input.press('Enter');
+  }
+  await page.getByRole('button', {name: 'Copy debrief'}).click();
+  const field = page.locator('#simDebriefText');
+  await expect(field).toHaveValue(/Case 07\n.*no BGP neighbor.*\n.*return route.*\n.*lab=case-v1-07$/);
+  await field.click();
+  expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(await field.inputValue());
+  await page.locator('[data-link="leaf01:swp3"]').press('Enter');
+  await expect(page.locator('#simReview, #simDebrief')).toHaveCount(0);
+  await page.locator('#simReconnect').click();
+  await expect(page.locator('#simCopyDebrief')).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await page.locator('#simRestart').click();
+  await expect(page.locator('#simDebrief')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
