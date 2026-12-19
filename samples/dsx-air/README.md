@@ -10,6 +10,8 @@ Each terminal keeps its own unfinished command when you switch devices or click 
 
 Under **Resume work** above the terminal, **Draft** means a command is still in the input field. **Staged** means a switch has configuration changes waiting for you to apply or discard. A device can show both. Select its name to focus its terminal and return to the draft, even if you were browsing history. Selecting a device never runs a command.
 
+Once you stage an edit, select **Review staged changes**. Each switch shows the same additions (`+`) and removals (`-`) as its own `nv config diff`. The comparison uses the current applied settings and excludes unfinished commands. Open a switch’s terminal from the overview to apply or discard its edits. The other switches keep their changes.
+
 Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
 | Action | BGP on swp3 / swp4 | Ping result |
@@ -108,6 +110,8 @@ The first command after `cd` checks both committed files. The second compares a 
 **终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习、换题或关闭窗口时，所有草稿都会清空。
 
 **继续操作**　终端上方的设备列表中，「草稿」表示有尚未执行的命令，「待应用」表示交换机有暂存的配置改动。同一台设备可以同时显示两种状态。点击设备名即可把光标移回对应终端，即使之前在翻阅历史命令，也能直接回到草稿。点击不会执行命令。
+
+**核对待应用配置**　暂存改动后，点击「核对待应用配置」。总览按交换机列出相对当前生效配置的新增项（`+`）和删除项（`-`），与逐台运行 `nv config diff` 的结果一致，不含未执行的草稿。从总览返回对应终端后，可单独应用或放弃这台交换机的改动。其他交换机的暂存配置会保留。
 
 **免账号练习**　[打开两柜 GB300 练习环境](https://datahall.qfc.network/?lang=zh&lab)，在 `leaf01` 上分别运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。每一步都重新运行这两条命令。
 
