@@ -409,7 +409,9 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 .sim-exercise p,.sim-exercise details{margin:6px 0 0}
 .sim-exercise summary{cursor:pointer;color:var(--net)}
 .sim-exercise code{display:block;margin-top:6px;overflow-wrap:anywhere}
-#simChecks{margin-top:8px}
+#simChecks,#simProbe{margin-top:8px}
+#simReview{border-left:3px solid var(--ok);padding-left:9px}
+#simNext{background:var(--net);border-color:var(--net);color:var(--panel)}
 #simChecks button{font-variant-numeric:tabular-nums}
 #simChecks button[data-ok=true]{color:var(--ok)}
 #simChecks button[data-ok=false]{color:var(--bad)}
