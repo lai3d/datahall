@@ -76,6 +76,19 @@ Open either exercise below. Select **BGP** to inspect the leaf neighbor, **Retur
 
 Use **Show hint** to insert the repair command in the leaf terminal. Press Enter to stage it, review `nv config diff` and run `nv config apply`. Verify all three checks and keep each switch’s original local AS number. A custom plane may use another port. The lab derives it from the first leaf–spine link.
 
+### RoCE and adaptive routing
+
+Open the [RoCE exercise](https://datahall.qfc.network/?lang=en&lab=roce). Every switch has its `roce-practice.txt` applied except for two settings. Run `nv show qos roce` on each switch and compare the mode, then compare `nv config show -o commands` with `cat /home/cumulus/datahall/roce-practice.txt` on the leaves.
+
+```text
+nv set qos roce mode lossless
+nv set interface swp3 router adaptive-routing state enabled
+nv config diff
+nv config apply
+```
+
+Each command belongs on the switch where you found the difference. The exercise completes when all six switches run lossless RoCE and all sixteen planned uplinks use adaptive routing. In **Configured fabric**, RoCE starts off, and `nv config patch /home/cumulus/datahall/roce-practice.txt` stages the whole file. The lab checks settings only and sends no RoCE traffic.
+
 ## Export files
 
 | Open in DataHall | Download JSON | Switches | Hosts | Access + trunk links | vCPUs | GiB | Apply switch config at boot |
@@ -152,6 +165,8 @@ The first command after `cd` checks both committed files. The second compares a 
 - [BGP 正常，ping 不通](https://datahall.qfc.network/?lang=zh&lab=missing-route)。会话已建立，但 `sent-prefixes` 为 0。请求能到达脊交换机，回复却找不到返回 `10.255.1.1/32` 的路由。需在叶交换机恢复直连路由发布。
 
 展开「查看提示」可把命令填入叶交换机终端。按回车暂存，用 `nv config diff` 检查并执行 `nv config apply`。确认三项检查均通过，同时保留两端原定的本地 AS 号。
+
+**RoCE 与自适应路由**　打开 [RoCE 练习](https://datahall.qfc.network/?lang=zh&lab=roce)。除两处设置外，每台交换机都已应用 `roce-practice.txt`。逐台运行 `nv show qos roce` 比较 mode，再在叶交换机上对照 `nv config show -o commands` 和 `cat /home/cumulus/datahall/roce-practice.txt`。在发现差异的交换机上用 `nv set` 修正并执行 `nv config apply`。六台交换机全部为无损模式、十六个规划上联端口全部启用自适应路由时完成。练习只检查配置，不发送 RoCE 流量。
 
 **从空白开始**　逐台选择交换机，输入该机的参考命令，或用 `nv config patch /home/cumulus/datahall/fabric.txt` 暂存整份参考配置。每台都要执行 `nv config apply`。两柜示例应建立 8 条 BGP 会话。切换练习、重新开始或关闭窗口都会清空本次改动。
 

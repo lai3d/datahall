@@ -5,7 +5,7 @@
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
-import {configDiff, editCommands, editOptions, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode} from './lab-config.ts';
+import {configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
@@ -28,6 +28,8 @@ export interface SimDevice {
   addresses: Record<string, string[]>;      // interface → addresses with prefix length
   configured: Set<string>;                  // switch ports the configuration brings up; host ports are always up
   asn?: number; routerId?: string; changedAt?: number;
+  roce?: 'lossless' | 'lossy';              // RoCE mode, when enabled. Configuration only: no traffic is modeled
+  adaptive?: boolean; adaptivePorts?: Set<string>;   // adaptive routing, globally and per port
   sessionAt?: Record<string, number>;       // per port, the last applied change that restarts its BGP session
   neighbors: Record<string, 'external' | number>;   // BGP unnumbered neighbors by interface
   redistributeConnected: boolean;
@@ -52,6 +54,12 @@ function apply(d: SimDevice, line: string): void{
   else if ((m = /^router bgp router-id (\S+)$/.exec(p))) d.routerId = m[1]!;
   else if ((m = /^vrf default router bgp neighbor (\S+) remote-as (\S+)$/.exec(p))) d.neighbors[m[1]!] = m[2] === 'external' ? 'external' : +m[2]!;
   else if (p === REDISTRIBUTE) d.redistributeConnected = true;
+  else if ((m = /^qos roce mode (lossless|lossy)$/.exec(p))) d.roce = m[1] as 'lossless' | 'lossy';
+  else if ((m = /^router adaptive-routing (?:state (enabled|disabled)|enable (on|off))$/.exec(p))) d.adaptive = m[1] === 'enabled' || m[2] === 'on';
+  else if ((m = /^interface (\S+) router adaptive-routing (?:state (enabled|disabled)|enable (on|off))$/.exec(p))){
+    d.configured.add(m[1]!);
+    if (m[2] === 'enabled' || m[3] === 'on') (d.adaptivePorts ??= new Set()).add(m[1]!);
+  }
   else if (!/^system hostname \S+$/.test(p)) return;
   d.commands.push(line.trim());
 }
@@ -59,7 +67,7 @@ function apply(d: SimDevice, line: string): void{
 // Rebuild derived fields from a complete candidate so removed addresses, neighbors and routes cannot linger.
 function configuredDevice(d: SimDevice, commands: string[], changedAt: number): SimDevice{
   const device: SimDevice = {...d, addresses: {}, configured: new Set(), neighbors: {}, redistributeConnected: false,
-    asn: undefined, routerId: undefined, commands: [], changedAt};
+    asn: undefined, routerId: undefined, roce: undefined, adaptive: false, adaptivePorts: new Set(), commands: [], changedAt};
   for (const line of commands) apply(device, line);
   // Only what a session is built from restarts it: the local AS and router id, the neighbor and its port. An address or
   // redistribution change leaves the uptime alone
@@ -423,14 +431,67 @@ function showSystem({sim, d, now}: Ctx): Result{
   return text(tree([['uptime', clock(now)], ['hostname', d.name, d.name], ['product-name', 'Cumulus Linux'], ['date-time'], ['  timezone', 'Etc/UTC', 'Etc/UTC'],
     ['version'], ['  product-release', sim.version], ['health'], ['  status', 'OK']]));
 }
+// ---- RoCE and adaptive routing. Settings only: they change these outputs and the exercise check, not forwarding ----
+// `state: enabled` or `enable: on`, as the applied command spells it
+const arSetting = (d: SimDevice, scope: string): string | undefined => {
+  const t = d.commands.find(l => l.startsWith(`nv set ${scope}router adaptive-routing `))?.split(' ').slice(-2);
+  return t && `${t[0]}: ${t[1]}`;
+};
+const section = (title: string, head: string[], rows: string[][]): string[] =>
+  [title, '='.repeat(title.length + 3), ...table(['', ...head], rows.map((r, i) => [String(i), ...r])).map(l => '    ' + l)];
+// Layout from the Cumulus Linux 5.16 RoCE page. Its example is the single-pool profile, so the lossless and lossy pool rows
+// here follow the default profiles instead
+function showRoce({d}: Ctx): Result{
+  if (!d.roce) return text(tree([['state', '', 'disabled']]));
+  const lossless = d.roce === 'lossless';
+  const dscp = (n: number) => Array.from({length: 8}, (_, i) => n * 8 + i).join(',');
+  const pfc: [string, string?, string?][] = lossless ? [['pfc'], ['  pfc-priority', '3'], ['  rx-enabled', 'enabled'], ['  tx-enabled', 'enabled'], ['  cable-length', '100']] : [];
+  return text([
+    ...tree([['state', '', 'enabled'], ['mode', d.roce, d.roce], ...pfc,
+      ['congestion-control'], ['  congestion-mode', 'ECN'], ['  enabled-tc', '0,3'], ['  min-threshold', '146.48 KB'], ['  max-threshold', '1.43 MB'], ['  probability', '100'],
+      ['trust'], ['  trust-mode', 'pcp,dscp']]),
+    ...section('RoCE PCP/DSCP->SP mapping configurations', ['pcp', 'dscp', 'switch-prio'], Array.from({length: 8}, (_, i) => [String(i), dscp(i), String(i)])),
+    ...section('RoCE SP->TC mapping and ETS configurations', ['switch-prio', 'traffic-class', 'scheduler-weight'],
+      Array.from({length: 8}, (_, i) => [String(i), i === 3 || i === 6 ? String(i) : '0', i === 6 ? 'strict-priority' : 'DWRR-50%'])),
+    ...section('RoCE pool config', ['name', 'mode', 'size', 'switch-priorities', 'traffic-class'], lossless
+      ? [['lossy-default-ingress', 'Dynamic', '50%', '0,1,2,4,5,6,7', '-'], ['roce-reserved-ingress', 'Dynamic', '50%', '3', '-'],
+        ['lossy-default-egress', 'Dynamic', '50%', '-', '0,6'], ['roce-reserved-egress', 'Dynamic', 'inf', '-', '3']]
+      : [['lossy-default-ingress', 'Dynamic', '50%', '0,1,2,3,4,5,6,7', '-'], ['lossy-default-egress', 'Dynamic', '50%', '-', '0,6'], ['roce-reserved-egress', 'Dynamic', '50%', '-', '3']]),
+    'Exception List', '=================', 'No Data']);
+}
+const onOff = (b: boolean | undefined) => b ? 'enabled' : 'disabled';
+function showAdaptive({d}: Ctx): Result{
+  return text(tree([['state', onOff(d.adaptive), onOff(d.adaptive)]]));
+}
+// A port follows adaptive routing only while the feature is on for the switch
+function showPortAdaptive({d}: Ctx, [name]: string[]): Result{
+  if (!ifaceNames(d).includes(name!)) return note('noInterface', name);
+  const applied = d.adaptivePorts?.has(name!);
+  return text(tree([['state', onOff(applied && d.adaptive), onOff(applied)]]));
+}
+// The RoCE exercise is complete when every switch runs lossless RoCE and adaptive routing covers every planned port
+export function checkRoce(sim: Sim){
+  const switches = Object.values(sim.devices).filter(d => d.role !== 'host');
+  const planned = switches.flatMap(d => (sim.lab.practice[d.name] ?? []).filter(l => l.startsWith('nv set interface ')).map(l => ({d, iface: l.split(' ')[3]!})));
+  const lossless = switches.filter(d => d.roce === 'lossless').length;
+  const routed = planned.filter(({d, iface}) => d.adaptive && d.adaptivePorts?.has(iface)).length;
+  return {switches: switches.length, lossless, ports: planned.length, routed, complete: lossless === switches.length && routed === planned.length};
+}
+
 function configYaml({sim, d}: Ctx): string[]{
   const out = ['- header:', '    model: VX', '    nvue-api-version: nvue_v1', '    rev-id: 1.0', `    version: Cumulus Linux ${sim.version}`, '- set:', '    interface:'];
   for (const name of ['lo', ...d.ports.map(p => p.name).filter(n => d.configured.has(n))]){
     out.push(`      ${name}:`);
     if (d.addresses[name]) out.push('        ip:', '          address:', ...d.addresses[name]!.map(a => `            ${a}: {}`));
+    const ar = arSetting(d, `interface ${name} `);
+    if (ar) out.push('        router:', '          adaptive-routing:', `            ${ar}`);
     out.push(`        type: ${name === 'lo' ? 'loopback' : 'swp'}`);
   }
-  if (d.asn || d.routerId) out.push('    router:', '      bgp:');
+  if (d.roce) out.push('    qos:', '      roce:', '        enable: on', `        mode: ${d.roce}`);
+  const ar = arSetting(d, '');
+  if (d.asn || d.routerId || ar) out.push('    router:');
+  if (ar) out.push('      adaptive-routing:', `        ${ar}`);
+  if (d.asn || d.routerId) out.push('      bgp:');
   if (d.asn) out.push(`        autonomous-system: ${d.asn}`);
   if (d.routerId) out.push(`        router-id: ${d.routerId}`);
   out.push('    system:', `      hostname: ${d.name}`);
@@ -511,7 +572,8 @@ type ArgKind = 'iface' | 'neighbor' | 'bgpPrefix' | 'ribPrefix';
 interface G {kw?: Record<string, G>; arg?: {kind: ArgKind; next: G}; run?: (c: Ctx, args: string[]) => Result}
 const NV: G = {kw: {
   show: {kw: {
-    interface: {run: showInterfaces, arg: {kind: 'iface', next: {run: showInterface, kw: {link: {run: showLink}, ip: {kw: {address: {run: showAddress}}}}}}},
+    interface: {run: showInterfaces, arg: {kind: 'iface', next: {run: showInterface, kw: {link: {run: showLink}, ip: {kw: {address: {run: showAddress}}},
+      router: {kw: {'adaptive-routing': {run: showPortAdaptive}}}}}}},
     vrf: {kw: {default: {kw: {router: {kw: {
       bgp: {kw: {
         neighbor: {run: showNeighbors, arg: {kind: 'neighbor', next: {run: showNeighbor}}},
@@ -519,7 +581,8 @@ const NV: G = {kw: {
       }},
       rib: {kw: {ipv4: {kw: {route: {run: showRib, arg: {kind: 'ribPrefix', next: {run: showRibRoute}}}}}}},
     }}}}}},
-    router: {kw: {bgp: {run: showRouterBgp}}},
+    router: {kw: {bgp: {run: showRouterBgp}, 'adaptive-routing': {run: showAdaptive}}},
+    qos: {kw: {roce: {run: showRoce}}},
     system: {run: showSystem},
   }},
   config: {kw: {show: {run: c => text(configYaml(c))}, apply: {}, patch: {}, diff: {}}},
@@ -540,9 +603,10 @@ function step(g: G, token: string): G | 'ambiguous' | null{
 type Edit = {[k: string]: Edit};
 const VALUE: Edit = {'*': {}};
 const EDIT: Edit = {
-  interface: {'*': {ip: {address: VALUE}}},
+  interface: {'*': {ip: {address: VALUE}, router: {'adaptive-routing': {state: VALUE, enable: VALUE}}}},
   vrf: {default: {router: {bgp: {neighbor: {'*': {'remote-as': VALUE}}, 'address-family': {'ipv4-unicast': {redistribute: {connected: {}}}}}}}},
-  router: {bgp: {'autonomous-system': VALUE, 'router-id': VALUE}},
+  router: {bgp: {'autonomous-system': VALUE, 'router-id': VALUE}, 'adaptive-routing': {state: VALUE, enable: VALUE}},
+  qos: {roce: {mode: VALUE}},
   system: {hostname: VALUE},
 };
 const VERBS: Edit = {show: {}, set: EDIT, unset: EDIT, config: {apply: {}, diff: {}, patch: {}, show: {}}};
@@ -566,13 +630,15 @@ function configure({sim, d, now}: Ctx, typed: string[]): Result | undefined{
   const pending = sim.pending[d.name], current = pending ?? d.commands;
   const reference = sim.lab.commands[d.name];
   const command = tokens.join(' ');
-  if (verb === 'set' || verb === 'unset' || command === `config patch ${LAB_DIR}/fabric.txt`){
-    if (sim.challenge && verb === 'config') return note('challengeReference');
+  const practice = sim.lab.practice[d.name] ?? [];
+  const file = command === `config patch ${LAB_DIR}/fabric.txt` ? reference : command === `config patch ${LAB_DIR}/roce-practice.txt` ? practice : undefined;
+  if (verb === 'set' || verb === 'unset' || file){
+    if (sim.challenge && file === reference) return note('challengeReference');
     // The only patch source is the immutable, generated answer key. No shell or filesystem access.
     let candidate: string[] | null = current;
-    const paths = verb === 'config' ? reference.map(line => line.slice('nv set '.length)) : [rest.join(' ')];
+    const paths = file ? file.map(line => line.slice('nv set '.length)) : [rest.join(' ')];
     for (const path of paths){
-      candidate = editCommands(d, reference, candidate, verb === 'unset', path);
+      candidate = editCommands(d, reference, candidate, verb === 'unset', path) ?? editRoce(practice, candidate, verb === 'unset', path);
       if (!candidate) return note('invalidEdit', path);
     }
     if (!configDiff(current, candidate).length) return note('unchanged', d.name);
@@ -581,7 +647,7 @@ function configure({sim, d, now}: Ctx, typed: string[]): Result | undefined{
     else delete next.pending[d.name];
     return {...note(next.pending[d.name] ? 'staged' : 'noPending', d.name), next};
   }
-  if (command === 'config patch') return {out: [`  ${LAB_DIR}/fabric.txt`], note: {key: 'incomplete', arg: 'nv config patch'}};
+  if (command === 'config patch') return {out: [`  ${LAB_DIR}/fabric.txt`, `  ${LAB_DIR}/roce-practice.txt`], note: {key: 'incomplete', arg: 'nv config patch'}};
   if (command === 'config diff') return pending ? text(configDiff(d.commands, pending)) : note('noPending', d.name);
   if (command === 'config show --pending -o commands') return text(current);
   if (command === 'config apply' || command === 'config apply -y'){
@@ -617,8 +683,9 @@ export const HELP: Record<'switch' | 'host', string[]> = {
     'nv show vrf default router bgp neighbor', 'nv show vrf default router bgp neighbor <interface>',
     'nv show vrf default router bgp address-family ipv4-unicast route', 'nv show vrf default router bgp address-family ipv4-unicast route <prefix>',
     'nv show vrf default router rib ipv4 route', 'nv show vrf default router rib ipv4 route <prefix>', 'nv show router bgp', 'nv show system',
+    'nv show qos roce', 'nv show router adaptive-routing', 'nv show interface <interface> router adaptive-routing',
     'nv config show', 'nv config show -o commands', 'nv config show --pending -o commands',
-    'nv set <setting>', 'nv unset <setting>', 'nv config diff', 'nv config apply', `nv config patch ${LAB_DIR}/fabric.txt`,
+    'nv set <setting>', 'nv unset <setting>', 'nv config diff', 'nv config apply', `nv config patch ${LAB_DIR}/fabric.txt`, `nv config patch ${LAB_DIR}/roce-practice.txt`,
     `cat ${LAB_DIR}/fabric.txt`, `cat ${LAB_DIR}/roce-practice.txt`,
     'ip addr', 'ip -br addr', 'ip route', 'ping <address or device>', 'traceroute <address or device>', 'hostname', 'clear'],
   host: ['ip addr', 'ip -br addr', 'ip route', 'ping <address or device>', 'ping -I <interface> <address or device>', 'traceroute <address or device>',
@@ -656,8 +723,8 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
   let options: string[] = [];
   if (!tokens.length) options = [...SHELL, ...(d.role === 'host' ? [] : ['nv'])];
   else if (tokens[0] === 'nv' && d.role !== 'host' && ['set', 'unset'].includes(expand(tokens.slice(1))[0]!))
-    options = editOptions(sim.lab.commands[node], expand(tokens.slice(1)));
-  else if (['nv', ...expand(tokens.slice(1))].join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`];
+    options = editOptions([...sim.lab.commands[node]!, ...(sim.lab.practice[node] ?? [])], expand(tokens.slice(1)));
+  else if (['nv', ...expand(tokens.slice(1))].join(' ') === 'nv config patch' && d.role !== 'host') options = [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`];
   else if (tokens[0] === 'nv' && d.role !== 'host'){
     let g: G | null = NV;
     for (const t of tokens.slice(1)){
@@ -669,7 +736,8 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
   } else if (tokens[0] === 'cat') options = d.role === 'host' ? ['/etc/netplan/60-datahall.yaml'] : [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`];
   else if (tokens[0] === 'ping' || tokens[0] === 'traceroute') options = tokens.at(-1) === '-I' ? d.ports.map(p => p.name) : sim.names.filter(n => n !== node);
   else if (tokens[0] === 'ip') options = ['addr', 'link', 'route'];
-  if (sim.challenge) options = options.filter(o => o !== 'patch' && !o.endsWith('/fabric.txt'));
+  // A challenge keeps `nv config patch` out of the suggestions altogether
+  if (sim.challenge) options = options.filter(o => o !== 'patch' && !o.endsWith('/fabric.txt') && !(tokens[2] === 'patch' && o.endsWith('.txt')));
   options = options.filter(o => o.startsWith(last)).sort();
   if (!options.length) return {line, options: []};
   let common = options[0]!;

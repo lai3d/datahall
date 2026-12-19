@@ -1057,3 +1057,28 @@ test('neighbor checks follow the two live ports and keep staged edits separate f
   await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
   expect(errors).toEqual([]);
 });
+
+test('RoCE exercise: finding the lossy spine and the uplink outside adaptive routing completes it', async ({page}) => {
+  await openApp(page, '/?lang=en&lab=roce');
+  const sim = page.locator('#sim'), input = page.locator('#simInput'), goal = page.locator('#simGoal');
+  await expect(sim).toHaveAttribute('data-mode', 'roce');
+  await expect(goal).toContainText('5/6 switches run lossless RoCE and 15/16 planned uplinks');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  const send = async (node: string, cmd: string) => {
+    await page.locator(`[data-sim-node="${node}"]`).click();
+    await input.fill(cmd); await input.press('Enter');
+  };
+  await send('spine02', 'nv show qos roce');
+  await expect(page.locator('#simOut')).toContainText(/mode +lossy +lossy/);
+  await send('spine02', 'nv set qos roce mode lossless');
+  await send('spine02', 'nv config apply');
+  await expect(goal).toContainText('6/6 switches');
+  await send('leaf02', 'nv set interface swp3 router adaptive-routing state enabled');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await send('leaf02', 'nv config apply');
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  await expect(goal).toContainText('All 6 switches run lossless RoCE');
+  expect(new URL(page.url()).searchParams.get('lab')).toBe('roce');
+  // The exercise leaves the BGP fabric alone
+  await expect(sim).toHaveAttribute('data-sessions', '16');
+});
