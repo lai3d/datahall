@@ -956,6 +956,59 @@ test('guided AS hints explain an unset value and return to the original exercise
   expect(errors).toEqual([]);
 });
 
+for (const lang of ['en', 'zh']){
+  test(`waiting peer check reads the applied spine neighbor and preserves staged repairs in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=case-v1-15`);
+    const url = page.url(), sim = page.locator('#sim'), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const steps = page.locator('#simHintSteps'), reading = page.locator('#simHintReading');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const peer = 'vrf default router bgp neighbor swp2';
+    const missing = lang === 'zh' ? 'router bgp autonomous-system' : peer;
+    await send('nv set vrf default router bgp neighbor swp4 remote-as external');
+    await input.fill('leaf draft');
+    await page.locator('[data-sim-node="spine02"]').click();
+    await send('nv unset ' + missing);
+    await send('nv config apply');
+    await send('nv set ' + missing + (lang === 'zh' ? ' 65200' : ' remote-as external'));
+    await input.fill('spine draft');
+    await page.locator('#simProbe button').first().click();
+    await expect(log).toContainText('Waiting for peer');
+    await expect(input).toHaveValue('leaf draft');
+    const before = await log.innerText();
+    await page.locator('#simHints > button').click();
+    await expect(steps).not.toContainText('Waiting for peer');
+    await expect(reading).toBeEmpty();
+    await steps.locator('button[aria-controls="simHintReading"]').click();
+    await expect(reading).toContainText(/Waiting for peer.*session-state.*idle.*last-reset-reason/);
+    const probe = reading.locator('button');
+    await expect(probe).toHaveText([lang === 'zh' ? '查看 spine02 swp2 的邻居' : 'Check neighbor on spine02 swp2']);
+    expect(await log.innerText()).toBe(before);
+    await probe.press('Enter');
+    await expect(sim).toHaveAttribute('data-node', 'spine02');
+    await expect(log).toContainText('nv show ' + peer);
+    if (lang === 'zh'){
+      await expect(log).toContainText(/session-state +idle\s+last-reset-reason +No local AS/);
+      await expect(steps.getByRole('button', {name: '查看 spine02 的 AS 号'})).toBeVisible();
+    } else {
+      await expect(log).toContainText('no BGP neighbor is configured on swp2');
+      await expect(log).not.toContainText('session-state');
+    }
+    await expect(input).toHaveValue('spine draft');
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(2);
+    await expect(page.locator('#simReview, #simChecks, #simFill')).toHaveCount(0);
+    expect(page.url()).toBe(url);
+    const apply = page.locator('.sim-pending button', {hasText: 'nv config apply'});
+    await apply.click();
+    await expect(reading).toContainText('Bad peer AS');
+    await expect(reading.locator('button')).toHaveCount(2);
+    await page.locator('[data-sim-node="leaf02"]').click();
+    await expect(input).toHaveValue('leaf draft');
+    await apply.click();
+    await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
+    expect(errors).toEqual([]);
+  });
+}
+
 test('interface checks distinguish an applied port shutdown from a staged change', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab=case-v1-20');
   const url = page.url(), input = page.locator('#simInput'), log = page.locator('#simOut');
