@@ -7,6 +7,7 @@ import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, start
 import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Prediction} from './lab-mixed.ts';
 import {mixedDebrief} from './lab-mixed-review.ts';
 import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
+import {ExerciseMenu} from './lab-exercise-menu.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
@@ -359,6 +360,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const [saved] = useState(() => { const k = kept.get(key); return k && resumes(k, initialMode) ? k : undefined; });
   const started = useRef(Date.now() - (saved?.elapsed ?? 0));
   const first = repairLink(lab);
+  const hasHostPair = lab.nodes.filter(n => n.role === 'host').length > 1;
   const [shared] = useState(() => typeof initialMode === 'object' && !saved ? readStarterCase(lab, initialMode.caseParam) : undefined);
   const [invalidCase, setInvalidCase] = useState(saved ? saved.invalidCase : typeof initialMode === 'object' && !shared);
   const [mixed, setMixed] = useState(() => saved?.mixed ?? (initialMode === 'mixed' && first ? startMixed(first) : undefined));
@@ -366,6 +368,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     if (saved) return saved.sim;
     if (initialMode === 'mixed') return buildSim(lab, mixed?.rounds[0]);
     if (typeof initialMode === 'object') return buildSim(lab, shared);
+    if (initialMode === 'evpn' && !hasHostPair) return buildSim(lab, 'ready');
     return buildSim(lab, roundSetup(lab, first || initialMode === 'empty' ? initialMode : 'ready'));
   });
   const {mode, devices, challenge} = sim;
@@ -502,33 +505,13 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
       <div className={`sim-body${pos.width > 520 ? ' wide' : ''}`}>
         <div className="sim-map">
           <div className="sim-exercise">
-            <div className="row">
-              <label htmlFor="simMode">{tr('simMode')}</label>
-              <select id="simMode" value={practiceMode} onChange={e => restart(e.target.value as PracticeMode)}>
-                <option value="ready">{tr('simReady')}</option>
-                {target && <>
-                  <option value="challenge">{tr('simChallenge')}</option>
-                  <option value="mixed">{tr('simMixed')}</option>
-                  <option value="route-challenge">{tr('simRouteChallenge')}</option>
-                  <option value="peer-challenge">{tr('simPeerChallenge')}</option>
-                  <option value="repair">{tr('simRepair')}</option>
-                  <option value="missing-peer">{tr('simMissingPeer')}</option>
-                  <option value="missing-local-as">{tr('simMissingLocalAs')}</option>
-                  <option value="disabled-uplink">{tr('simDisabledUplink')}</option>
-                  <option value="as-mismatch">{tr('simAsMismatch')}</option>
-                  <option value="missing-route">{tr('simMissingRoute')}</option>
-                  <option value="forward-route">{tr('simForwardExercise')}</option>
-                </>}
-                <option value="roce">{tr('simRoce')}</option>
-                {lab.nodes.filter(n => n.role === 'host').length > 1 && <option value="evpn">{tr('simEvpn')}</option>}
-                <option value="empty">{tr('simEmpty')}</option>
-              </select>
+            <ExerciseMenu mode={practiceMode} hasUplink={!!target} hasHostPair={hasHostPair} select={restart}>
               {!progress?.score && <button type="button" id="simRestart" onClick={() => restart(practiceMode)}>
                 {tr(mixed ? 'simRetryRound' : 'simRestart')}
               </button>}
               {challenge && <button type="button" id="simNext" disabled={!!mixed && !checks?.complete}
                 onClick={() => restart(practiceMode, 'next')}>{tr(progress?.score ? 'simNewSet' : 'simNext')}</button>}
-            </div>
+            </ExerciseMenu>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
