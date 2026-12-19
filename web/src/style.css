@@ -439,7 +439,14 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simStagedDiffs,#simSessionChanges{max-height:clamp(128px,23vh,230px);overflow:auto;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
 #simStagedDiffs .sub{margin:0}
 #simPreviewSessions[aria-expanded=true]{color:var(--net);border-color:currentColor}
-#simSessionChanges{margin-top:6px;max-height:150px}
+#simSessionChanges{margin-top:6px}
+#simConnectivity{width:100%;border-collapse:collapse;text-align:left;margin-top:4px}
+#simConnectivity caption{caption-side:bottom;text-align:left;color:var(--muted);padding-top:4px}
+#simConnectivity th,#simConnectivity td{padding:3px 6px 3px 0;border-bottom:1px solid var(--line)}
+#simConnectivity tbody th{font-weight:400}
+#simConnectivity td:last-child{font-weight:600}
+#simConnectivity [data-pass=true]{color:var(--ok)}
+#simConnectivity [data-pass=false]{color:var(--bad)}
 #simSessionChanges .sub{margin:0 0 4px}
 #simSessionChanges [data-session-change]{display:flex;align-items:baseline;gap:10px;line-height:1.6}
 #simSessionChanges strong{flex:none}

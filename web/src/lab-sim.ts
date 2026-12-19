@@ -213,18 +213,24 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
 }
 
 // Project just this switch using the same configuration and link rules as apply.
-// Only final session state matters here, so the preview needs no live clock.
-export function previewSessions(sim: Sim, net: Net, state: SimState, name: string){
-  if (!Object.hasOwn(sim.pending, name)) return [];
+// Compare converged states, ignoring transient session restarts.
+export function previewSwitch(sim: Sim, net: Net, state: SimState, name: string, target?: LabLink){
+  if (!Object.hasOwn(sim.pending, name)) return {sessions: [], connectivity: undefined};
   const device = sim.devices[name];
   const candidate = configuredDevice(device, sim.pending[name], 0);
-  const projected = solve({lab: sim.lab, devices: {...sim.devices, [name]: candidate}}, state);
+  const next = {...sim, devices: {...sim.devices, [name]: candidate}};
+  const projected = solve(next, state);
   const established = (n: Net) => new Set(n.sessions[name].filter(s => s.up).map(s => s.iface));
   const before = established(net), after = established(projected);
   // Walk local ports once so adding or deleting a neighbor counts, without double-counting its peer.
-  return device.ports.filter(p => before.has(p.name) !== after.has(p.name)).map(p => ({
+  const sessions = device.ports.filter(p => before.has(p.name) !== after.has(p.name)).map(p => ({
     iface: p.name, peer: p.peer.node, peerIface: p.peer.iface, up: after.has(p.name),
   }));
+  const connectivity = target && {
+    current: checkConnectivity(sim, net, target),
+    projected: checkConnectivity(next, projected, target),
+  };
+  return {sessions, connectivity};
 }
 
 // ---- forwarding ----
@@ -266,15 +272,22 @@ export function ping(sim: Sim, net: Net, from: string, dst: string, iface?: stri
   return {...out, replied: back.ok};
 }
 
+function checkConnectivity(sim: Sim, net: Net, target: LabLink){
+  const leaf = sim.devices[target.a.node], spine = sim.devices[target.b.node];
+  const plannedLeaf = sim.lab.nodes[leaf.index], plannedSpine = sim.lab.nodes[spine.index];
+  const prefix = plannedLeaf.loopback + '/32';
+  const returnRoute = net.rib[spine.name].some(r => r.prefix === prefix && r.proto === 'bgp');
+  const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
+  return {prefix, returnRoute, replied};
+}
+
 // Check the intended uplink and both directions of the path. Changing the spine's local AS to
 // agree with a mistyped neighbor can make ping work while leaving the fabric off plan.
 export function checkRepair(sim: Sim, net: Net, target: LabLink){
   const leaf = sim.devices[target.a.node], spine = sim.devices[target.b.node];
   const plannedLeaf = sim.lab.nodes[leaf.index], plannedSpine = sim.lab.nodes[spine.index];
   const session = net.sessions[leaf.name].find(s => s.iface === target.a.iface);
-  const prefix = plannedLeaf.loopback + '/32';
-  const returnRoute = net.rib[spine.name].some(r => r.prefix === prefix && r.proto === 'bgp');
-  const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
+  const {prefix, returnRoute, replied} = checkConnectivity(sim, net, target);
   const asMatch = leaf.asn === plannedLeaf.asn && spine.asn === plannedSpine.asn;
   const complete = !!session?.up && returnRoute && replied && asMatch;
   return {session, prefix, returnRoute, replied, asMatch, complete, leafAs: plannedLeaf.asn!, spineAs: plannedSpine.asn!};

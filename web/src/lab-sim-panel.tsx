@@ -7,7 +7,7 @@ import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, sta
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
-import {buildSim, checkRepair, complete, previewSessions, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
+import {buildSim, checkRepair, complete, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
 const W = 66, H = 30, GAP = 10, ROW = {spine: 34, leaf: 144, host: 254} as const;
@@ -153,28 +153,50 @@ function StagedReview({sim, node, resume}: {sim: Sim; node: string; resume(name:
 }
 
 // Keyed by switch so navigation never opens another device's preview automatically.
-function PendingActions({sim, net, state, node, execute, discard}: {
-  sim: Sim; net: Net; state: SimState; node: string; execute(cmd: string): void; discard(): void;
+function PendingActions({sim, net, state, node, target, execute, discard}: {
+  sim: Sim; net: Net; state: SimState; node: string; target?: LabLink; execute(cmd: string): void; discard(): void;
 }){
   const [open, setOpen] = useState(false);
-  const changes = useMemo(() => open ? previewSessions(sim, net, state, node) : [], [open, sim, net, state, node]);
+  const preview = useMemo(() => open ? previewSwitch(sim, net, state, node, target) : undefined, [open, sim, net, state, node, target]);
+  const label = tr(target ? 'simPreviewConnectivity' : 'simPreviewSessions');
+  const path = preview?.connectivity;
   return <>
     <div className="row">
       <button type="button" onClick={() => execute('nv config diff')}>nv config diff</button>
       <button type="button" id="simPreviewSessions" aria-expanded={open} aria-controls="simSessionChanges"
-        onClick={() => setOpen(!open)}>{tr(open ? 'simHidePreview' : 'simPreviewSessions')}</button>
+        onClick={() => setOpen(!open)}>{open ? tr('simHidePreview') : label}</button>
       <button type="button" onClick={() => execute('nv config apply')}>nv config apply</button>
       <button type="button" id="simDiscard" onClick={discard}>{tr('simDiscard', {name: node})}</button>
     </div>
-    <div id="simSessionChanges" hidden={!open} role="region" aria-label={tr('simPreviewSessions')} tabIndex={0}>
-      {open && <>
+    <div id="simSessionChanges" hidden={!open} role="region" aria-label={label} tabIndex={0}>
+      {preview && <>
         <div className="sub">{tr('simPreviewScope', {name: node})}</div>
         <div aria-live="polite">
-          {changes.length ? changes.map(change =>
+          {preview.sessions.length ? preview.sessions.map(change =>
             <div key={change.iface} data-session-change={change.up ? 'up' : 'down'}>
               <strong>{tr(change.up ? 'simWouldEstablish' : 'simWouldDrop')}</strong>
               <code>{node} {change.iface} ↔ {change.peer} {change.peerIface}</code>
-            </div>) : tr('simNoSessionChange')}
+            </div>) : tr(target ? 'simSessionsStable' : 'simNoSessionChange')}
+          {path && target && <table id="simConnectivity">
+            <caption>{tr('simPreviewGrading')}</caption>
+            <thead><tr>
+              <th scope="col">{tr('simCheck')}</th>
+              <th scope="col">{tr('simCurrent')}</th>
+              <th scope="col">{tr('simProjected')}</th>
+            </tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row">{tr('simReturnRoute')} · {target.b.node} · {path.current.prefix}</th>
+                <td data-pass={path.current.returnRoute}>{tr(path.current.returnRoute ? 'simPresent' : 'simMissing')}</td>
+                <td data-pass={path.projected.returnRoute}>{tr(path.projected.returnRoute ? 'simPresent' : 'simMissing')}</td>
+              </tr>
+              <tr>
+                <th scope="row">Ping · {target.a.node} → {target.b.node}</th>
+                <td data-pass={path.current.replied}>{tr(path.current.replied ? 'simPingOk' : 'simPingFail')}</td>
+                <td data-pass={path.projected.replied}>{tr(path.projected.replied ? 'simPingOk' : 'simPingFail')}</td>
+              </tr>
+            </tbody>
+          </table>}
         </div>
       </>}
     </div>
@@ -372,7 +394,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 </button>)}
             </div>}
             {stagedCount > 0 && <StagedReview sim={sim} node={node} resume={resume} />}
-            {sim.pending[node] && <PendingActions key={node} sim={sim} net={net} state={state} node={node}
+            {sim.pending[node] && <PendingActions key={node} sim={sim} net={net} state={state} node={node} target={exercise || undefined}
               execute={cmd => { exec(cmd); input.current?.focus(); }}
               discard={() => {
                 const next = {...sim.pending};
