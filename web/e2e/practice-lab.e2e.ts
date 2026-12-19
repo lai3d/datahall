@@ -1522,3 +1522,23 @@ test('EVPN exercise: the overlay ping fails until both leaves map the VLAN to th
   await expect(goal).toHaveAttribute('data-complete', 'false');
   expect(new URL(page.url()).searchParams.get('lab')).toBe('evpn');
 });
+
+test('practice lab on a phone: the terminal is on screen when the lab opens, with the devices beside it', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openApp(page, '/?lang=en&lab');
+  const input = page.locator('#simInput'), devices = page.locator('#simDevices');
+  await expect(input).toBeInViewport({ratio: 1});
+  await expect(page.locator('#simOut')).toBeInViewport({ratio: 1});
+  // The topology comes after the terminal
+  const top = (sel: string) => page.locator(sel).evaluate(e => e.getBoundingClientRect().top);
+  expect(await top('#simTopology')).toBeGreaterThan(await top('#simInput'));
+  await devices.locator('[data-device="spine01"]').click();
+  await expect(page.locator('#sim')).toHaveAttribute('data-node', 'spine01');
+  await expect(devices.locator('[data-device="spine01"]')).toHaveAttribute('aria-pressed', 'true');
+  await input.fill('nv show vrf default router bgp neighbor'); await input.press('Enter');
+  await expect(page.locator('#simOut')).toContainText('cumulus@spine01:mgmt:~$ nv show vrf default router bgp neighbor');
+  await expect(page.locator('#simOut')).toContainText('swp1');
+  // Wide screens keep the topology as the only device picker
+  await page.setViewportSize({width: 1280, height: 720});
+  await expect(devices).toBeHidden();
+});
