@@ -226,3 +226,52 @@ for (const {mode, lang, state, evidence, answer} of [
     expect(errors).toEqual([]);
   });
 }
+
+test('random challenge hides the answer, repeats the same case and explains each repair', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=challenge');
+  const sim = page.locator('#sim'), goal = page.locator('#simGoal'), log = page.locator('#simOut');
+  const input = page.locator('#simInput'), probes = page.locator('#simProbe button');
+  const send = async (cmd: string) => { await input.fill(cmd); await input.press('Enter'); };
+  await expect(page.locator('#simMode')).toHaveValue('challenge');
+  const inspect = async () => {
+    await expect(goal).toContainText('failed ping');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await expect(sim.locator('#simReview, #simChecks, details, [data-ok], .sim-link.bgp')).toHaveCount(0);
+    await expect(page.locator('#simTry')).not.toContainText('fabric.txt');
+    await probes.first().click();
+    const evidence = await log.innerText();
+    const port = evidence.match(/bgp neighbor (swp\d+)/)?.[1];
+    expect(port).toBeTruthy();
+    const cause = evidence.includes('no BGP neighbor') ? 'neighbor' : evidence.includes('Bad peer AS') ? 'AS' : 'route';
+    if (cause === 'route') expect(evidence).toMatch(/sent-prefixes +0/);
+    return {port, cause, symptom: await goal.innerText()};
+  };
+  const first = await inspect();
+  await send('nv config patch /home/cumulus/datahall/fabric.txt');
+  await expect(log).toContainText('omits the reference');
+  await page.locator('#simRestart').click();
+  await expect(log).not.toContainText('omits the reference');
+  expect(await inspect()).toEqual(first);
+
+  for (let i = 0; i < 2; i++){
+    const round = i ? await inspect() : first;
+    if (i) expect(round.cause).not.toBe(first.cause);
+    await probes.nth(1).click();
+    await expect(log).toContainText('no route');
+    await probes.last().click();
+    await expect(log).toContainText(round.cause === 'route' ? '100% packet loss' : 'Network is unreachable');
+    await send(round.cause === 'route' ? 'nv set vrf default router bgp address-family ipv4-unicast redistribute connected'
+      : `nv set vrf default router bgp neighbor ${round.port} remote-as external`);
+    await expect(page.locator('#simReview')).toHaveCount(0);
+    await send('nv config apply');
+    await expect(goal).toHaveAttribute('data-complete', 'true');
+    await expect(page.locator('#simReview')).toContainText(round.cause === 'neighbor' ? 'no BGP neighbor'
+      : round.cause === 'AS' ? 'remote AS' : 'did not advertise connected routes');
+    await expect(page.locator('#simChecks button[data-ok=true]')).toHaveCount(3);
+    if (!i) await page.locator('#simNext').click();
+  }
+  await page.locator('#simMode').selectOption('repair');
+  await expect(page.locator('#sim details')).toHaveCount(1);
+  await expect(page.locator('#simNext')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

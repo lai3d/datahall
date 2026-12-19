@@ -5,7 +5,7 @@
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
-import {configDiff, editCommands, editOptions, initialCommands, REDISTRIBUTE, type LabMode} from './lab-config.ts';
+import {configDiff, editCommands, editOptions, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
@@ -34,7 +34,7 @@ export interface SimDevice {
   commands: string[];                       // the applied nv set commands
   mgmt: string;                             // eth0 address
 }
-export interface Sim {lab: Lab; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
+export interface Sim {lab: Lab; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
 // Which links are disconnected and when each last changed (seconds on the lab clock); boot is 0
 export interface SimState {links: Record<number, {down: boolean; at: number}>}
 export const START: SimState = {links: {}};
@@ -63,7 +63,10 @@ function configuredDevice(d: SimDevice, commands: string[], changedAt: number): 
   return device;
 }
 
-export function buildSim(lab: Lab, mode: LabMode = 'ready'): Sim{
+export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challenge = 'ready'): Sim{
+  const challenge = typeof setup === 'string' ? undefined : setup;
+  const mode = typeof setup === 'string' ? setup : setup.fault;
+  const target = challenge?.target ?? repairLink(lab);
   const devices: Record<string, SimDevice> = {};
   lab.nodes.forEach((n, index) => {
     devices[n.name] = {name: n.name, role: n.role, index, ports: [], addresses: {}, configured: new Set(), neighbors: {},
@@ -84,9 +87,9 @@ export function buildSim(lab: Lab, mode: LabMode = 'ready'): Sim{
   });
   for (const d of Object.values(devices)){
     d.ports.sort((a, b) => +/\d+$/.exec(a.name)![0] - +/\d+$/.exec(b.name)![0]);
-    if (d.role !== 'host') devices[d.name] = configuredDevice(d, initialCommands(lab, d.name, mode), 0);
+    if (d.role !== 'host') devices[d.name] = configuredDevice(d, initialCommands(lab, d.name, mode, target), 0);
   }
-  return {lab, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  return {lab, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -261,7 +264,7 @@ function table(head: string[], rows: string[][]): string[]{
 const tree = (rows: [string, string?, string?][]): string[] => table(['', 'operational', 'applied'], rows.map(r => [r[0], r[1] ?? '', r[2] ?? '']));
 const clock = (s: number): string => { const n = Math.max(0, Math.floor(s)); return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
 
-export type NoteKey = 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'help';
+export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'staged' | 'unchanged' | 'applied' | 'noPending' | 'noInterface' | 'noNeighbor' | 'noRoute' | 'incomplete' | 'ambiguous' | 'noFile' | 'noHost' | 'help';
 export interface Result {out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean}
 interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
@@ -447,6 +450,7 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
   return text([head, ...(!p.ok && last ? [1, 2, 3].map(i => `From ${last.ip} icmp_seq=${i} Destination Net Unreachable`) : []), ...tail(0)]);
 }
 function catCommand({sim, d}: Ctx, [file]: string[]): Result{
+  if (sim.challenge && (file === 'datahall/fabric.txt' || file === `${LAB_DIR}/fabric.txt`)) return note('challengeReference');
   const files: Record<string, string[] | undefined> = d.role === 'host'
     ? {'/etc/netplan/60-datahall.yaml': sim.lab.netplan[d.name]?.trimEnd().split('\n')}
     : {[`${LAB_DIR}/fabric.txt`]: sim.lab.commands[d.name], [`${LAB_DIR}/roce-practice.txt`]: sim.lab.practice[d.name], 'datahall/fabric.txt': sim.lab.commands[d.name], 'datahall/roce-practice.txt': sim.lab.practice[d.name]};
@@ -490,6 +494,7 @@ function configure({sim, d, now}: Ctx, tokens: string[]): Result | undefined{
   const reference = sim.lab.commands[d.name];
   const command = tokens.join(' ');
   if (verb === 'set' || verb === 'unset' || command === `config patch ${LAB_DIR}/fabric.txt`){
+    if (sim.challenge && verb === 'config') return note('challengeReference');
     // The only patch source is the immutable, generated answer key. No shell or filesystem access.
     let candidate: string[] | null = current;
     const paths = verb === 'config' ? reference.map(line => line.slice('nv set '.length)) : [rest.join(' ')];
@@ -561,7 +566,10 @@ export function run(sim: Sim, net: Net, node: string, line: string, now: number)
     case 'cat': return catCommand(c, args);
     case 'hostname': return text([d.name]);
     case 'clear': return {out: [], clear: true};
-    case 'help': case '?': return {out: HELP[d.role === 'host' ? 'host' : 'switch'].map(h => `  ${h}`), note: {key: 'help', arg: ''}};
+    case 'help': case '?': {
+      const lines = HELP[d.role === 'host' ? 'host' : 'switch'].filter(h => !sim.challenge || !h.endsWith('/fabric.txt'));
+      return {out: lines.map(h => `  ${h}`), note: {key: 'help', arg: ''}};
+    }
     default: return note('unsupported', line.trim());
   }
 }
@@ -587,6 +595,7 @@ export function complete(sim: Sim, net: Net, node: string, line: string): {line:
   } else if (tokens[0] === 'cat') options = d.role === 'host' ? ['/etc/netplan/60-datahall.yaml'] : [`${LAB_DIR}/fabric.txt`, `${LAB_DIR}/roce-practice.txt`];
   else if (tokens[0] === 'ping' || tokens[0] === 'traceroute') options = tokens.at(-1) === '-I' ? d.ports.map(p => p.name) : sim.names.filter(n => n !== node);
   else if (tokens[0] === 'ip') options = ['addr', 'link', 'route'];
+  if (sim.challenge) options = options.filter(o => o !== 'patch' && !o.endsWith('/fabric.txt'));
   options = options.filter(o => o.startsWith(last)).sort();
   if (!options.length) return {line, options: []};
   let common = options[0]!;

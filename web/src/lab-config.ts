@@ -1,14 +1,25 @@
 // The per-switch fabric.txt is both the answer key and the vocabulary of the exercise.
 // Keep names and address assignments tied to the plan. AS numbers may be changed to practice mismatches.
-import type {Lab} from './lab-export.ts';
+import type {Lab, LabLink} from './lab-export.ts';
 import type {SimDevice} from './lab-sim.ts';
 
-export type LabMode = 'ready' | 'repair' | 'as-mismatch' | 'missing-route' | 'empty';
+const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
+type Fault = typeof FAULTS[number];
+export type LabMode = 'ready' | 'empty' | Fault | 'challenge';
+export interface Challenge {fault: Fault; target: LabLink}
+
+// Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
+export function drawChallenge(lab: Lab, previous?: Challenge, random = Math.random): Challenge | undefined{
+  const links = lab.links.filter(l => l.kind === 'trunk');
+  if (!links.length) return undefined;
+  const faults = FAULTS.filter(f => f !== previous?.fault);
+  return {fault: faults[Math.floor(random() * faults.length)], target: links[Math.floor(random() * links.length)]};
+}
 
 // A bare ?lab and previously ignored query values still open the configured starter.
 export function starterMode(param: string | null): LabMode | null{
   if (param === null) return null;
-  return param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' ? param : 'ready';
+  return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' ? param : 'ready';
 }
 
 export function repairLink(lab: Lab){
@@ -17,11 +28,10 @@ export function repairLink(lab: Lab){
 
 const peer = 'vrf default router bgp neighbor ';
 export const REDISTRIBUTE = 'vrf default router bgp address-family ipv4-unicast redistribute connected';
-export function initialCommands(lab: Lab, node: string, mode: LabMode): string[]{
+export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, 'challenge'>, target: LabLink | undefined): string[]{
   const reference = lab.commands[node] ?? [];
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
-  const target = repairLink(lab);
   if (!target || target.a.node !== node) return reference;
 
   // Change only the applied leaf configuration. The solver derives the fault on both ends.

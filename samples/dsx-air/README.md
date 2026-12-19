@@ -17,6 +17,14 @@ Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
 The first cut removes one path. A successful ping alone can hide that loss of redundancy. The browser exercise does not verify how DSX Air imports files or runs commands at boot.
 
+### Random fault challenge
+
+[Start a challenge](https://datahall.qfc.network/?lang=en&lab=challenge) to investigate a failed ping. On a custom Spectrum-X plane with leaf–spine links, select **Random fault challenge** in the lab. Each new challenge picks a link and one fault. The topology hides session colors and the lab withholds the reference file.
+
+1. Select **Inspect BGP neighbor**, **Look up return route** and **ping**. Each button runs the command on the relevant device. Check the terminal prompt before editing.
+2. Stage your repair on the leaf and review `nv config diff`. Run `nv config apply`. Keep the planned local AS numbers on both switches.
+3. After the session, return route and ping recover, review the original fault and repeat the checks. **Restart** retries the same case. **Next fault** changes the cause and clears your edits. Opening the link again draws a new case.
+
 ### Repair a missing neighbor
 
 Select **Repair a missing neighbor** in the same lab. On `leaf01`, compare `nv config show -o commands` with `cat /home/cumulus/datahall/fabric.txt`. Run these commands one at a time.
@@ -78,6 +86,8 @@ The first command after `cd` checks both committed files. The second compares a 
 [Export assumptions and limits](../../docs/spectrum-x-review-2026-12-19.md#lab-export)
 
 ## 中文速查
+
+**[随机故障挑战](https://datahall.qfc.network/?lang=zh&lab=challenge)**　从一次 ping 失败开始。点击「查看 BGP 邻居」「查回程路由」和 ping，在对应设备上收集证据。留意终端提示符，在叶交换机上暂存修复，用 `nv config diff` 核对，再执行 `nv config apply`。两端本地 AS 号应保持不变。挑战中隐藏会话颜色和参考文件。修复后会显示原因与验证结果。「重新开始」重试本题，「下一题」换一种故障。重新打开链接会重新抽题。
 
 **免账号练习**　[打开两柜 GB300 练习环境](https://datahall.qfc.network/?lang=zh&lab)，在 `leaf01` 上分别运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。每一步都重新运行这两条命令。
 

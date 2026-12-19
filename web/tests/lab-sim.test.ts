@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
-import {repairLink, starterMode, type LabMode} from '../src/lab-config.ts';
+import {drawChallenge, repairLink, starterMode, type Challenge} from '../src/lab-config.ts';
 import {buildSim, checkRepair, complete, HELP, ping, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
 
@@ -178,7 +178,7 @@ describe('switch configuration practice', () => {
   const neighbor = 'vrf default router bgp neighbor swp3';
   const restore = `nv set ${neighbor} remote-as external`;
   const patch = 'nv config patch /home/cumulus/datahall/fabric.txt';
-  const session = (mode: LabMode = 'ready', design = L) => {
+  const session = (mode: Parameters<typeof buildSim>[1] = 'ready', design = L) => {
     let current = buildSim(design, mode);
     return {
       get sim(){ return current; },
@@ -214,7 +214,52 @@ describe('switch configuration practice', () => {
   it('opens only supported exercise names and preserves bare and unknown lab links', () => {
     expect(starterMode(null)).toBeNull();
     for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
-    for (const mode of ['as-mismatch', 'missing-route', 'repair', 'empty']) expect(starterMode(mode)).toBe(mode);
+    for (const mode of ['as-mismatch', 'missing-route', 'repair', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
+  });
+
+  it('draws only trunk links, avoids immediate fault repeats and skips planes without uplinks', () => {
+    const trunks = L.links.filter(l => l.kind === 'trunk');
+    expect(drawChallenge({...L, links: L.links.filter(l => l.kind === 'access')})).toBeUndefined();
+    for (const [i, fault] of ['repair', 'as-mismatch', 'missing-route'].entries()){
+      const round = drawChallenge(L, undefined, () => (i + 0.5) / 3)!;
+      expect(round.fault).toBe(fault);
+      for (const n of [0, 0.9999]){
+        const next = drawChallenge(L, round, () => n)!;
+        expect(next.fault).not.toBe(round.fault);
+        expect(next.target).toBe(n ? trunks.at(-1) : trunks[0]);
+      }
+    }
+  });
+
+  it.each(['repair', 'as-mismatch', 'missing-route'] as const)('replays and repairs a hidden %s on the selected uplink', fault => {
+    const target = L.links.filter(l => l.kind === 'trunk').at(-1)!;
+    const round: Challenge = {target, fault};
+    const s = session(round);
+    const {node, iface} = target.a;
+    const status = () => checkRepair(s.sim, s.net, target);
+    const original = JSON.stringify(L);
+    expect(node).not.toBe('leaf01');
+    expect(s.sim.devices.leaf01.commands).toEqual(L.commands.leaf01);
+    expect(status()).toMatchObject({complete: false, replied: false, returnRoute: false});
+    if (fault === 'repair') expect(status().session).toBeUndefined();
+    if (fault === 'as-mismatch') expect(status().session?.reason).toBe('Bad peer AS');
+    if (fault === 'missing-route') expect(status().session).toMatchObject({up: true, sent: 0});
+    for (const line of [patch, 'sudo ' + patch, 'cat datahall/fabric.txt', 'cat /home/cumulus/datahall/fabric.txt']){
+      expect(s.send(line, node).note?.key).toBe('challengeReference');
+      expect(s.sim.pending).toEqual({});
+    }
+    expect(s.send('help', node).out.join(' ')).not.toContain('fabric.txt');
+    expect(complete(s.sim, s.net, node, 'nv config patch ').line).toBe('nv config patch ');
+    const fix = fault === 'missing-route' ? 'nv set vrf default router bgp address-family ipv4-unicast redistribute connected'
+      : `nv set vrf default router bgp neighbor ${iface} remote-as external`;
+    s.send(fix, node);
+    expect(status().complete).toBe(false);
+    s.send('nv config apply', node);
+    expect(status().complete).toBe(true);
+    expect(s.sim.challenge).toBe(round);
+    expect(JSON.stringify(L)).toBe(original);
+    const restarted = session(round);
+    expect(checkRepair(restarted.sim, restarted.net, target).complete).toBe(false);
   });
 
   it('keeps the cable up but rejects the wrong remote AS until the leaf edit is applied', () => {
