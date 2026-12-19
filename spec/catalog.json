@@ -490,6 +490,16 @@
             "nics"
           ],
           "date": "2026-12-15"
+        },
+        {
+          "title": "Vera Rubin NVL72 AI Factory, Network Logical Architecture, Table 5 and Figures 16–17",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/network-logical-architecture",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "spectrumx"
+          ]
         }
       ],
       "ranges": {
@@ -509,6 +519,27 @@
           "32": 18,
           "64": 36,
           "144": 72
+        }
+      },
+      "spectrumx": {
+        "nics": 144,
+        "rails": 8,
+        "planes": 2,
+        "nicGbps": 800,
+        "leafNics": 54,
+        "referenceSpines": {
+          "radix": 128,
+          "perPlaneByRacks": {
+            "3": 2,
+            "6": 4,
+            "9": 6,
+            "12": 7,
+            "15": 9,
+            "18": 11,
+            "21": 14,
+            "24": 14,
+            "27": 18
+          }
         }
       }
     },
@@ -1167,7 +1198,7 @@
     },
     {
       "id": "sx",
-      "name": "Spectrum-X 以太网",
+      "name": "Spectrum-X 400G 以太网",
       "group": "net",
       "c": "--net",
       "kw": 8.3,
@@ -1189,7 +1220,7 @@
       "note": "每柜四台风冷 SN5610，各有 64 个 OSFP 插槽，可拆成 128 个 400G 端口。单台使用无源线缆时典型功耗为 900 W，插满 64 个光模块时为 2.08 kW。模型按每柜 8.3 kW、512 个端口计算，预算含交换机端满配双端口光模块。NVIDIA 的 GB300 企业参考架构表格写的是 SN5600，该型号已停产，同一文档的硬件章节列出 SN5610。每柜放四台是本项目的假设。",
       "i18n": {
         "en": {
-          "name": "Spectrum-X Ethernet",
+          "name": "Spectrum-X 400G Ethernet",
           "note": "Four air-cooled SN5610 switches per rack. Each has 64 OSFP cages that split into 128 ports at 400G. One switch draws 900 W typical with passive cables and 2.08 kW with 64 optical modules. The model uses 8.3 kW and 512 ports per rack and budgets for fully populated twin-port switch optics. NVIDIA’s Enterprise Reference Architecture for GB300 names the SN5600 in its tables, which has reached end of life, and lists the SN5610 in its hardware section. Four switches per rack is this project’s assumption."
         }
       },
@@ -1287,6 +1318,111 @@
           "i18n": {
             "zh": {
               "title": "每柜四台交换机，单台 2.08 kW，各配 64 个双端口光模块。固定预算按 4 × 68,000 + 256 × 2,125 美元取整至 82 万美元，不含光纤及网卡端光模块。每柜交换机数量为假设。"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sx6",
+      "name": "Spectrum-X 800G 以太网",
+      "group": "net",
+      "c": "--net",
+      "kw": 31.5,
+      "liq": 0,
+      "ports": 1024,
+      "radix": 128,
+      "portGbps": 800,
+      "cap": 1.71,
+      "h": 2.2,
+      "fabric": "spectrumx",
+      "note": "Vera Rubin 的以太网交换柜。按参考设计上限放 8 台风冷 SN6600，每台 3U、128 个 800G 端口。按配全重定时光模块时的典型功耗计算，每台 3.94 kW，满柜约 31.5 kW。预算含交换机端光模块估价，不含光纤和网卡端光模块。",
+      "i18n": {
+        "en": {
+          "name": "Spectrum-X 800G Ethernet",
+          "note": "Ethernet for Vera Rubin. Each rack models the reference maximum of eight air-cooled 3U SN6600 switches with 128 ports at 800G each. Typical draw with fully retimed optics is 3.94 kW per switch, about 31.5 kW for a full rack. The budget includes an allowance for switch optics and excludes fiber and NIC optics."
+        }
+      },
+      "parts": [
+        {
+          "kind": "ethswitch",
+          "n": 8,
+          "u": 3,
+          "ports": 128
+        }
+      ],
+      "sources": [
+        {
+          "title": "Vera Rubin NVL72 AI Factory, Networking Hardware, SN6600",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/networking-hardware",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "radix",
+            "portGbps",
+            "fabric",
+            "parts",
+            "liq"
+          ]
+        },
+        {
+          "title": "Vera Rubin NVL72 AI Factory, Data Center Design, switch rack elevations",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/data-center-design",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "parts",
+            "ports"
+          ]
+        },
+        {
+          "title": "Spectrum-6 SN6000 hardware manual, SN6600 specifications",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/sn6000hw/specifications",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "kw",
+            "liq",
+            "radix",
+            "portGbps"
+          ]
+        },
+        {
+          "title": "SN6600 switch 920-9N63F-00RI-3C0, reference price $91,584",
+          "publisher": "SwitchInfra",
+          "url": "https://www.switchinfra.com/products/7771",
+          "checked": "2026-12-19",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "Twin-port 2xDR4 module 980-9IAU1-00XM00, reference price $1,911.60 used as a budget proxy",
+          "publisher": "SwitchInfra",
+          "url": "https://www.switchinfra.com/products/7697",
+          "checked": "2026-12-19",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "Eight switches at 3.94 kW and 128 ports each. Budget estimate of $1.71M for 8 switches and 512 modules. The module price is a proxy, not a verified parts list.",
+          "checked": "2026-12-19",
+          "type": "estimate",
+          "supports": [
+            "kw",
+            "ports",
+            "cap",
+            "parts"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "按 8 台交换机计算，每台 3.94 kW、128 个端口。8 台交换机和 512 个光模块合计约 171 万美元。光模块单价仅用于估算，选型需另行确认。"
             }
           }
         }
@@ -1573,6 +1709,16 @@
           "url": "https://networking-docs.nvidia.com/9iat0mosfp800sprhs/",
           "date": "2026-09-28",
           "checked": "2026-12-18",
+          "type": "official",
+          "supports": [
+            "maxM"
+          ]
+        },
+        {
+          "title": "MMS4C1X FRO twin-port 2xDR4 single-mode optical transceiver, up to 500 m",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/9iau000xmosfptcvr1600",
+          "checked": "2026-12-19",
           "type": "official",
           "supports": [
             "maxM"

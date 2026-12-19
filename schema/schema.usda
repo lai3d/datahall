@@ -96,10 +96,10 @@ class "DataHallFabricPlaneAPI" (
         doc = "One-based switch numbers within each role, in switch index order."
     )
     token[] dchall:switchRacks (
-        doc = "Equipment names of IB racks in switch index order. An empty name marks a switch with no placement."
+        doc = "Equipment names of switch racks in switch index order. An empty name marks a switch with no placement."
     )
     int[] dchall:switchSlots (
-        doc = "One-based positions in the IB racks, or zero for unplaced switches."
+        doc = "One-based positions in the switch racks, or zero for unplaced switches."
     )
     token[] dchall:accessRacks (
         doc = "GPU equipment names in accessLinks order. A rack can feed multiple leaves."

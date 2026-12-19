@@ -142,6 +142,12 @@ describe('buildReport', () => {
     expect(eth).toContain('Ethernet racks (4 switches each)');
     expect(eth).toContain('Multimode optics, SR4');
     expect(eth).not.toContain('Single-mode optics, DR4');
+    const mixed = report([...list, {type: 'vr200', x: 0, z: 3}, {type: 'sx6', x: 0, z: 5}], CAT, 5,
+      {...META, fabric: {oversubscription: 1, railOptimized: true, network: 'spectrumx'}});
+    expect(mixed).toContain('400G Ethernet racks (4 switches each)');
+    expect(mixed).toContain('800G Ethernet racks (8 switches each)');
+    expect(mixed).toContain('Single-mode optics, DR4');
+    expect(mixed).toContain('Multimode optics, SR4');
     // No GPU racks, no section
     expect(report([{type: 'ib', x: 0, z: 0}], CAT, 5)).not.toContain('id="fabric"');
   });

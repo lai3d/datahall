@@ -1,5 +1,5 @@
 // Back-end (scale-out) fabric topology for the GPU racks in the hall, pure functions, no DOM dependency.
-// Informational: it does not take part in compute() or the power-on check, which counts one IB port per GPU.
+// Informational: it does not take part in compute() or the power-on check, which counts one switch port per GPU.
 // Fat-tree arithmetic for radix-k switches (k ports at the endpoint speed): one switch carries up to k endpoints;
 // two tiers carry k²/2 non-blocking (every leaf gives half its ports to endpoints and half to spines);
 // three tiers carry k³/4. An oversubscription ratio r gives each leaf k·r/(r+1) endpoint ports and k/(r+1) uplinks.
@@ -10,6 +10,7 @@ import {tr, catName} from './i18n.ts';
 
 export interface FabricPlanInput {
   endpoints: number;       // back-end NIC ports to connect
+  balanceUplinks?: boolean; // round up to equal bundles across the published spine count
   minSpines?: number;      // per-plane minimum for a matching reference design
   radix: number;           // switch ports at the endpoint speed (a split 800G port counts as two 400G ports)
   oversubscription: number;   // 1 = non-blocking; 2 = twice as much endpoint bandwidth as uplink bandwidth
@@ -39,7 +40,7 @@ function evenSpines(min: number, up: number): number{
   return min;
 }
 
-export function planFabric({endpoints, radix, oversubscription, rails, minSpines = 0, maxDown = Infinity}: FabricPlanInput): FabricPlan{
+export function planFabric({endpoints, radix, oversubscription, rails, minSpines = 0, maxDown = Infinity, balanceUplinks = false}: FabricPlanInput): FabricPlan{
   if (!(endpoints > 0) || !(radix >= 2)) return EMPTY;
   const r = Math.max(1, oversubscription), k = Math.floor(radix);
   const up = Math.max(1, Math.floor(k / (r + 1))), down = Math.max(1, Math.min(k - up, Math.floor(maxDown)));
@@ -50,7 +51,10 @@ export function planFabric({endpoints, radix, oversubscription, rails, minSpines
     return {...EMPTY, tiers: 1, leaves: 1, downPerLeaf: endpoints, switches: 1, endpointLinks: endpoints, maxTwoTier};
   // Leaves share their rail's endpoints evenly and take only the uplinks their endpoints need at the ratio
   const perRail = Math.ceil(endpoints / railCount), leavesPerRail = Math.ceil(perRail / down);
-  const perLeaf = Math.ceil(perRail / leavesPerRail), upLinks = Math.min(up, Math.ceil(perLeaf / r));
+  const perLeaf = Math.ceil(perRail / leavesPerRail), required = Math.ceil(perLeaf / r);
+  // Table 5 rounds 54 uplinks up to 55 or 56 for some Spectrum-6 spine counts.
+  const bundle = balanceUplinks && minSpines ? minSpines : 1;
+  const upLinks = Math.min(up, Math.ceil(required / bundle) * bundle);
   const leaves = railCount * leavesPerRail;
   const uplinks = leaves * upLinks;
   if (leaves <= k){
@@ -115,8 +119,6 @@ export const networkOf = (o: FabricOptions): Network => o.network ?? 'x800';
 
 // The switch rack of a network, and what a GPU rack needs from it: the top-level fields describe the
 // InfiniBand design, `spectrumx` the Ethernet one
-export const switchRack = (cat: Catalog, network: Network): CatalogItem | undefined =>
-  Object.values(cat).find(t => t.radix && t.ports && (t.fabric ?? 'x800') === network);
 export function rackFabric(t: CatalogItem, network: Network): RackFabric | null{
   if (network === 'spectrumx') return t.spectrumx ?? null;
   return t.fabric === 'x800' && t.nics && t.nicGbps
@@ -156,17 +158,25 @@ export interface FabricPlane {
   trunks: {from: number; to: number; count: number}[];
 }
 
+export interface SwitchPool {
+  type: string;
+  gbps: number;
+  radix: number;
+  perRack: number;
+  placed: number;
+  needed: number;
+  endpoints: number;
+}
+
 interface FabricSizing {
   modeled: TypeFabric[];
   skipped: {type: string; racks: number; reason: NotModeled}[];
   network: Network;
-  switchType: string | null;   // catalog id of the network's switch rack
-  radix: number;
-  perRack: number;             // switches one switch rack holds
+  pools: SwitchPool[];
   switchesNeeded: number;
   ibRacks: number;             // switch racks placed
   ibRacksNeeded: number;
-  gpuPorts: number;            // IB ports the power-on check asks for: one per GPU of every rack type
+  gpuPorts: number;            // ports the power-on check asks for: one per GPU of every rack type
   endpoints: number;           // back-end NIC ports of the modeled racks
   switchPorts: number;         // switch ports the modeled fabrics use (endpoint, uplink and core ports)
 }
@@ -191,35 +201,43 @@ interface PlacedPlane extends Pick<FabricPlane, 'type' | 'number' | 'switches'> 
 }
 
 export function placeFabric(items: Item[], cat: Catalog, opts: FabricOptions){
-  const network = networkOf(opts), sw = switchRack(cat, network);
-  const radix = sw?.radix ?? 0, perRack = sw ? Math.max(1, Math.floor((sw.ports ?? 0) / radix)) : 0;
-  const slots: Pos[] = items.filter(i => i.type === sw?.id).sort(byPos).flatMap(i => Array.from({length: perRack}, () => ({x: i.x, z: i.z})));
+  const network = networkOf(opts);
+  // GPU types at the same speed share slots. A spare 400G slot cannot host an 800G switch.
+  const inventory = Object.values(cat).filter(t => t.radix && t.ports && (t.fabric ?? 'x800') === network).map(sw => {
+    const radix = sw.radix!, perRack = Math.floor(sw.ports! / radix);
+    const racks = items.filter(i => i.type === sw.id).sort(byPos);
+    const pool: SwitchPool = {type: sw.id, gbps: sw.portGbps!, radix, perRack, placed: racks.length, needed: 0, endpoints: 0};
+    return {pool, racks, next: 0};
+  });
   const gpuRacks = new Map<string, Item[]>();
   for (const i of items) if (cat[i.type].gpus) gpuRacks.set(i.type, [...(gpuRacks.get(i.type) ?? []), i]);
   const out: FabricSizing & {planes: PlacedPlane[]} = {
-    planes: [], modeled: [], skipped: [], network, switchType: sw?.id ?? null, radix, perRack,
-    switchesNeeded: 0, ibRacks: slots.length / (perRack || 1),
+    planes: [], modeled: [], skipped: [], network, pools: inventory.map(i => i.pool),
+    switchesNeeded: 0, ibRacks: inventory.reduce((n, i) => n + i.pool.placed, 0),
     ibRacksNeeded: 0, gpuPorts: items.reduce((n, i) => n + (cat[i.type].gpus ?? 0), 0), endpoints: 0, switchPorts: 0,
   };
-  let next = 0;   // next free switch slot; leaves take slots first, then spines, then cores, fabric by fabric
   // Fabrics in catalog order, so the result depends only on what is placed and where
   for (const t of Object.values(cat)){
     const racks = gpuRacks.get(t.id)?.sort(byPos);
     if (!racks) continue;
     const f = rackFabric(t, network);
-    if (!f || !sw){
+    if (!f || !inventory.length){
       const reason: NotModeled = network === 'spectrumx' ? 'noSpectrumx'
         : t.fabric === 'quantum2' || t.fabric === 'ethernet' ? t.fabric : 'unsourced';
       out.skipped.push({type: t.id, racks: racks.length, reason}); continue;
     }
-    if (f.nicGbps !== sw.portGbps){ out.skipped.push({type: t.id, racks: racks.length, reason: 'speed'}); continue; }
+    const stock = inventory.find(i => i.pool.gbps === f.nicGbps);
+    if (!stock){ out.skipped.push({type: t.id, racks: racks.length, reason: 'speed'}); continue; }
+    const {pool, racks: switchRacks} = stock;
+    const {radix, perRack} = pool;
     const planes = f.planes ?? 1, perRackPlane = f.nics / planes;
     const rails = opts.railOptimized ? Math.max(1, Math.round(f.rails / planes)) : 1;
     // A reference table applies only at the published rack counts, per independent plane.
     const ref = f.referenceSpines, reference = opts.railOptimized && opts.oversubscription === 1;
     const minSpines = reference && ref?.radix === radix ? ref.perPlaneByRacks[racks.length] : undefined;
     const plan = planFabric({endpoints: racks.length * perRackPlane, radix, oversubscription: opts.oversubscription, rails, minSpines,
-      maxDown: reference ? f.leafNics : undefined});
+      maxDown: reference ? f.leafNics : undefined, balanceUplinks: network === 'spectrumx'});
+    pool.endpoints += racks.length * f.nics;
     out.modeled.push({type: t.id, racks: racks.length, planes, rails, endpoints: racks.length * f.nics, plan, switches: plan.switches * planes});
     out.endpoints += racks.length * f.nics;
     out.switchPorts += planes * (plan.endpointLinks + 2 * plan.uplinks + 2 * plan.coreLinks);
@@ -227,8 +245,8 @@ export function placeFabric(items: Item[], cat: Catalog, opts: FabricOptions){
       const switches: FabricSwitch[] = [];
       const take = (role: FabricSwitch['role'], n: number) => Array.from({length: n}, (_, i) => {
         const index = switches.length;
-        switches.push({role, number: i + 1, rack: slots[next] ?? null, slot: next % perRack + 1});
-        next++;
+        const slot = stock.next++, rack = switchRacks[Math.floor(slot / perRack)];
+        switches.push({role, number: i + 1, rack: rack ? {x: rack.x, z: rack.z} : null, slot: slot % perRack + 1});
         return index;
       });
       const leaves = take('leaf', plan.leaves), spines = take('spine', plan.spines), cores = take('core', plan.cores);
@@ -236,7 +254,10 @@ export function placeFabric(items: Item[], cat: Catalog, opts: FabricOptions){
     }
     out.switchesNeeded += plan.switches * planes;
   }
-  out.ibRacksNeeded = perRack ? Math.ceil(out.switchesNeeded / perRack) : 0;
+  for (const {pool, next} of inventory){
+    pool.needed = Math.ceil(next / pool.perRack);
+    out.ibRacksNeeded += pool.needed;
+  }
   return out;
 }
 
@@ -271,25 +292,32 @@ function wirePlane({type, number, switches, racks, rails, perRackPlane, plan, le
 
 export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], opts: FabricOptions): HallFabric{
   const placement = placeFabric(items, cat, opts);
-  const gbps = placement.switchType ? cat[placement.switchType].portGbps ?? 0 : 0;
   const out: HallFabric = {...placement, planes: placement.planes.map(wirePlane),
-    byClass: Object.fromEntries(cables.filter(c => c.gbps === gbps).map(c => [c.id, 0])), beyond: 0, unplaced: 0, longestM: 0, nicRuns: 0, switchRuns: 0};
-  const runs = {nic: [] as {lengthM: number; n: number}[], sw: [] as {lengthM: number; n: number}[]};
-  const run = (kind: 'nic' | 'sw', a: Pos | null, b: Pos | null, n: number) => {
-    if (!a || !b){ out.unplaced += n; return; }
-    runs[kind].push({lengthM: a.x === b.x && a.z === b.z ? IN_RACK_M : runLength(a, b, RUN), n});
-  };
-  for (const plane of out.planes){
-    for (const a of plane.access) run('nic', a.rack, plane.switches[a.leaf].rack, a.count);
-    for (const b of plane.trunks) run('sw', plane.switches[b.from].rack, plane.switches[b.to].rack, b.count);
+    byClass: {}, beyond: 0, unplaced: 0, longestM: 0, nicRuns: 0, switchRuns: 0};
+  for (const pool of placement.pools){
+    if (!pool.needed) continue;
+    // Spectrum-6 is modeled with twin-port DR4 optics, including within a rack.
+    // The 800G copper classes in the catalog are for Quantum-X800.
+    const classes = cables.filter(c => c.gbps === pool.gbps && (pool.type !== 'sx6' || c.id === 'dr4'));
+    for (const c of classes) out.byClass[c.id] = 0;
+    const runs = {nic: [] as {lengthM: number; n: number}[], switch: [] as {lengthM: number; n: number}[]};
+    function run(kind: keyof typeof runs, a: Pos | null, b: Pos | null, n: number){
+      if (!a || !b){ out.unplaced += n; return; }
+      runs[kind].push({lengthM: a.x === b.x && a.z === b.z ? IN_RACK_M : runLength(a, b, RUN), n});
+      if (kind === 'nic') out.nicRuns += n; else out.switchRuns += n;
+    }
+    for (const plane of out.planes){
+      if (rackFabric(cat[plane.type], out.network)?.nicGbps !== pool.gbps) continue;
+      for (const a of plane.access) run('nic', a.rack, plane.switches[a.leaf].rack, a.count);
+      for (const b of plane.trunks) run('switch', plane.switches[b.from].rack, plane.switches[b.to].rack, b.count);
+    }
+    for (const kind of ['nic', 'switch'] as const){
+      const t = tally(runs[kind], matchingCables(classes, pool.gbps, kind));
+      for (const [id, n] of Object.entries(t.byClass)) out.byClass[id] += n;
+      out.beyond += t.beyond;
+      out.longestM = Math.max(out.longestM, t.longestM);
+    }
   }
-  for (const [kind, ends] of [['nic', 'nic'], ['sw', 'switch']] as const){
-    const t = tally(runs[kind], matchingCables(cables, gbps, ends));
-    for (const [id, n] of Object.entries(t.byClass)) out.byClass[id] += n;
-    out.beyond += t.beyond; out.longestM = Math.max(out.longestM, t.longestM);
-  }
-  out.nicRuns = runs.nic.reduce((n, r) => n + r.n, 0);
-  out.switchRuns = runs.sw.reduce((n, r) => n + r.n, 0);
   return out;
 }
 
@@ -306,24 +334,31 @@ export function fabricText(f: HallFabric, cat: Catalog, cables: CableClass[]): F
   const net = netLabel(f.network);
   const skipped = f.skipped.map(s => tr('fabricSkipped', {name: catName(cat[s.type]!), reason: tr(WHY[s.reason], {net})}));
   if (!f.modeled.length) return {rows: [], status: null, skipped};
-  const gbps = f.switchType ? cat[f.switchType]!.portGbps ?? 0 : 0;
+  const used = f.pools.filter(p => p.needed);
+  const label = (p: SwitchPool) => used.length > 1 || p.type === 'sx6' ? p.gbps + 'G ' + net : net;
   const rows: [string, string][] = f.modeled.map(m => [catName(cat[m.type]!), m.planes > 1
     ? tr('fabricTypePlanes', {racks: m.racks, leaves: m.plan.leaves, spines: m.plan.spines, planes: m.planes})
     : tr('fabricTypeValue', {racks: m.racks, leaves: m.plan.leaves, spines: m.plan.spines})]);
+  for (const p of used) rows.push([tr('rowFabricNics'), tr('rowFabricNicsValue', {n: p.endpoints.toLocaleString(), gbps: p.gbps})]);
   rows.push(
-    [tr('rowFabricNics'), tr('rowFabricNicsValue', {n: f.endpoints.toLocaleString(), gbps})],
     [tr('rowFabricTiers'), String(Math.max(...f.modeled.map(m => m.plan.tiers)))],
     [tr('rowFabricSwitches'), f.switchesNeeded.toLocaleString()],
-    [tr('rowFabricIbRacks', {per: f.perRack, net}), tr('rowFabricIbRacksValue', {need: f.ibRacksNeeded, placed: f.ibRacks})],
+    ...used.map(p => [tr('rowFabricIbRacks', {per: p.perRack, net: label(p)}), tr('rowFabricIbRacksValue', {need: p.needed, placed: p.placed})] as [string, string]),
     [tr('rowFabricPortsPerNic'), (f.switchPorts / f.endpoints).toFixed(1)],
-    ...cables.filter(c => c.gbps === gbps).map(c => [cableLabel(c), (f.byClass[c.id] ?? 0).toLocaleString()] as [string, string]),
+    ...cables.filter(c => Object.hasOwn(f.byClass, c.id)).map(c => [cableLabel(c), (f.byClass[c.id] ?? 0).toLocaleString()] as [string, string]),
   );
   if (f.unplaced) rows.push([tr('rowFabricUnplaced', {net}), f.unplaced.toLocaleString()]);
   if (f.beyond) rows.push([tr('rowFabricBeyond'), f.beyond.toLocaleString()]);
   if (f.longestM) rows.push([tr('rowFabricLongest'), `${f.longestM.toFixed(1)} m`]);
-  const status = f.ibRacks >= f.ibRacksNeeded ? {lvl: 'ok' as const, txt: tr('fabricEnough', {placed: f.ibRacks, net})}
-    : {lvl: 'warn' as const, txt: f.gpuPorts <= f.ibRacks * f.perRack * f.radix && f.ibRacks
-      ? tr('fabricShort', {gpus: f.gpuPorts, ports: f.ibRacks * f.perRack * f.radix, need: f.ibRacksNeeded, placed: f.ibRacks, net})
-      : tr('fabricShortAlso', {need: f.ibRacksNeeded, placed: f.ibRacks, net})};
+  const deficits = used.filter(p => p.placed < p.needed);
+  const ports = f.pools.reduce((sum, p) => sum + p.placed * p.perRack * p.radix, 0);
+  const status = !deficits.length
+    ? {lvl: 'ok' as const, txt: tr('fabricEnough', {placed: used.reduce((sum, p) => sum + p.placed, 0), net: used.length === 1 ? label(used[0]) : net})}
+    : {lvl: 'warn' as const, txt: deficits.map(p => {
+      const counts = {need: p.needed, placed: p.placed, net: label(p)};
+      return f.gpuPorts <= ports && used.length === 1 && p.placed
+        ? tr('fabricShort', {...counts, gpus: f.gpuPorts, ports})
+        : tr('fabricShortAlso', counts);
+    }).join(' ')};
   return {rows, status, skipped};
 }

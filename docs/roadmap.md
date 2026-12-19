@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (Vera Rubin networking)
+## Now (DSX Air export checks)
 
-Extend Spectrum-X planning to Vera Rubin. Verify the 800G Spectrum-6 switch and rack assumptions against the reference design before adding a second Ethernet rack to the catalog. Keep GB300 plans and existing links compatible.
+Prepare small GB300 and Vera Rubin lab examples and check the topology files offline before the first DSX Air import. Record expected switch, host and link counts so an account holder can compare the imported labs against the plans.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -44,6 +44,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Vera Rubin Spectrum-X planning with eight air-cooled SN6600 switches per 800G rack. [Nine reference sizes](spectrum-x-review-2026-12-19.md#vera-rubin-on-spectrum-x) match NVIDIA’s switch and cable counts. GB300 and Vera Rubin keep separate slots and cable classes in mixed halls, growth phases and exports (2026-12-19).
 - ✅ New AMD Helios racks occupy two adjacent cells. Placement, dragging, goal layouts, repairs and floor estimates respect both cells. Drafts, share links, USD and `layout.json` preserve the footprint. Older racks keep their single cell until replaced (2026-12-19).
 - ✅ Spectrum-X Ethernet back-end. Choose Spectrum-X in Design to plan GB300 halls with 400G switches in their own four-switch racks. At 2, 4 and 8 racks the leaf and spine counts match NVIDIA’s Enterprise Reference Architecture. The cable bill, growth phases, 3D links, failure drill, report, share links, `layout.json` and USD follow the chosen network. [Sources and assumptions](spectrum-x-review-2026-12-19.md) (2026-12-19).
 - ✅ Hands-on lab export. One plane of a Spectrum-X plan becomes an NVIDIA DSX Air topology with Cumulus Linux switches, representative hosts and NVUE command files for BGP unnumbered, RoCE and adaptive routing. The file follows the documented import format and still needs a first real import (2026-12-19).

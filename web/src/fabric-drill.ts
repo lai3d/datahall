@@ -5,7 +5,7 @@ import {keyOf} from './grid.ts';
 
 export type FabricFault = {kind: 'switch' | 'access' | 'trunk'; index: number};
 
-// Preserve the planner's slot assignments when an entire IB rack goes offline.
+// Preserve the planner's slot assignments when an entire switch rack goes offline.
 export function unavailableSwitches(plane: FabricPlane, failed: ReadonlySet<string>){
   const unavailable = new Set<number>();
   plane.switches.forEach(({rack}, i) => {

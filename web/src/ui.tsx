@@ -6,7 +6,7 @@ import type {CSSProperties, ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {CABLES, CATALOG, CAT, CATALOG_VERSION} from './catalog.ts';
-import {cableLabel, fabricText, hallFabric, IN_RACK_M, netLabel, networkOf, NETWORKS, OVERSUBSCRIPTION, RUN, switchRack} from './fabric.ts';
+import {cableLabel, fabricText, hallFabric, IN_RACK_M, netLabel, networkOf, NETWORKS, OVERSUBSCRIPTION, RUN} from './fabric.ts';
 import type {FabricOptions, HallFabric} from './fabric.ts';
 import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
 import {DesignLinks, type LinkControls} from './fabric-links-panel.tsx';
@@ -159,7 +159,7 @@ function SceneStatus(){
 }
 
 function Editor({model, version}: {model: HallModel; version: number}){
-  // The two tabs share the exact wiring. A failed IB rack takes its original
+  // The two tabs share the exact wiring. A failed switch rack takes its original
   // slots offline without moving the remaining switches to different racks.
   const network = model.planned.filter(i => CAT[i.type].gpus || CAT[i.type].radix);
   const wiring = JSON.stringify([state.fabric, network.map(i => [i.type, i.x, i.z])]);
@@ -403,7 +403,7 @@ function Method(){
             <li>{tr('mDist', {cap: CAT.rpp.dist ?? 0})}</li>
             <li>{tr('mLiquid', {cap: CAT.cdu.liqCool ?? 0, ovh: CAT.cdu.ovh ?? 0})}</li>
             <li>{tr('mAir', {cap: CAT.crah.airCool ?? 0, ovh: CAT.crah.ovh ?? 0})}</li>
-            <li>{tr('mNetwork', {ports: CAT.ib.ports ?? 0, eth: CAT.sx.ports ?? 0})}</li>
+            <li>{tr('mNetwork', {ports: CAT.ib.ports ?? 0, eth: CAT.sx.ports!, total: CAT.sx6.ports!})}</li>
             <li>{tr('mUtility')}</li>
           </ul>
           <p>{tr('mPerDevice')}</p>
@@ -429,7 +429,7 @@ function Method(){
         <section id="m-fabric">
           <h3>{tr('mHFabric')}</h3>
           <p>{tr('mFabric', {types: CATALOG.filter(t => t.fabric === 'x800').map(catName).join(tr('listSep')), k: CAT.ib.radix ?? 0, max: ((CAT.ib.radix ?? 0) ** 2 / 2).toLocaleString()})}</p>
-          <p>{tr('mFabricSpectrumx', {types: CATALOG.filter(t => t.spectrumx).map(catName).join(tr('listSep')), k: CAT.sx.radix ?? 0, gbps: CAT.sx.portGbps ?? 0, per: (CAT.sx.ports ?? 0) / (CAT.sx.radix ?? 1)})}</p>
+          <p>{tr('mFabricSpectrumx')}</p>
           <p>{tr('mFabricCables', {classes: CABLES.map(cableLabel).join(tr('listSep'))})}</p>
           <p>{tr('mFabricLeaves')}</p>
           <ul className="devices">
@@ -796,16 +796,16 @@ function ModePanel({mode, children}: {mode: PanelMode; children: ReactNode}){
 }
 
 // Back-end fabric (fabric.ts): leaf and spine switches and cables for the GPU racks within the viewed phase. Informational;
-// the power-on check keeps counting one IB port per GPU. Options travel with the layout.
+// the power-on check keeps counting one switch port per GPU. Options travel with the layout.
 function Fabric({fabric: f, children}: {fabric: HallFabric; children: ReactNode}){
   const {oversubscription, railOptimized} = state.fabric;
-  const network = networkOf(state.fabric), sw = switchRack(CAT, network);
+  const network = networkOf(state.fabric);
   const text = fabricText(f, CAT, CABLES);
   const hasGpus = f.gpuPorts > 0;
   return (
     <>
       <h2>{tr('hFabric')}</h2>
-      <p className="sub">{tr(network === 'spectrumx' ? 'fabricIntroSpectrumx' : 'fabricIntro', {k: f.radix, gbps: sw?.portGbps ?? 0})}</p>
+      <p className="sub">{network === 'spectrumx' ? tr('fabricIntroSpectrumx') : tr('fabricIntro', {k: CAT.ib.radix!, gbps: CAT.ib.portGbps!})}</p>
       <div className="energy" id="fabric" data-network={network} data-switches={f.switchesNeeded} data-ib-needed={f.ibRacksNeeded}>
         <div className="field">
           <span>{tr('fabricNetwork')}</span>

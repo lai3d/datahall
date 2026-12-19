@@ -8,7 +8,7 @@
         string asset_type = "data_hall_layout"
         string "dchall:schemaVersion" = "0.3"
         string "dchall:catalogVersion" = "2026-12-19"
-        string "dchall:modelVersion" = "1.1"
+        string "dchall:modelVersion" = "1.2"
         string generator = "GPU Data Hall Builder"
         dictionary SimReady_Metadata = {
         }

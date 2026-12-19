@@ -105,7 +105,7 @@ class "DataHallFabricPlaneAPI" (
     )
     token[] dchall:switchRacks (
         customData = {
-            string userDocBrief = "Equipment names of IB racks in switch index order."
+            string userDocBrief = "Equipment names of switch racks in switch index order."
         }
     )
     token[] dchall:switchRoles (
@@ -115,7 +115,7 @@ class "DataHallFabricPlaneAPI" (
     )
     int[] dchall:switchSlots (
         customData = {
-            string userDocBrief = "One-based positions in the IB racks, or zero for unplaced switches."
+            string userDocBrief = "One-based positions in the switch racks, or zero for unplaced switches."
         }
     )
     int3[] dchall:trunkLinks (

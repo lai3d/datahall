@@ -3,7 +3,7 @@ import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {openApp, openMode} from './helpers.ts';
 
-const HALL = '#layout=1,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,ib:4.5,vr200:6.3,cdu:8.5,rpp:9.5';
+const HALL = '#layout=1,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,ib:4.5,gb200:6.3,cdu:8.5,rpp:9.5';
 
 test('Spectrum-X: the reference plan for two GB300 racks, its own switch racks and a lab export', async ({page}) => {
   const errors = await openApp(page, `/?lang=en${HALL}`);
@@ -22,7 +22,7 @@ test('Spectrum-X: the reference plan for two GB300 racks, its own switch racks a
   await expect(fabric).toContainText('288 × 400G');
   await expect(fabric).toContainText('Multimode optics, SR4');
   await expect(fabric).not.toContainText('DR4');
-  await expect(page.locator('#fabricSkipped')).toContainText('Vera Rubin NVL72: not modeled. No Spectrum-X design');
+  await expect(page.locator('#fabricSkipped')).toContainText('GB200 NVL72: not modeled. No Spectrum-X design');
 
   const lab = page.locator('#lab');
   await expect(lab).toHaveAttribute('data-switches', '6');
@@ -78,5 +78,25 @@ test('Spectrum-X in Chinese: the rack details list the Ethernet switches', async
   await page.locator('#fabricNetwork button[data-n="spectrumx"]').click();
   await expect(page.locator('#fabricStatus')).toHaveText('现有 3 个以太网机柜放得下这个网络需要的全部交换机。');
   await expect(page.locator('#lab')).toContainText('动手实验');
+  expect(errors).toEqual([]);
+});
+
+test('Vera Rubin on Spectrum-X uses both eight-slot 800G racks and leaves the 400G rack alone', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en#layout=4,5,vr200:5.3-6.3-7.3,sx:3.5,sx6:5.5-6.5,@f:1_rail_sx');
+  await openMode(page, 'design');
+  const fabric = page.locator('#fabric');
+  await expect(fabric).toHaveAttribute('data-switches', '12');
+  await expect(fabric).toHaveAttribute('data-ib-needed', '2');
+  await expect(fabric).toContainText('432 × 800G');
+  await expect(fabric).toContainText('800G Ethernet racks (8 switches each)');
+  await expect(page.locator('#fabricStatus')).toContainText('2 800G Ethernet racks');
+  await expect(fabric).toContainText('Single-mode optics, DR4');
+  await expect(fabric).not.toContainText('Multimode optics');
+  await page.locator('#fabric3dPlane').selectOption('1');
+  await expect(page.locator('#fabric3dCount')).toHaveText('8 bundles · 216 live links');
+  await expect(page.locator('#lab')).toHaveAttribute('data-hosts', '3');
+  await expect(page.locator('#growthFabric')).toContainText('800G · 2 needed, 2 placed');
+  await page.locator('#palette button[data-t="sx6"]').click();
+  await expect(page.locator('#parts')).toHaveAttribute('data-parts', 'ethswitch:8');
   expect(errors).toEqual([]);
 });

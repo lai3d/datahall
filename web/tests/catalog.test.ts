@@ -106,24 +106,27 @@ describe('catalog', () => {
     for (const t of CATALOG.filter(t => !t.gpus && !t.radix)) expect(t.fabric, t.id).toBeUndefined();
   });
 
-  // One switch rack per network, and every Spectrum-X design matches its switch and splits evenly
+  // One switch rack per network and speed, and every Spectrum-X design matches its switch and splits evenly
   it('Spectrum-X designs match the Ethernet switch rack', () => {
     const eth = CATALOG.filter(t => t.fabric === 'spectrumx');
-    expect(eth.map(t => t.id)).toEqual(['sx']);
-    const sw = eth[0]!;
-    expect(sw.gpus).toBeUndefined();
-    expect(sw.ports! % sw.radix!).toBe(0);
+    expect(eth.map(t => t.id)).toEqual(['sx', 'sx6']);
+    expect(new Set(eth.map(t => t.portGbps)).size).toBe(eth.length);
+    for (const sw of eth){
+      expect(sw.gpus).toBeUndefined();
+      expect(sw.ports! % sw.radix!).toBe(0);
+    }
     const racks = CATALOG.filter(t => t.spectrumx);
-    expect(racks.map(t => t.id)).toEqual(['gb300']);
+    expect(racks.map(t => t.id)).toEqual(['gb300', 'vr200']);
     for (const t of racks){
       const f = t.spectrumx!, planes = f.planes ?? 1;
+      const sw = eth.find(sw => sw.portGbps === f.nicGbps)!;
       expect(t.gpus, t.id).toBeDefined();
       expect(f.nicGbps, t.id).toBe(sw.portGbps);
       expect(f.nics % planes, t.id).toBe(0);
       expect(f.rails % planes, t.id).toBe(0);
       expect(f.nics % f.rails, t.id).toBe(0);
       expect(f.referenceSpines?.radix, t.id).toBe(sw.radix);
-      // Each 800G NIC port splits into one link per plane
+      // Both configurations preserve aggregate NIC bandwidth
       expect(f.nics * f.nicGbps, t.id).toBe(t.nics! * t.nicGbps!);
       // A leaf serves whole racks of one rail and keeps as many uplinks free
       const perRackRail = f.nics / f.rails;
@@ -139,6 +142,11 @@ describe('catalog', () => {
     expect(CAT.sx.ports).toBe(part!.n * 128);
     expect(CAT.sx.kw).toBeCloseTo(Math.round(part!.n * 2.08 * 10) / 10);
     expect(CAT.sx.liq).toBe(0);
+  });
+
+  it('sizes the 800G rack at the eight-switch reference maximum', () => {
+    expect(CAT.sx6.parts).toEqual([{kind: 'ethswitch', n: 8, u: 3, ports: 128}]);
+    expect(CAT.sx6).toMatchObject({ports: 8 * 128, radix: 128, portGbps: 800, liq: 0, kw: 31.5, cap: 1.71});
   });
 
   it('cable classes are sourced and ordered by reach', () => {
