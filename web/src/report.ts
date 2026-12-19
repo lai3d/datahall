@@ -192,7 +192,7 @@ function fabricSection(list: Item[], CAT: Catalog, opts: FabricOptions): string{
     ...(text.status ? [`<li class="${text.status.lvl}">${esc(text.status.txt)}</li>`] : []),
     ...text.skipped.map(s => `<li>${esc(s)}</li>`),
   ];
-  const cables = CABLES.filter(c => text.rows.length && f.switchType && c.gbps === CAT[f.switchType]!.portGbps)
+  const cables = CABLES.filter(c => Object.hasOwn(f.byClass, c.id))
     .map(c => `<li><strong>${esc(cableLabel(c))}</strong>${sourceLine(c)}</li>`);
   return `<section id="fabric"><h2>${esc(tr('repHFabric'))}</h2>` +
     (text.rows.length ? `<p class="sub">${esc(tr('repFabricOptions', {net: tr(networkOf(opts) === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800'), r: opts.oversubscription, rails: tr(opts.railOptimized ? 'repRailsOn' : 'repRailsOff')}))}</p>` +

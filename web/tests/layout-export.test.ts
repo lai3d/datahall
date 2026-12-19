@@ -107,6 +107,24 @@ describe('Quantum-X800 export', () => {
     expect(bad.warnings).toHaveLength(1);
   });
 
+  it('round-trips both Ethernet speeds with independent slots through USD and layout.json', () => {
+    const fabric = {railOptimized: true, oversubscription: 1, network: 'spectrumx' as const};
+    const list = toItems([['gb300', 0, 0], ['vr200', 1, 0], ['sx', 0, 2], ['sx6', 1, 2]]);
+    const layout = buildLayout(list, CAT, 5, GRID, {...META, fabric});
+    expect(validate(layout), JSON.stringify(validate.errors)).toBe(true);
+    const planes = layout.fabric!.planes;
+    expect(planes.flatMap(p => p.switches.filter(s => s.rack && p.type === 'vr200').map(s => [s.rack, s.slot])))
+      .toEqual(Array.from({length: 8}, (_, i) => ['R03_C02', i + 1]));
+    const parsed = importUsda(buildUsda(list, CAT, 5, GRID, {...META, fabric}), CAT, GRID);
+    expect(parsed.warnings).toEqual([]);
+    expect(buildLayout(toItems(parsed.list), CAT, parsed.u, GRID, {...META, fabric: parsed.fabric})).toEqual(layout);
+    planes[0].switches[0].slot = 5;
+    expect(validate(layout)).toBe(false);
+    planes[0].switches[0].slot = 1;
+    layout.fabric!.network = 'x800';
+    expect(validate(layout)).toBe(false);
+  });
+
   it('exports a Spectrum-X plan with four switches per rack and reads the network back', () => {
     const fabric = {railOptimized: true, oversubscription: 1, network: 'spectrumx' as const};
     const eth = toItems([['gb300', 2, 3], ['gb300', 3, 3], ['sx', 3, 5], ['sx', 4, 5], ['sx', 5, 5], ['ib', 6, 5]]);

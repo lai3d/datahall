@@ -65,8 +65,7 @@ describe('Spectrum-X Ethernet', () => {
   it.each([[2, 8, 4, 18], [4, 16, 8, 9], [8, 32, 12, 6]])('matches the reference design at %i racks: %i leaves, %i spines, %i links per leaf and spine', (racks, leaves, spines, perPair) => {
     const f = hall(racks, 11);
     expect(f.network).toBe('spectrumx');
-    expect(f.switchType).toBe('sx');
-    expect([f.radix, f.perRack]).toEqual([128, 4]);
+    expect(f.pools.filter(p => p.needed)).toMatchObject([{type: 'sx', radix: 128, perRack: 4}]);
     const [m] = f.modeled;
     expect(m).toMatchObject({type: 'gb300', planes: 2, rails: 4, endpoints: racks * 144});
     expect([m!.plan.leaves * 2, m!.plan.spines * 2]).toEqual([leaves, spines]);
@@ -78,6 +77,43 @@ describe('Spectrum-X Ethernet', () => {
     expect(f.unplaced).toBe(0);
     expect(f.nicRuns).toBe(racks * 144);
     expect(f.switchRuns).toBe(racks * 144);
+  });
+
+  // NVIDIA Vera Rubin NVL72 Enterprise Reference Architecture, Table 5 (both planes).
+  it.each([
+    [3, 8, 4, 432], [6, 16, 8, 896], [9, 24, 12, 1296], [12, 32, 14, 1792], [15, 40, 18, 2160],
+    [18, 48, 22, 2640], [21, 56, 28, 3136], [24, 64, 28, 3584], [27, 72, 36, 3888],
+  ])('matches Vera Rubin at %i racks with %i leaves, %i spines and %i ISLs', (n, leaves, spines, isls) => {
+    const racks = [...row('vr200', 1, Math.min(16, n)), ...row('vr200', 2, Math.max(0, n - 16))];
+    const needed = Math.ceil((leaves + spines) / 8);
+    const f = hallFabric([...racks, ...row('sx6', 5, needed)], CAT, CABLES, eth);
+    expect(f.modeled).toMatchObject([{type: 'vr200', planes: 2, rails: 4, endpoints: n * 144}]);
+    expect(f.ibRacksNeeded).toBe(needed);
+    expect([f.nicRuns, f.switchRuns, f.unplaced, f.beyond]).toEqual([n * 144, isls, 0, 0]);
+    expect(f.byClass).toEqual({dr4: n * 144 + isls});
+    expect(f.planes).toHaveLength(2);
+    for (const p of f.planes){
+      expect(p.switches.filter(s => s.role === 'leaf')).toHaveLength(leaves / 2);
+      expect(p.switches.filter(s => s.role === 'spine')).toHaveLength(spines / 2);
+      expect(p.access).toHaveLength(n * 4);
+      expect(p.access.every(a => a.count === 18)).toBe(true);
+      expect(p.trunks).toHaveLength(leaves * spines / 4);
+      expect(p.trunks.every(t => t.count === 2 * isls / (leaves * spines))).toBe(true);
+      expect(p.switches.every(s => s.rack?.z === 5 && s.slot <= 8)).toBe(true);
+    }
+  });
+
+  it('keeps spare 400G slots out of an undersupplied 800G fabric', () => {
+    const items = [...row('gb300', 1, 2), ...row('vr200', 2, 3), ...row('sx', 3, 5), ...row('sx6', 4, 1)];
+    const f = hallFabric(items, CAT, CABLES, eth);
+    expect(f.pools).toMatchObject([{gbps: 400, needed: 3, placed: 5}, {gbps: 800, needed: 2, placed: 1}]);
+    expect(f.ibRacks).toBeGreaterThan(f.ibRacksNeeded);
+    const {status} = fabricText(f, CAT, CABLES);
+    expect(status?.lvl).toBe('warn');
+    expect(status?.txt).toContain('800G');
+    expect(f.byClass.dac + f.byClass.sr4).toBe(576);
+    expect(f.byClass.dr4 + f.unplaced).toBe(864);
+    expect(f.unplaced).toBeGreaterThan(0);
   });
 
   it('uses passive copper only inside a rack and multimode optics between racks', () => {
@@ -100,8 +136,8 @@ describe('Spectrum-X Ethernet', () => {
   it('keeps the two networks apart: each uses its own switch racks and rack designs', () => {
     const items = [...row('gb300', 2, 2), ...row('vr200', 3, 1), ...row('gb200', 6, 1), ...row('helios', 7, 1), ...row('sx', 4, 3), ...row('ib', 5, 2)];
     const e = hallFabric(items, CAT, CABLES, eth), ib = hallFabric(items, CAT, CABLES, DEFAULT_FABRIC);
-    expect(e.modeled.map(m => m.type)).toEqual(['gb300']);
-    expect(e.skipped.map(s => [s.type, s.reason])).toEqual([['gb200', 'noSpectrumx'], ['vr200', 'noSpectrumx'], ['helios', 'noSpectrumx']]);
+    expect(e.modeled.map(m => m.type)).toEqual(['gb300', 'vr200']);
+    expect(e.skipped.map(s => [s.type, s.reason])).toEqual([['gb200', 'noSpectrumx'], ['helios', 'noSpectrumx']]);
     expect(e.ibRacks).toBe(3);
     expect(e.planes.every(p => p.switches.every(s => !s.rack || s.rack.z === 4))).toBe(true);
     expect(ib.network).toBe('x800');
@@ -112,10 +148,10 @@ describe('Spectrum-X Ethernet', () => {
   });
 
   it('says in both languages why a rack is left out', () => {
-    const f = hallFabric([...row('vr200', 2, 1), ...row('sx', 4, 1)], CAT, CABLES, eth);
+    const f = hallFabric([...row('gb200', 2, 1), ...row('sx', 4, 1)], CAT, CABLES, eth);
     const text = fabricText(f, CAT, CABLES);
     expect(text.rows).toEqual([]);
-    expect(text.skipped[0]).toMatch(/Vera Rubin.*Spectrum-X/);
+    expect(text.skipped[0]).toMatch(/GB200.*Spectrum-X/);
   });
 });
 

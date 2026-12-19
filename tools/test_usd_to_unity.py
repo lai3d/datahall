@@ -234,12 +234,21 @@ class UsdToUnityTest(unittest.TestCase):
         self.assertEqual(layout["fabric"], web["fabric"])
         fabric = layout["fabric"]
         self.assertEqual(fabric["network"], "spectrumx")
-        self.assertEqual([(p["type"], p["number"]) for p in fabric["planes"]], [("gb300", 1), ("gb300", 2)])
-        # One Spectrum-X rack holds four switches; the InfiniBand rack beside it takes none
-        placed = [(s["rack"], s["slot"]) for p in fabric["planes"] for s in p["switches"] if s["rack"]]
-        self.assertEqual(len({rack for rack, _ in placed}), 1)
-        self.assertEqual(sorted(slot for _, slot in placed), [1, 2, 3, 4])
+        self.assertEqual([(p["type"], p["number"]) for p in fabric["planes"]],
+                         [("gb300", 1), ("gb300", 2), ("vr200", 1), ("vr200", 2)])
+        names = {e["type"]: e["name"] for e in layout["equipment"]}
+        for gpu, switch, count in [("gb300", "sx", 4), ("vr200", "sx6", 8)]:
+            placed = [(s["rack"], s["slot"]) for p in fabric["planes"] if p["type"] == gpu
+                      for s in p["switches"] if s["rack"]]
+            self.assertEqual(placed, [(names[switch], slot) for slot in range(1, count + 1)])
         self.assertEqual(self.warnings, [])
+        self.assertEqual(usd_to_unity.validate_usd.validate(path)[0], [])
+        # An incompatible rack must be rejected even for slot 1.
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        write(path, source.replace(f'switchRacks = ["{names["sx"]}"', f'switchRacks = ["{names["sx6"]}"'))
+        self.assertNotIn("fabric", self.convert(path)[0])
+        self.assertTrue(any("switch slot" in w for w in self.warnings))
 
     def test_fabric_rejects_an_unknown_network_and_slots_past_the_rack(self):
         path = os.path.join(self.tmp, "bad.usda")

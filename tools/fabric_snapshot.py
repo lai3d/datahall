@@ -3,7 +3,8 @@
 PLANE_API = "DataHallFabricPlaneAPI"
 # Catalog id of each network's switch rack and the switches it holds. Files written before
 # Spectrum-X existed carry no network and mean Quantum-X800 InfiniBand.
-SWITCH_RACKS = {"x800": ("ib", 2), "spectrumx": ("sx", 4)}
+SWITCH_RACKS = {"x800": {"gb300": ("ib", 2), "vr200": ("ib", 2)},
+                "spectrumx": {"gb300": ("sx", 4), "vr200": ("sx6", 8)}}
 
 
 def _get(prim, field):
@@ -36,7 +37,6 @@ def read_fabric(hall, equipment):
     network = attr.Get() if attr and attr.HasAuthoredValue() else "x800"
     if network not in SWITCH_RACKS:
         raise ValueError("invalid fabric network")
-    switch_rack, per_rack = SWITCH_RACKS[network]
     ratio = _get(hall, "fabricOversubscription")
     rails = _get(hall, "fabricRailOptimized")
     beyond, unplaced = _get(hall, "fabricBeyond"), _get(hall, "fabricUnplaced")
@@ -56,6 +56,9 @@ def read_fabric(hall, equipment):
         kind, number = _get(p, "rackType"), _get(p, "planeNumber")
         if not kind or number < 1 or (kind, number) in seen:
             raise ValueError(f"{p.GetPath()}: invalid or duplicate plane")
+        if kind not in SWITCH_RACKS[network]:
+            raise ValueError(f"{p.GetPath()}: unsupported rack type for {network}")
+        switch_rack, per_rack = SWITCH_RACKS[network][kind]
         seen.add((kind, number))
         switches, access, trunks = [], [], []
         roles = {"leaf": 0, "spine": 0, "core": 0}

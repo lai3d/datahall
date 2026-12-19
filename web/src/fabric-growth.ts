@@ -11,6 +11,7 @@ export interface FabricPhase {
   needed: number;
   placed: number;
   missing: number;
+  ethernet?: {gbps: number; placed: number; needed: number}[];
   gaps: {type: string; plane: number; ranges: MissingRange[]}[];
 }
 
@@ -34,7 +35,9 @@ export function fabricGrowth(items: Item[], cat: Catalog, options: FabricOptions
       }
       if (ranges.length) gaps.push({type, plane: number, ranges});
     }
-    return {phase, needed: f.ibRacksNeeded, placed: f.ibRacks, missing, gaps};
+    const ethernet = network === 'spectrumx' && f.pools.filter(p => p.needed || p.placed).map(({gbps, placed, needed}) => ({gbps, placed, needed}));
+    return {phase, needed: f.ibRacksNeeded, placed: f.ibRacks, missing, gaps,
+      ...(ethernet && ethernet.length ? {ethernet} : {})};
   });
   return plan.some(p => p.needed) ? plan : [];
 }
@@ -45,7 +48,8 @@ const roles = {leaf: 'ibLeaf', spine: 'ibSpine', core: 'ibCore'} as const;
 export function fabricPhaseText(p: FabricPhase, cat: Catalog){
   return {
     phase: tr('phaseN', {n: p.phase}),
-    racks: tr('rowFabricIbRacksValue', {need: p.needed, placed: p.placed}),
+    racks: p.ethernet?.map(s => s.gbps + 'G · ' + tr('rowFabricIbRacksValue', {need: s.needed, placed: s.placed})).join(' / ')
+      ?? tr('rowFabricIbRacksValue', {need: p.needed, placed: p.placed}),
     status: !p.needed ? tr('growthNoFabric') : p.missing ? tr('growthSlotsShort', {n: p.missing}) : tr('growthSlotsFit'),
     gaps: p.gaps.map(({type, plane, ranges}) => {
       const names = ranges.map(({role, first, last}) => tr(roles[role]) + ' ' + (first === last ? first : first + '–' + last));

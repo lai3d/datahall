@@ -4,7 +4,7 @@ The back-end fabric planner now offers Spectrum-X Ethernet next to Quantum-X800 
 
 ## Scope
 
-Only GB300 NVL72 has an Ethernet plan. Vera Rubin’s Spectrum-X designs use 800 Gb/s Spectrum-6 switches (SN6600 and its liquid-cooled and co-packaged variants), which would need a second switch rack type. GB200, DGX B200, Kyber, Helios, MI355X and CloudMatrix 384 stay out for the reasons in the [network review](network-review-2026-12-18.md).
+GB300 NVL72 uses the 400G Ethernet rack (`sx`). Vera Rubin NVL72 uses the 800G rack (`sx6`). Each speed has its own slots, wiring, cable counts and phase requirements. GB200, DGX B200, Kyber, Helios, MI355X and CloudMatrix 384 stay out for the reasons in the [network review](network-review-2026-12-18.md).
 
 ## GB300 on Spectrum-X
 
@@ -29,7 +29,7 @@ The planner reproduces all three rows (`web/tests/fabric.test.ts`). Leaves follo
 - **Switches per rack.** No NVIDIA document reached states how many of these switches share a network rack. The catalog places four 2U switches in one cell, giving 512 ports and 8.3 kW. This is an assumption, labeled as one in the catalog and the methodology dialog. An InfiniBand rack holds two 4U switches by the same kind of assumption.
 - **Budget.** [Colfax Direct](https://www.colfaxdirect.com/store/pc/viewPrd.asp?idproduct=4326) listed the SN5610 (920-9N42F-00RI-3C1) at $68,000 and the [MMA4Z00-NS](https://www.colfaxdirect.com/store/pc/viewPrd.asp?idproduct=4272) twin-port multimode module at $2,125. Filling every cage gives 4 × $68,000 + 256 × $2,125 = $816,000, rounded to $0.82M per rack. Like the InfiniBand rack, this excludes fiber, NIC-side optics and installation.
 
-The power-on check still reserves one switch port per GPU and counts the ports of both kinds of switch rack. The fabric planner reports how many racks the chosen network really needs.
+The power-on check still reserves one switch port per GPU and counts the ports of all three switch rack types. The fabric planner reports how many racks the chosen network really needs.
 
 ## Cable classes at 400 Gb/s
 
@@ -39,6 +39,32 @@ The power-on check still reserves one switch port per GPU and counts the ports o
 | Either connection, multimode SR4 | 50 m | [MMA4Z00-NS specifications](https://networking-docs.nvidia.com/800gmma4z00ns/specifications): 50 m on OM4 |
 
 The reference architecture uses twin-port 2×400G multimode optics for both NIC-to-leaf and leaf-to-spine links and lists no copper. In this model, copper appears only between two switches in the same rack. Every run between racks is at least 2.9 m and uses multimode optics. The longest run the grid allows is well under 50 m, so no single-mode class is needed. The MCP4Y10 documents do not mention ConnectX-8, so the copper class is not offered for NIC links.
+
+## Vera Rubin on Spectrum-X
+
+NVIDIA’s [network design, Table 5 and Figures 16–17](https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/network-logical-architecture) gives each of 72 GPUs one 800G path to each of two planes. Each plane has four rails with 18 endpoints per rack per rail. A leaf serves up to three racks on one rail. The totals below include both planes.
+
+| Compute racks | Leaves | Spines | Uplinks per leaf | Leaf-to-spine links |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 | 8 | 4 | 54 | 432 |
+| 6 | 16 | 8 | 56 | 896 |
+| 9 | 24 | 12 | 54 | 1,296 |
+| 12 | 32 | 14 | 56 | 1,792 |
+| 15 | 40 | 18 | 54 | 2,160 |
+| 18 | 48 | 22 | 55 | 2,640 |
+| 21 | 56 | 28 | 56 | 3,136 |
+| 24 | 64 | 28 | 56 | 3,584 |
+| 27 | 72 | 36 | 54 | 3,888 |
+
+For rail-optimized 1:1 plans at these sizes, round 54 uplinks up to a multiple of the spine count **per plane**. At 18 racks the table lists 2,664 switch-side transceivers and 2,640 switch-to-switch cables. DataHall counts logical links. The cable column agrees with 48 leaves × 11 spines per plane × 5 links per pair. Other sizes, ratios and rail settings use the generic planner.
+
+### SN6600 rack assumptions
+
+- The [hardware reference](https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/networking-hardware) describes the 3U air-cooled SN6600 with 64 OSFP cages and 128 logical 800G ports. The [rack layouts](https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/data-center-design) allow up to eight switches per cabinet. The simulator budgets a full cabinet of 1,024 ports even when some slots are empty.
+- The [hardware manual](https://networking-docs.nvidia.com/sn6000hw/specifications) lists 3.94 kW typical per switch with fully retimed optics. Eight draw 31.52 kW, modeled as 31.5 kW of air-cooled load. This exceeds the reference layout’s approximate 30 kW planning target. The simulation does not enforce a rack power limit.
+- Use [2×DR4 single-mode optics](https://networking-docs.nvidia.com/9iau000xmosfptcvr1600) for every 800G Ethernet run, including in-cabinet links. This is a cable-class assumption. The Quantum-X800 copper classes remain specific to InfiniBand.
+- The $1.71M rack estimate uses SwitchInfra reference prices checked on December 19 for [eight SN6600 switches](https://www.switchinfra.com/products/7771) at $91,584 each and [512 twin-port modules](https://www.switchinfra.com/products/7697) at $1,911.60 each. The module is a price proxy. Verify cooling, connector and switch compatibility separately. The estimate excludes NIC optics, fiber, tax and installation.
+- Existing Spectrum-X links keep the same network setting and coordinates. A previously skipped Rubin rack now contributes its own planes and may expose missing 800G slots. The default InfiniBand plan is unchanged. Model version 1.2 identifies these planning rules in exports.
 
 ## Lab export
 

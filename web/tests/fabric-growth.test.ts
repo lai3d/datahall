@@ -66,14 +66,22 @@ describe('Quantum-X800 deployment phases', () => {
     }
   });
 
+  it('tracks 800G gaps by phase even with surplus 400G racks', () => {
+    const plan = fabricGrowth([...row('vr200', 3, 1), ...row('sx', 5, 2), ...row('sx6', 1, 3), ...row('sx6', 1, 4, 2)],
+      CAT, {...DEFAULT_FABRIC, network: 'spectrumx'});
+    expect(plan.map(p => p.missing)).toEqual([4, 0]);
+    expect(plan[0].gaps).toMatchObject([{type: 'vr200', plane: 2}]);
+    expect(fabricPhaseText(plan[0], CAT).racks).toContain('800G');
+  });
+
   it('plans Spectrum-X phases in Ethernet racks only', () => {
     const ethernet = {...DEFAULT_FABRIC, network: 'spectrumx' as const};
-    // Two GB300 racks need 12 switches, three racks of four; InfiniBand racks and Vera Rubin do not count
-    const items = [...row('gb300', 2, 1), ...row('vr200', 1, 2), ...row('ib', 4, 5), ...row('sx', 2, 6), ...row('sx', 1, 7, 2)];
+    // Two GB300 racks need 12 switches, three racks of four; InfiniBand racks and GB200 do not count
+    const items = [...row('gb300', 2, 1), ...row('gb200', 1, 2), ...row('ib', 4, 5), ...row('sx', 2, 6), ...row('sx', 1, 7, 2)];
     const plan = fabricGrowth(items, CAT, ethernet);
     expect(plan.map(p => [p.phase, p.needed, p.placed, p.missing])).toEqual([[1, 3, 2, 4], [2, 3, 3, 0]]);
     expect(plan[0]!.gaps).toEqual([{type: 'gb300', plane: 2, ranges: [{role: 'leaf', first: 3, last: 4}, {role: 'spine', first: 1, last: 2}]}]);
-    expect(fabricGrowth(row('vr200', 2, 1), CAT, ethernet)).toEqual([]);
+    expect(fabricGrowth(row('gb200', 2, 1), CAT, ethernet)).toEqual([]);
     expect(fabricGrowth(items, CAT, DEFAULT_FABRIC)[0]!.placed).toBe(4);
   });
 });
