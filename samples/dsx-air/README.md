@@ -15,7 +15,7 @@ The **Exercise** menu groups activities by learning goal. **Compare other goals*
 | Configuration basics | Inspect neighbors and routes on **Configured fabric**. Try **Start from scratch** when you want to configure the switches yourself. |
 | Guided troubleshooting | Choose [Repair a missing neighbor](https://datahall.qfc.network/?lang=en&lab=repair) and use the hints to check your work. |
 | Blind and mixed challenges | Diagnose a symptom in a [single round](https://datahall.qfc.network/?lang=en&lab=route-challenge) or try [four mixed rounds](https://datahall.qfc.network/?lang=en&lab=mixed). |
-| EVPN and RoCE | Check [host connectivity over VXLAN](https://datahall.qfc.network/?lang=en&lab=evpn) or [lossless mode and adaptive routing](https://datahall.qfc.network/?lang=en&lab=roce). |
+| EVPN and RoCE | Check [host connectivity over VXLAN](https://datahall.qfc.network/?lang=en&lab=evpn), [routing between subnets with EVPN](https://datahall.qfc.network/?lang=en&lab=evpn-l3) or [lossless mode and adaptive routing](https://datahall.qfc.network/?lang=en&lab=roce). |
 
 On a custom plane, the menu and guide show only available groups. Guided troubleshooting and challenges need a leaf–spine uplink. EVPN needs at least two hosts. The menu still offers RoCE with one host.
 
@@ -205,6 +205,20 @@ cat /home/cumulus/datahall/evpn-practice.txt
 
 On the leaf whose VNI differs from the plan, run `nv set bridge domain br_default vlan 10 vni 10` and `nv config apply`. Then check `nv show evpn vni 10` for the remote VTEP, `nv show bridge domain br_default mac-table` for the other host's MAC on `vxlan48`, and ping again. "Next case" breaks something else: the EVPN address family toward the spines, the access VLAN, the tunnel source address or the EVPN state. For those, check whether the other leaf's routes arrive with `nv show vrf default router bgp address-family l2vpn-evpn route`, then compare `nv config show` with the plan. This overlay exists for practice only. The GPU back-end is routed, and `evpn-practice.txt` is not part of the export.
 
+### EVPN symmetric routing
+
+Open the [routed EVPN exercise](https://datahall.qfc.network/?lang=en&lab=evpn-l3). `r04c01n1` sits in 172.16.10.0/24 on VLAN 10 behind `leaf01`, `r04c02n1` in 172.16.20.0/24 on VLAN 20 behind `leaf02`. Each host routes 172.16.0.0/16 through the SVI on its leaf, and the leaves route between the subnets in the tenant VRF `RED` over the layer-3 VNI 4001. On `r04c01n1`, `ping 172.16.20.12` fails. Follow the packet on both leaves.
+
+```text
+nv show vrf
+nv show vrf RED evpn
+nv show vrf RED router rib ipv4 route
+nv show vrf default router bgp address-family l2vpn-evpn route
+cat /home/cumulus/datahall/evpn-practice.txt
+```
+
+In the first case the two leaves name different layer-3 VNIs, so neither imports the other's routes. Run `nv set vrf RED evpn vni 4001` and `nv config apply` on the leaf that differs, then `traceroute 172.16.20.12` from the host: the hops are the two gateways and the host. "Next case" breaks the SVI's VRF, a gateway address, the layer-3 VNI itself or the spines' EVPN address family.
+
 ### RoCE and adaptive routing
 
 Open the [RoCE exercise](https://datahall.qfc.network/?lang=en&lab=roce). Every switch has its `roce-practice.txt` applied except for two settings. Run `nv show qos roce` on each switch and compare the mode, then compare `nv config show -o commands` with `cat /home/cumulus/datahall/roce-practice.txt` on the leaves.
@@ -260,7 +274,7 @@ The first command after `cd` checks both committed files. The second compares a 
 | 基础配置 | 先在「已配置网络」查看邻居和路由，熟悉后选择「从空白开始」自行配置交换机。 |
 | 引导排障 | 从[修复缺失的邻居](https://datahall.qfc.network/?lang=zh&lab=repair)入手，按提示逐项检查。 |
 | 盲测与混合练习 | 根据症状独立判断，可先做[单题盲测](https://datahall.qfc.network/?lang=zh&lab=route-challenge)，再试[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)。 |
-| EVPN 与 RoCE | 检查 [VXLAN 上的主机连通性](https://datahall.qfc.network/?lang=zh&lab=evpn)，或核对[无损模式与自适应路由](https://datahall.qfc.network/?lang=zh&lab=roce)。 |
+| EVPN 与 RoCE | 检查 [VXLAN 上的主机连通性](https://datahall.qfc.network/?lang=zh&lab=evpn)、[EVPN 跨子网路由](https://datahall.qfc.network/?lang=zh&lab=evpn-l3)，或核对[无损模式与自适应路由](https://datahall.qfc.network/?lang=zh&lab=roce)。 |
 
 自定义网络的菜单和指南只显示可用的练习。引导排障和挑战需要叶交换机与脊交换机之间的上联。EVPN 至少需要两台主机，只有一台主机时仍可练习 RoCE。
 
@@ -383,6 +397,8 @@ The first command after `cd` checks both committed files. The second compares a 
 去程和回程故障都能用 `nv set vrf default router bgp address-family ipv4-unicast redistribute connected` 修复。应在拥有缺失前缀的交换机上执行。展开「查看提示」可把命令填入对应的终端。按回车暂存，用 `nv config diff` 检查并执行 `nv config apply`。确认所有检查均通过，同时保留两端原定的本地 AS 号。
 
 **EVPN 与 VXLAN**　打开 [EVPN 练习](https://datahall.qfc.network/?lang=zh&lab=evpn)。两台主机分别通过 `leaf01` 和 `leaf02` 接入 VLAN 10，共用 172.16.10.0/24。在 `r04c01n1` 上 `ping 172.16.10.12` 不通。在两台叶交换机上对比 `nv show evpn vni` 和 `nv show bridge domain br_default vlan-vni-map`，规划见 `cat /home/cumulus/datahall/evpn-practice.txt`。在 VNI 与规划不符的那台上执行 `nv set bridge domain br_default vlan 10 vni 10` 和 `nv config apply`，再用 `nv show evpn vni 10` 确认远端 VTEP 并重新 ping。「下一题」会换一处故障：到脊交换机的 EVPN 地址族、接入 VLAN、隧道源地址或 EVPN 开关。这时先用 `nv show vrf default router bgp address-family l2vpn-evpn route` 看对方的路由有没有收到，再把 `nv config show` 和规划对比。这层叠加网络只用于练习，GPU 后端网络本身是纯三层，`evpn-practice.txt` 不在导出文件里。
+
+**EVPN 对称路由**　打开 [EVPN 跨子网路由练习](https://datahall.qfc.network/?lang=zh&lab=evpn-l3)。`r04c01n1` 经 `leaf01` 接入 VLAN 10 的 172.16.10.0/24，`r04c02n1` 经 `leaf02` 接入 VLAN 20 的 172.16.20.0/24。每台主机把 172.16.0.0/16 路由到所在叶交换机的 SVI，两台叶交换机在租户 VRF `RED` 里经三层 VNI 4001 在子网间路由。在 `r04c01n1` 上 `ping 172.16.20.12` 不通。在两台叶交换机上顺着报文依次查看 `nv show vrf`、`nv show vrf RED evpn`、`nv show vrf RED router rib ipv4 route` 和 `nv show vrf default router bgp address-family l2vpn-evpn route`，规划见 `cat /home/cumulus/datahall/evpn-practice.txt`。第一题两台叶交换机的三层 VNI 编号不同，互相不导入对方的路由。在不一致的那台上执行 `nv set vrf RED evpn vni 4001` 和 `nv config apply`，再从主机 `traceroute 172.16.20.12`，可以看到两个网关和对端主机三跳。「下一题」会换一处故障：SVI 所属 VRF、网关地址、三层 VNI 本身或脊交换机的 EVPN 地址族。
 
 **RoCE 与自适应路由**　打开 [RoCE 练习](https://datahall.qfc.network/?lang=zh&lab=roce)。除两处设置外，每台交换机都已应用 `roce-practice.txt`。逐台运行 `nv show qos roce` 比较 mode，再在叶交换机上对照 `nv config show -o commands` 和 `cat /home/cumulus/datahall/roce-practice.txt`。在发现差异的交换机上用 `nv set` 修正并执行 `nv config apply`。六台交换机全部为无损模式、十六个规划上联端口全部启用自适应路由时完成。「下一题」会换两处设置：可能整台没开 RoCE，或整机关闭了自适应路由，用 `nv show router adaptive-routing` 可以看到。练习只检查配置，不发送 RoCE 流量。
 

@@ -16,7 +16,7 @@ for (const lang of ['en', 'zh']){
     await expect(mode).toHaveAccessibleName(lang === 'zh' ? '练习' : 'Exercise');
     await expect(mode).toHaveValue('challenge');
     expect(await mode.locator('optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')))).toEqual(names);
-    await expect(mode.locator('option')).toHaveCount(15);
+    await expect(mode.locator('option')).toHaveCount(16);
     await expect(description.locator('strong')).toHaveText(names[2]);
     await expect(mode).toHaveAccessibleDescription(await description.innerText());
     await expect(id).toContainText('18');
@@ -65,6 +65,7 @@ test('the menu and guide offer EVPN only when the plane has two hosts', async ({
   await open.click();
   await expect(page.locator('#lab')).toHaveAttribute('data-hosts', '1');
   await expect(mode.locator('option[value=evpn]')).toHaveCount(0);
+  await expect(mode.locator('option[value="evpn-l3"]')).toHaveCount(0);
   await expect(mode.locator('option[value=roce]')).toHaveCount(1);
   await page.locator('#simCompareGoals').click();
   await expect(guide).not.toContainText('EVPN');
@@ -2690,6 +2691,42 @@ test('EVPN exercise: the overlay ping fails until both leaves map the VLAN to th
   await expect(goal).toContainText('Case 2 of 5');
   await expect(goal).toHaveAttribute('data-complete', 'false');
   expect(new URL(page.url()).searchParams.get('lab')).toBe('evpn');
+});
+
+test('routed EVPN exercise: the hosts reach each other once the leaves agree on the layer-3 VNI and the SVI joins the VRF', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=evpn-l3');
+  const sim = page.locator('#sim'), input = page.locator('#simInput'), goal = page.locator('#simGoal'), out = page.locator('#simOut');
+  const send = async (node: string, cmd: string) => { await page.locator(`[data-sim-node="${node}"]`).click(); await input.fill(cmd); await input.press('Enter'); };
+  await expect(sim).toHaveAttribute('data-mode', 'evpn-l3');
+  await expect(page.locator('#simMode')).toHaveValue('evpn-l3');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await expect(goal).toContainText('Case 1 of 5');
+  await expect(goal).toContainText('tenant VRF RED');
+  await page.locator('#simChecks button').first().click();
+  await expect(sim).toHaveAttribute('data-node', 'r04c01n1');
+  await expect(out).toContainText('From 172.16.10.1 icmp_seq=1 Destination Net Unreachable');
+  // The routes button shows the tenant table on each leaf
+  await page.locator('#simChecks button', {hasText: 'RED routes on leaf01'}).click();
+  await expect(out).toContainText(/172\.16\.10\.0\/24 +connected/);
+  await send('leaf02', 'nv show vrf RED evpn');
+  await expect(out).toContainText(/\[vni\] +4002 +4002/);
+  await send('leaf02', 'nv set vrf RED evpn vni 4001');
+  await send('leaf02', 'nv config apply');
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  await send('r04c01n1', 'traceroute 172.16.20.12');
+  await expect(out).toContainText(' 2  172.16.20.1 (172.16.20.1)');
+  // The next case leaves leaf01's gateway in the default VRF
+  await page.locator('#simEvpnNext').click();
+  await expect(goal).toContainText('Case 2 of 5');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await send('leaf01', 'nv show vrf');
+  await send('leaf01', 'nv config patch /home/cumulus/datahall/evpn-practice.txt');
+  await send('leaf01', 'nv config diff');
+  await expect(out).toContainText('+ nv set interface vlan10 vrf RED');
+  await send('leaf01', 'nv config apply');
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  expect(new URL(page.url()).searchParams.get('lab')).toBe('evpn-l3');
+  expect(errors).toEqual([]);
 });
 
 test('practice lab on a phone: the terminal is on screen when the lab opens, with the devices beside it', async ({page}) => {
