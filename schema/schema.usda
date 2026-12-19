@@ -167,6 +167,9 @@ class "DataHallEquipmentAPI" (
     int dchall:gridColumn = 0 (
         doc = "Zero-based grid column, authored on the instance."
     )
+    int dchall:widthCells = 1 (
+        doc = "Number of columns occupied from gridColumn towards increasing X. Legacy equipment occupies one column."
+    )
     int dchall:gridRow = 0 (
         doc = "Zero-based grid row, authored on the instance."
     )

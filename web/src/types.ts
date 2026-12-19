@@ -68,13 +68,11 @@ export type FeedField = 'coolantSource' | 'powerFeed';
 export type Feeds = Partial<Record<FeedField, Cell>>;
 
 // Device object used for computation
-export interface Item extends Pos {
+export interface Item extends Pos, EntryProps {
   type: string;
-  feeds?: Feeds;
-  phase?: number;
 }
 
 // Layout snapshot: {u: utility MW, list: [[type, x, z, props?], ...]}; entry format: see entryProps in edit.ts
-export interface EntryProps {feeds?: Feeds; phase?: number}
+export interface EntryProps {feeds?: Feeds; phase?: number; widthCells?: 2}
 export type Entry = [type: string, x: number, z: number, props?: EntryProps | Feeds];
 export interface Layout {u: number; list: Entry[]; fabric?: FabricOptions}

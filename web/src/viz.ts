@@ -46,9 +46,9 @@ export function flowPositions(length: number, spacing: number, travel: number): 
 export interface Framing {x: number; z: number; r: number}
 export const FRAME_ALL: Framing = {x: 0, z: 0, r: 17};
 export const FRAME_MIN_R = 10;
-export function frameFor(cells: {x: number; z: number}[], grid: {GW: number; GD: number; CX: number; CZ: number}): Framing{
+export function frameFor(cells: {x: number; z: number; widthCells?: number}[], grid: {GW: number; GD: number; CX: number; CZ: number}): Framing{
   if (!cells.length) return FRAME_ALL;
-  const xs = cells.map(c => (c.x - (grid.GW - 1) / 2) * grid.CX), zs = cells.map(c => (c.z - (grid.GD - 1) / 2) * grid.CZ);
+  const xs = cells.flatMap(c => [c.x, c.x + (c.widthCells ?? 1) - 1]).map(x => (x - (grid.GW - 1) / 2) * grid.CX), zs = cells.map(c => (c.z - (grid.GD - 1) / 2) * grid.CZ);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   // Distance grows with the diagonal of the occupied area (cell centers plus one cell); the constants put a full floor at
   // the whole-hall distance and an eight-rack hall at about two thirds of it, with floor left around it for more devices

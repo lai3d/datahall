@@ -1,6 +1,6 @@
 // Pure editing helpers: cells for row placement, layout comparison, undo history. No DOM or three dependency
 import {sameFabric} from './fabric.ts';
-import {keyOf} from './grid.ts';
+import {cellKeys, fits, GRID, newWidth, occupiedCells} from './grid.ts';
 import type {Entry, EntryProps, Feeds, Item, Layout, Pos} from './types.ts';
 
 const range = (a: number, b: number): number[] => Array.from({length: Math.abs(b - a) + 1}, (_, i) => a + i * Math.sign(b - a || 1));
@@ -11,7 +11,7 @@ export function lineCells(a: Pos, b: Pos): Pos[]{
   return range(a.z, b.z).map(z => ({x: a.x, z}));
 }
 
-// Layout snapshot entry: [type, x, z] or [type, x, z, props], props = {feeds?, phase?}
+// Layout snapshot entry: [type, x, z] or [type, x, z, props], props = {feeds?, phase?, widthCells?}
 //   feeds: manually assigned supply equipment (supplyLinks in grid.ts); phase: deployment phase, written only when greater than 1 (growth.ts)
 // On 2026-09-17 a format with feeds ({coolantSource, powerFeed}) directly as the 4th element was briefly released; localStorage may still hold it, so reading stays compatible
 export function entryProps(entry: Entry): EntryProps{
@@ -22,10 +22,11 @@ export function entryProps(entry: Entry): EntryProps{
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 // Snapshot entry → device object used for computation {type, x, z, feeds?, phase?} (deep copy)
 export function toItem(entry: Entry): Item{
-  const [type, x, z] = entry, {feeds, phase} = entryProps(entry);
+  const [type, x, z] = entry, {feeds, phase, widthCells} = entryProps(entry);
   const it: Item = {type, x, z};
   if (feeds) it.feeds = clone(feeds);
   if (phase && phase > 1) it.phase = phase;
+  if (widthCells) it.widthCells = widthCells;
   return it;
 }
 export const toItems = (list: Entry[]): Item[] => list.map(toItem);
@@ -34,11 +35,24 @@ export function toEntry(it: Item): Entry{
   const props: EntryProps = {};
   if (it.feeds) props.feeds = clone(it.feeds);
   if (it.phase && it.phase > 1) props.phase = it.phase;
+  if (it.widthCells) props.widthCells = it.widthCells;
   return Object.keys(props).length ? [it.type, it.x, it.z, props] : [it.type, it.x, it.z];
 }
 
-// occupied: a collection with has(key) (state.items or a Set)
-export const freeCells = (cells: Pos[], occupied: {has(key: string): boolean}): Pos[] => cells.filter(c => !occupied.has(keyOf(c.x, c.z)));
+// Preview and commit must reserve the same cells, including earlier racks in this row.
+export function placementCells(cells: Pos[], type: string, items: Iterable<Item>): Pos[]{
+  const taken = occupiedCells(items), widthCells = newWidth(type);
+  // Each horizontal pair must lie between the endpoints, even when drawing right to left.
+  if (widthCells === 2 && cells.length > 1 && cells[0].z === cells[1].z){
+    cells = cells[0].x > cells[1].x ? cells.slice(1) : cells.slice(0, -1);
+  }
+  return cells.filter(c => {
+    const rack = {...c, widthCells};
+    if (!fits(rack, taken, GRID)) return false;
+    for (const k of cellKeys(rack)) taken.add(k);
+    return true;
+  });
+}
 
 // Whether layouts are equal, regardless of device order
 const canonical = (p: Layout): string => JSON.stringify([p.u, p.list.map(e => JSON.stringify(toEntry(toItem(e)))).sort()]);

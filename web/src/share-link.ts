@@ -5,13 +5,13 @@
 // Version 3 also adds deployment phases: @<phase>:<col>.<row>-... (only devices with phase greater than 1).
 // Version 4 adds one @f:<ratio>_<rail|plain> group for non-default fabric options; a third part, _sx, selects Spectrum-X
 // Ethernet. It is absent for Quantum-X800, so every earlier version 4 link reads the same.
-// Use the lowest version that expresses the content so default plans still produce v1–v3 links.
+// Version 5 adds ~2 to individual wide anchors. Unmarked cells keep their original width.
+// Use the lowest version that expresses the content.
 // Hash only, no query parameters: the hash is never sent to the server, and static hosting needs no configuration.
 import {isFabricOptions, networkOf, sameFabric, type FabricOptions} from './fabric.ts';
 import {MAX_PHASE} from './growth.ts';
-import {keyOf} from './grid.ts';
+import {cellKeys, FEEDS, keyOf, newWidth} from './grid.ts';
 import {tr, loc, catName} from './i18n.ts';
-import {FEEDS} from './grid.ts';
 import {setFeed} from './feeds.ts';
 import {entryProps} from './edit.ts';
 import type {Catalog, Entry, FeedField, Grid, Layout} from './types.ts';
@@ -19,7 +19,7 @@ import type {Catalog, Entry, FeedField, Grid, Layout} from './types.ts';
 export interface DecodedLayout extends Layout {warnings: string[]}
 
 export const LINK_KEY = 'layout';
-export const LINK_VERSION = 4;
+export const LINK_VERSION = 5;
 const FEED_TAGS: Record<FeedField, string> = {coolantSource: '@c', powerFeed: '@p'};
 const FEED_FIELDS = Object.keys(FEED_TAGS) as FeedField[];
 
@@ -27,14 +27,16 @@ const FEED_FIELDS = Object.keys(FEED_TAGS) as FeedField[];
 // An empty preview still needs a URL on reload, or clearing the last rack would reopen the local draft.
 export function encodeLayout(p: Layout, includeEmpty = false): string{
   if (!p.list.length && !includeEmpty) return '';
+  let wide = false;
   const groups = new Map<string, string[]>();
   const feeds: Record<FeedField, string[]> = {coolantSource: [], powerFeed: []};
   const phases = new Map<number, string[]>();
   for (const entry of p.list){
-    const [type, x, z] = entry, {feeds: f, phase} = entryProps(entry);
+    const [type, x, z] = entry, {feeds: f, phase, widthCells} = entryProps(entry);
     if (phase && phase > 1){ if (!phases.has(phase)) phases.set(phase, []); phases.get(phase)!.push(`${x}.${z}`); }
     if (!groups.has(type)) groups.set(type, []);
-    groups.get(type)!.push(`${x}.${z}`);
+    if (widthCells) wide = true;
+    groups.get(type)!.push(`${x}.${z}${widthCells ? '~2' : ''}`);
     for (const field of FEED_FIELDS){ const c = f?.[field]; if (c) feeds[field].push(`${x}.${z}_${c[0]}.${c[1]}`); }
   }
   const parts = [...groups].map(([type, cells]) => `${type}:${cells.join('-')}`);
@@ -42,7 +44,7 @@ export function encodeLayout(p: Layout, includeEmpty = false): string{
   const phased = [...phases].sort((a, b) => a[0] - b[0]).map(([n, cells]) => `@${n}:${cells.join('-')}`);
   const f = p.fabric;
   const network = f && !sameFabric(f) ? [`@f:${f.oversubscription}_${f.railOptimized ? 'rail' : 'plain'}${networkOf(f) === 'spectrumx' ? '_sx' : ''}`] : [];
-  const version = network.length ? LINK_VERSION : phased.length ? 3 : assigned.length ? 2 : 1;
+  const version = wide ? LINK_VERSION : network.length ? 4 : phased.length ? 3 : assigned.length ? 2 : 1;
   return `${LINK_KEY}=${[version, p.u, ...parts, ...assigned, ...phased, ...network].join(',')}`;
 }
 
@@ -68,13 +70,14 @@ export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLay
     if (v >= 2 && type.startsWith('@')){ assigned.push([type, cells]); continue; }
     if (!Object.hasOwn(CAT, type)){ warnings.push(tr('linkType', {type})); continue; }
     for (const cell of cells.split('-').filter(Boolean)){
-      const m = cell.match(/^(\d+)\.(\d+)$/);
-      if (!m){ warnings.push(tr('linkCell', {cell: `${type}:${cell}`})); continue; }
+      const m = cell.match(/^(\d+)\.(\d+)(~2)?$/);
+      if (!m || (m[3] && (v < 5 || newWidth(type) !== 2))){ warnings.push(tr('linkCell', {cell: `${type}:${cell}`})); continue; }
       const x = +m[1], z = +m[2];
-      if (x >= GRID.GW || z >= GRID.GD){ warnings.push(tr('linkOutside', {name: catName(CAT[type]), loc: loc(x, z)})); continue; }
-      if (seen.has(keyOf(x, z))){ warnings.push(tr('linkOverlap', {name: catName(CAT[type]), loc: loc(x, z)})); continue; }
-      seen.add(keyOf(x, z));
-      list.push([type, x, z]);
+      const widthCells = m[3] ? 2 : 1, keys = cellKeys({x, z, widthCells});
+      if (x + widthCells > GRID.GW || z >= GRID.GD){ warnings.push(tr('linkOutside', {name: catName(CAT[type]), loc: loc(x, z)})); continue; }
+      if (keys.some(k => seen.has(k))){ warnings.push(tr('linkOverlap', {name: catName(CAT[type]), loc: loc(x, z)})); continue; }
+      for (const k of keys) seen.add(k);
+      list.push(widthCells === 2 ? [type, x, z, {widthCells}] : [type, x, z]);
     }
   }
   // Manual assignments: both ends must be devices loaded from the link, the supply type must match, and the device must need that supply
@@ -105,7 +108,7 @@ export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLay
     }
   }
   const result: DecodedLayout = {u, list, warnings};
-  if (v >= 4){
+  if (v === 4 || network.length){
     // Reject conflicting or partial settings as a unit, keeping all valid equipment.
     const match = network.length === 1 && network[0].match(/^@f:(\d)_(rail|plain)(_sx)?$/);
     const fabric: FabricOptions | null = match ? {oversubscription: Number(match[1]), railOptimized: match[2] === 'rail', ...(match[3] ? {network: 'spectrumx'} : {})} : null;

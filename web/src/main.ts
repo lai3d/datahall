@@ -1,5 +1,5 @@
 import {CAT} from './catalog.ts';
-import {GRID, clamp, keyOf, FEEDS} from './grid.ts';
+import {GRID, clamp, keyOf, FEEDS, fits, anchorKey, newWidth, occupiedCells} from './grid.ts';
 import {DEFAULT_FABRIC, sameFabric, type FabricOptions} from './fabric.ts';
 import {phasesIn, MAX_PHASE} from './growth.ts';
 import {cleanInputs} from './energy.ts';
@@ -32,7 +32,7 @@ import {createSaver} from './download.ts';
 import type {Saver} from './download.ts';
 import {encodeLayout, decodeLayout} from './share-link.ts';
 import {DEFAULT_LANG, setLang, htmlLang, tr, catName, catSpec} from './i18n.ts';
-import {lineCells, freeCells, sameLayout, createHistory, toItem} from './edit.ts';
+import {lineCells, placementCells, toEntry, sameLayout, createHistory, toItem} from './edit.ts';
 import {canFail} from './redundancy.ts';
 import {drillStep, type DrillAction} from './drill.ts';
 import {clearPinned, pinDesign, pinFromLink, pinLayout, restorePinned, setPinned} from './pinned-design.ts';
@@ -60,7 +60,7 @@ let undoStack = createHistory<EditorEdit>();
 // extra: {feeds?, phase?}, from the snapshot entry
 function place(type: string, x: number, z: number, extra: EntryProps = {}){
   const key = keyOf(x, z);
-  if (state.items.has(key) || !Object.hasOwn(CAT, type)) return;
+  if (!Object.hasOwn(CAT, type) || !fits({...extra, x, z}, occupiedCells(state.items.values()), GRID)) return;
   const it: Omit<PlacedItem, 'mesh'> & {mesh?: PlacedItem['mesh']} = {...extra, type, x, z};
   view.addMesh(key, it);
   state.items.set(key, it as PlacedItem);
@@ -279,7 +279,7 @@ function updateGhost(){
     if (state.placeMode === 'row' && state.rowAnchor) cells = lineCells(state.rowAnchor, end || state.rowAnchor);
     else if (end) cells = [end];
   }
-  view.setGhost(freeCells(cells, state.items), state.tool);
+  view.setGhost(state.tool ? placementCells(cells, state.tool, state.items.values()) : [], state.tool);
 }
 
 // ---------- drag to move ----------
@@ -301,9 +301,8 @@ const dragItem: DragHandlers = {
     if (!p) return;
     const c = {x: drag.origin.x + p.x - drag.grab.x, z: drag.origin.z + p.z - drag.grab.z};
     const to = keyOf(c.x, c.z);
-    if (c.x < 0 || c.x >= GRID.GW || c.z < 0 || c.z >= GRID.GD || to === drag.key || state.items.has(to)) return;
     const it = state.items.get(drag.key);
-    if (!it) return;
+    if (!it || to === drag.key || !fits({...c, widthCells: it.widthCells}, occupiedCells(state.items.values(), it), GRID)) return;
     state.items.delete(drag.key);
     retargetFeeds(state.items, it, c);   // When moving supply equipment, devices manually connected to it follow
     it.x = c.x; it.z = c.z;
@@ -368,9 +367,11 @@ function restoreAll(){ if (state.failed.size) applyFailures(new Set(), 'restoreA
 
 // ---------- growth plan ----------
 // New devices go into the selected phase; if an earlier phase is being viewed, switch back to all so the placed device does not disappear
-function newProps(){
+function newProps(type: string): EntryProps{
   if (state.viewPhase !== null && state.phase > state.viewPhase) state.viewPhase = null;
-  return state.phase > 1 ? {phase: state.phase} : {};
+  const props: EntryProps = state.phase > 1 ? {phase: state.phase} : {};
+  if (newWidth(type) === 2) props.widthCells = 2;
+  return props;
 }
 // Replace the hall with a layout generated from a goal (goal.ts), as one undo entry like loading a preset.
 // The summary is set after the edit, because every change clears it
@@ -378,7 +379,7 @@ function generateGoal(goal: Goal){
   const r = generateLayout(goal, CAT, GRID);
   const found = !!r && r.racks > 0;
   if (r && found){
-    loadLayout({u: goal.utility, list: r.list.map(i => [i.type, i.x, i.z])}, true);
+    loadLayout({u: goal.utility, list: r.list.map(toEntry)}, true);
     r.list.forEach(i => view.popMesh(state.items.get(keyOf(i.x, i.z))));
   }
   const support = (['rpp', 'cdu', 'crah', 'ib'] as const).map(t => [t, r ? r.list.filter(i => i.type === t).length : 0] as [string, number]).filter(([, n]) => n > 0);
@@ -388,7 +389,7 @@ function generateGoal(goal: Goal){
 // Apply one repair option (repair.ts), recomputed from the current hall so a stale panel cannot apply an outdated plan.
 // One undo entry; new units pop up so the change is visible in 3D
 function applyRepair(index: number){
-  const options = planRepair(hallModel().active, CAT, state.utility, new Set(state.items.keys()), GRID);
+  const options = planRepair(hallModel().active, CAT, state.utility, occupiedCells(state.items.values()), GRID);
   const o = options?.[index];
   if (!o) return;
   // The plan is made for the devices in the calculation, so new units join the phase being viewed, not the placement phase
@@ -454,11 +455,19 @@ function moveCursor(d: Pos){
   updateGhost();
   notify();
 }
+function placeRow(tool: string, c: Pos, pointerType?: string){
+  if (!state.rowAnchor){ state.rowAnchor = c; state.selected = null; view.setOutline(); notify(); updateGhost(); return; }
+  const cells = placementCells(lineCells(state.rowAnchor, c), tool, state.items.values());
+  state.rowAnchor = null;
+  edit(() => cells.forEach(p => place(tool, p.x, p.z, newProps(tool))));
+  placedFeedback(tool, cells, pointerType);
+}
+
 // Enter or Space on the cursor cell: the same paths as tap(), so placement, row placement and assign mode all behave alike
 function cursorActivate(){
   const c = state.cursor || startCell();
   state.cursor = c;
-  const key = keyOf(c.x, c.z);
+  const key = anchorKey(state.items, c);
   if (state.assignFrom){
     if (key === state.assignFrom){ state.assignFrom = null; notify(); }
     else if (state.items.has(key)) assignTap(key);
@@ -466,15 +475,11 @@ function cursorActivate(){
   }
   const tool = state.tool;
   if (tool && state.placeMode === 'row'){
-    if (!state.rowAnchor){ state.rowAnchor = c; state.selected = null; view.setOutline(); notify(); updateGhost(); return; }
-    const cells = freeCells(lineCells(state.rowAnchor, c), state.items);
-    state.rowAnchor = null;
-    edit(() => cells.forEach(p => place(tool, p.x, p.z, newProps())));
-    placedFeedback(tool, cells);
+    placeRow(tool, c);
     return;
   }
   if (state.items.has(key)){ select(key); return; }
-  if (tool){ edit(() => place(tool, c.x, c.z, newProps())); placedFeedback(tool, [c]); return; }
+  if (tool && placementCells([c], tool, state.items.values()).length){ edit(() => place(tool, c.x, c.z, newProps(tool))); placedFeedback(tool, [c]); return; }
   select(null);
 }
 function escape(){
@@ -606,19 +611,14 @@ function tap(e: PointerEvent){
   if (state.tool && state.placeMode === 'row'){
     const c = view.pickCell(e);
     if (!c) return;
-    if (!state.rowAnchor){ state.rowAnchor = c; state.selected = null; view.setOutline(); notify(); updateGhost(); return; }
-    const cells = freeCells(lineCells(state.rowAnchor, c), state.items);
-    state.rowAnchor = null;
-    const tool = state.tool;
-    edit(() => cells.forEach(p => place(tool, p.x, p.z, newProps())));
-    placedFeedback(tool, cells, e.pointerType);
+    placeRow(state.tool, c, e.pointerType);
     return;
   }
   const key = view.pickItem(e);
   if (key){ select(key); return; }
   const c = view.pickCell(e);
   const tool = state.tool;
-  if (c && tool && !state.items.has(keyOf(c.x, c.z))){ edit(() => place(tool, c.x, c.z, newProps())); placedFeedback(tool, [c], e.pointerType); return; }
+  if (c && tool && placementCells([c], tool, state.items.values()).length){ edit(() => place(tool, c.x, c.z, newProps(tool))); placedFeedback(tool, [c], e.pointerType); return; }
   select(null);
 }
 // Feedback for a placement tap: the new devices pop up, touch devices get a short vibration where supported,

@@ -92,13 +92,20 @@ def build_layout(stage, date, warn):
             warn(f"{name}: no /DataHall/Catalog reference, skipped")
             continue
         col, row = attr(prim, "dchall:gridColumn"), attr(prim, "dchall:gridRow")
-        if not (isinstance(col, int) and isinstance(row, int) and 0 <= col < cols and 0 <= row < rows):
+        width = attr(prim, "dchall:widthCells", 1)
+        if not validate_usd.valid_width(width, type_id):
+            warn(f"{name}: invalid dchall:widthCells, skipped")
+            continue
+        if not (isinstance(col, int) and isinstance(row, int) and 0 <= col and col + width <= cols and 0 <= row < rows):
             warn(f"{name}: grid position missing or outside {cols} x {rows}, skipped")
             continue
-        if (col, row) in seen:
-            warn(f"{name}: cell already used by {seen[(col, row)]}, skipped")
+        cells = [(x, row) for x in range(col, col + width)]
+        conflict = next((seen[cell] for cell in cells if cell in seen), None)
+        if conflict:
+            warn(f"{name}: cell already used by {conflict}, skipped")
             continue
-        seen[(col, row)] = name
+        for cell in cells:
+            seen[cell] = name
         first_instance.setdefault(type_id, prim)
         equipment.append((prim, type_id, col, row))
 
@@ -133,6 +140,7 @@ def build_layout(stage, date, warn):
         "catalog": catalog,
         "equipment": [
             {"name": p.GetName(), "type": t, "column": c, "row": r, "phase": phase(p),
+             **({"widthCells": 2} if attr(p, "dchall:widthCells", 1) == 2 else {}),
              "powerFeed": target(p, "dchall:powerFeed"), "coolantSource": target(p, "dchall:coolantSource")}
             for p, t, c, r in equipment
         ],

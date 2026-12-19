@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {FabricBundle, SwitchAnchor} from './fabric-links.ts';
 import {clearFaces, faceMaps, sideMaps, METER_X} from './rack-faces.ts';
 import {CAT} from './catalog.ts';
-import {GRID, clamp, keyOf} from './grid.ts';
+import {GRID, clamp, keyOf, centerX, newWidth} from './grid.ts';
 import {supplyLoads} from './supply.ts';
 import {state, isActive, inView} from './state.ts';
 import type {PlacedItem} from './state.ts';
@@ -106,7 +106,7 @@ function buildHall(){
 
 function makeMesh(key: string, it: Item): THREE.Group{
   const t = CAT[it.type], h = t.h, g = new THREE.Group();
-  const accent = col(t.c), rack = css('--rack'), w = CX * .92, d = CZ * .94;
+  const accent = col(t.c), rack = css('--rack'), w = CX * .92 * (it.widthCells ?? 1), d = CZ * .94;
   // Front panel drawn per device type (rack-faces.ts); its status lights glow in the accent color and follow the
   // power-on animation, so it doubles as the stripe material the render loop drives
   const front = faceMaps(t, w, {body: rack, accent: css(t.c)}), side = sideMaps(h, d, rack);
@@ -139,18 +139,18 @@ function makeMesh(key: string, it: Item): THREE.Group{
     });
   }
   if (t.future){
-    const tag = new THREE.Mesh(new THREE.BoxGeometry(CX * .92, .06, CZ * .94),
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(w, .06, d),
       new THREE.MeshStandardMaterial({color: col('--warn')}));
     tag.position.y = h + .02; g.add(tag);
   }
   // Red cap shown when overloaded or unconnected, controlled by setAlerts
   const bad = col('--bad');
-  const alert = new THREE.Mesh(new THREE.BoxGeometry(CX * .92, .08, CZ * .94),
+  const alert = new THREE.Mesh(new THREE.BoxGeometry(w, .08, d),
     new THREE.MeshStandardMaterial({color: bad, emissive: bad, emissiveIntensity: .45}));
   alert.position.y = h + (t.future ? .1 : .04);
   alert.visible = false;
   g.add(alert);
-  g.position.copy(cellPos(it.x, it.z));
+  g.position.copy(cellPos(centerX(it), it.z));
   g.userData = {key, stripeMat, glowMats: litMat ? [stripeMat, litMat] : [stripeMat], alert, accent, meter: metered ? {segments, offMat, litMat, state: meterFor(0, 0)} : null};
   g.traverse(o => o.userData.key = key);
   return g;
@@ -165,7 +165,7 @@ export function addMesh(key: string, it: Item & {mesh?: THREE.Group}): void{
 // Drag move: the device already has its new position and key in state; only move the model here
 export function moveMesh(it: PlacedItem, key: string): void{
   dirty = true;
-  it.mesh.position.copy(cellPos(it.x, it.z));
+  it.mesh.position.copy(cellPos(centerX(it), it.z));
   it.mesh.traverse(o => o.userData.key = key);
 }
 export function removeMesh(it: PlacedItem): void{
@@ -252,7 +252,7 @@ export function rebuildLinks(): void{
     const paths: {pts: Vec[]; color: THREE.Color}[] = [];
     list.forEach(it => {
       const source = links.get(it)?.[field]; if (!source) return;
-      const A = cellPos(it.x, it.z), B = cellPos(source.x, source.z);
+      const A = cellPos(centerX(it), it.z), B = cellPos(source.x, source.z);
       const ha = CAT[it.type].h, hb = CAT[source.type].h;
       const want = it.feeds?.[field], manual = !!want && want[0] === source.x && want[1] === source.z;
       const overloaded = supplies.get(source)!.overloaded;
@@ -367,9 +367,9 @@ export function setOutline(): void{
   if (outline){ scene.remove(outline); outline.geometry.dispose(); (Array.isArray(outline.material) ? outline.material : [outline.material]).forEach(m => m.dispose()); outline = null; }
   const it = state.selected && state.items.get(state.selected); if (!it) return;
   const h = CAT[it.type].h;
-  outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CX * .98, h + .1, CZ)),
+  outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CX * .98 * (it.widthCells ?? 1), h + .1, CZ)),
     new THREE.LineBasicMaterial({color: col('--warn')}));
-  outline.position.copy(cellPos(it.x, it.z)).setY((h + .1) / 2);
+  outline.position.copy(cellPos(centerX(it), it.z)).setY((h + .1) / 2);
   scene.add(outline);
 }
 
@@ -388,9 +388,10 @@ export function setGhost(cells: Pos[], type: string | null): void{
     g.visible = !!c;
     if (!c) return;
     const t = CAT[type!], h = t.h;
-    g.scale.y = h;
+    const widthCells = newWidth(type!);
+    g.scale.set(widthCells, h, 1);
     g.material.color = col(t.c);
-    g.position.copy(cellPos(c.x, c.z)).setY(h / 2);
+    g.position.copy(cellPos(centerX({...c, widthCells}), c.z)).setY(h / 2);
   });
 }
 

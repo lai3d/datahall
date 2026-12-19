@@ -5,7 +5,7 @@
 import {blockingReasons} from './redundancy.ts';
 import {supplyLoads, reportedOverloads} from './supply.ts';
 import {compute, UTILITY_OPTIONS} from './sim.ts';
-import {keyOf, FEEDS, FEED_FIELDS} from './grid.ts';
+import {keyOf, centerX, occupiedCells, FEEDS, FEED_FIELDS} from './grid.ts';
 import type {Catalog, Grid, Item, Pos} from './types.ts';
 
 export type SupportType = 'rpp' | 'cdu' | 'crah' | 'ib';
@@ -29,7 +29,7 @@ export function freeCellsNear(target: {x: number; z: number}, occupied: Set<stri
   return cells.sort((a, b) => d(a) - d(b) || byCell(a, b));
 }
 export const centroid = (list: Pos[], grid: Grid) => list.length
-  ? {x: list.reduce((n, i) => n + i.x, 0) / list.length, z: list.reduce((n, i) => n + i.z, 0) / list.length}
+  ? {x: list.reduce((n, i) => n + centerX(i), 0) / list.length, z: list.reduce((n, i) => n + i.z, 0) / list.length}
   : {x: (grid.GW - 1) / 2, z: (grid.GD - 1) / 2};
 
 // Which devices each support type serves, and how much of its capacity each one uses (CDUs and RPPs only)
@@ -91,7 +91,7 @@ export function addSupport(base: Item[], CAT: Catalog, utility: number, occupied
     }
     const centres = groups.length ? groups.map(g => centroid(g, grid)) : [centroid(served, grid)];
     // A group already has a unit when one of its type is within reach: the next row over, or the group's own spread
-    const reach = (g: number) => Math.max(2, ...(groups[g] ?? []).map(d => Math.hypot(d.x - centres[g].x, (d.z - centres[g].z) * 2))) + 1e-9;
+    const reach = (g: number) => Math.max(2, ...(groups[g] ?? []).map(d => Math.hypot(centerX(d) - centres[g].x, (d.z - centres[g].z) * 2))) + 1e-9;
     const served_ = new Set(centres.map((c, g) => g).filter(g => gap(type, centres[g]) <= reach(g)));
     const n = Math.max(need.get(type)!, type === 'rpp' || type === 'cdu' ? centres.length - served_.size : 0);
     for (let k = 0; k < n; k++){
@@ -144,7 +144,8 @@ function option(base: Item[], remove: Item[], CAT: Catalog, utility: number, rai
   const u = raiseTo ?? utility;
   const removed = new Set(remove);
   const kept = base.filter(i => !removed.has(i));
-  const free = new Set([...occupied].filter(k => !remove.some(r => keyOf(r.x, r.z) === k)));
+  const free = new Set(occupied);
+  for (const k of occupiedCells(remove)) free.delete(k);
   const support = addSupport(kept, CAT, u, free, grid);
   if (!support) return null;
   const {add, manualBlock} = support;

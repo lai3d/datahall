@@ -14,7 +14,7 @@ export interface LayoutCatalogEntry {
   liquidCoolingKw: number; airCoolingKw: number; overheadKw: number; distributionKw: number; fabricPorts: number;
   capexMusd: number; roadmap: boolean; heightM: number;
 }
-export interface LayoutEquipment {name: string; type: string; column: number; row: number; phase: number; powerFeed: string; coolantSource: string}
+export interface LayoutEquipment {name: string; type: string; column: number; row: number; widthCells?: 2; phase: number; powerFeed: string; coolantSource: string}
 export interface LayoutJson {
   format: string; version: number; generator: string; generated: string; catalogVersion: string; modelVersion: string;
   grid: {columns: number; rows: number; cellWidthM: number; cellDepthM: number};
@@ -56,6 +56,7 @@ export function buildLayout(list: Item[], CAT: Catalog, utility: number, g: Grid
       const {coolantSource, powerFeed} = links.get(it)!;
       return {
         name: equipmentName(it), type: it.type, column: it.x, row: it.z, phase: it.phase || 1,
+        ...(it.widthCells ? {widthCells: it.widthCells} : {}),
         powerFeed: powerFeed ? equipmentName(powerFeed) : '',
         coolantSource: coolantSource ? equipmentName(coolantSource) : '',
       };

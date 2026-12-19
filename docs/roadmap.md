@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (two-cell racks)
+## Now (embedding)
 
-Give the 1.2 m wide AMD Helios rack two adjacent 0.6 m cells. Prevent overlaps and out-of-bounds placement when adding or moving a rack. Keep the footprint consistent across saved layouts, share links, USD and `layout.json`, and handle older one-cell layouts explicitly.
+Add an article view at `?embed` with the 3D hall and one sentence explaining it. Hide the editor panel and keep shared layouts viewable.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -22,7 +22,6 @@ Give the 1.2 m wide AMD Helios rack two adjacent 0.6 m cells. Prevent overlaps a
 - Spectrum-X for Vera Rubin: its reference designs use 800G Spectrum-6 switches, which need a second Ethernet switch rack in the catalog.
 - An in-browser NVUE practice lab on the planned fabric, for people without DSX Air access. Decide after the first real DSX Air import shows what the export gets right.
 - Defer other vendors’ Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
-- Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
 - Unity app stays paused (see `docs/unity-options.md`) unless an on-site showcase or VR need appears. When work resumes, import the missing Helios, MI355X and CloudMatrix 384 prefab variants and run the equipment library tests.
@@ -46,6 +45,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ New AMD Helios racks occupy two adjacent cells. Placement, dragging, goal layouts, repairs and floor estimates respect both cells. Drafts, share links, USD and `layout.json` preserve the footprint. Older racks keep their single cell until replaced (2026-12-19).
 - ✅ Spectrum-X Ethernet back-end. Choose Spectrum-X in Design to plan GB300 halls with 400G switches in their own four-switch racks. At 2, 4 and 8 racks the leaf and spine counts match NVIDIA’s Enterprise Reference Architecture. The cable bill, growth phases, 3D links, failure drill, report, share links, `layout.json` and USD follow the chosen network. [Sources and assumptions](spectrum-x-review-2026-12-19.md) (2026-12-19).
 - ✅ Hands-on lab export. One plane of a Spectrum-X plan becomes an NVIDIA DSX Air topology with Cumulus Linux switches, representative hosts and NVUE command files for BGP unnumbered, RoCE and adaptive routing. The file follows the documented import format and still needs a first real import (2026-12-19).
 - ✅ Quantum-X800 in growth plans. The Design panel and HTML report show cumulative IB rack requirements, racks in place and unplaced switches by model, plane and role. Each phase uses the design’s rail and oversubscription settings. The power-on check still counts ports (2026-12-19).

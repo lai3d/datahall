@@ -1,5 +1,5 @@
 import {isFabricOptions, sameFabric} from './fabric.ts';
-import {keyOf} from './grid.ts';
+import {cellKeys, fits, newWidth} from './grid.ts';
 import {MAX_PHASE} from './growth.ts';
 import type {Catalog, Cell, Entry, EntryProps, FeedField, Feeds, Grid, Layout} from './types.ts';
 
@@ -48,8 +48,7 @@ export function parseSavedLayout(raw: string, CAT: Catalog, grid: Grid): Layout 
   for (const e of (p as Layout).list as unknown[]){
     if (!Array.isArray(e)) continue;
     const [type, x, z, props] = e;
-    if (typeof type !== 'string' || !Object.hasOwn(CAT, type) || !inGrid(x, z) || seen.has(keyOf(x, z as number))) continue;
-    seen.add(keyOf(x, z as number));
+    if (typeof type !== 'string' || !Object.hasOwn(CAT, type) || !inGrid(x, z)) continue;
     // The 4th item is {feeds?, phase?}, or the short-lived bare feeds form (see entryProps in edit.ts)
     const src = props && typeof props === 'object' ? ('coolantSource' in props || 'powerFeed' in props ? {feeds: props} : props) : {};
     const clean: EntryProps = {};
@@ -57,6 +56,13 @@ export function parseSavedLayout(raw: string, CAT: Catalog, grid: Grid): Layout 
     for (const f of ['coolantSource', 'powerFeed'] as FeedField[]) if (cell(src.feeds?.[f])) feeds[f] = [src.feeds[f][0], src.feeds[f][1]];
     if (Object.keys(feeds).length) clean.feeds = feeds;
     if (Number.isInteger(src.phase) && src.phase > 1 && src.phase <= MAX_PHASE) clean.phase = src.phase;
+    if (src.widthCells !== undefined && src.widthCells !== 1){
+      if (src.widthCells !== 2 || newWidth(type) !== 2) continue;
+      clean.widthCells = 2;
+    }
+    const rack = {x, z: z as number, widthCells: clean.widthCells};
+    if (!fits(rack, seen, grid)) continue;
+    for (const k of cellKeys(rack)) seen.add(k);
     list.push(Object.keys(clean).length ? [type, x, z as number, clean] : [type, x, z as number]);
   }
   const layout: Layout = {u: typeof u === 'number' && u > 0 && Number.isFinite(u) ? u : 2, list};

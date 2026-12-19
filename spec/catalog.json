@@ -742,10 +742,10 @@
       "cap": 5.25,
       "h": 2.3,
       "fabric": "ethernet",
-      "note": "72 颗 MI455X GPU 和 18 颗 EPYC Venice CPU。按 Supermicro 的整柜交流输入预算 235 kW 计算，约 89% 的热量由液冷带走，其余约 26 kW 需风冷。HPE 版本的交流输入为 256 kW。预算取 525 万美元。实际机柜宽 1.2 米，模型简化为一格。",
+      "note": "72 颗 MI455X GPU 和 18 颗 EPYC Venice CPU。按 Supermicro 的整柜交流输入预算 235 kW 计算，约 89% 的热量由液冷带走，其余约 26 kW 需风冷。HPE 版本的交流输入为 256 kW。预算取 525 万美元。新放置的机柜宽 1.2 米，占相邻两格。",
       "i18n": {
         "en": {
-          "note": "72 MI455X GPUs and 18 EPYC Venice CPUs. The model uses Supermicro’s 235 kW AC budget with about 89% of heat going to liquid, leaving about 26 kW for air cooling. HPE specifies 256 kW AC for its configuration. The model budgets $5.25M and fits the 1.2 m wide rack into one cell."
+          "note": "72 MI455X GPUs and 18 EPYC Venice CPUs. The model uses Supermicro’s 235 kW AC budget with about 89% of heat going to liquid, leaving about 26 kW for air cooling. HPE specifies 256 kW AC for its configuration. The model budgets $5.25M per rack. New placements span two cells (1.2 m)."
         }
       },
       "sources": [

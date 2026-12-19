@@ -62,7 +62,7 @@ describe('encodeLayout / decodeLayout', () => {
   });
 
   it('does not load unsupported versions', () => {
-    expect(decodeLayout('#layout=5,5,vr200:1.1', CAT, GRID)).toEqual({u: 2, list: [], warnings: ['分享链接的版本 5 不受支持，没有载入布局。']});
+    expect(decodeLayout('#layout=6,5,vr200:1.1', CAT, GRID)).toEqual({u: 2, list: [], warnings: ['分享链接的版本 6 不受支持，没有载入布局。']});
   });
 });
 
