@@ -1,6 +1,6 @@
 {
   "schemaVersion": "0.2",
-  "version": "2026-12-18",
+  "version": "2026-12-19",
   "units": {
     "power": "kW",
     "length": "m",
@@ -304,6 +304,28 @@
             "parts",
             "referenceSpines"
           ]
+        },
+        {
+          "title": "Network Logical Architecture, NVIDIA NVL72 AI Factory Enterprise Reference Architecture",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/network-logical-architecture",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "spectrumx"
+          ],
+          "date": "2026-11-17"
+        },
+        {
+          "title": "Appendix B: Node Configurations, NVIDIA NVL72 AI Factory Enterprise Reference Architecture",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/appendix-node-configurations",
+          "date": "2026-11-17",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "spectrumx"
+          ]
         }
       ],
       "ranges": {
@@ -323,6 +345,21 @@
           "32": 18,
           "64": 36,
           "128": 72
+        }
+      },
+      "spectrumx": {
+        "nics": 144,
+        "rails": 8,
+        "planes": 2,
+        "nicGbps": 400,
+        "leafNics": 36,
+        "referenceSpines": {
+          "radix": 128,
+          "perPlaneByRacks": {
+            "2": 2,
+            "4": 4,
+            "8": 6
+          }
         }
       }
     },
@@ -1129,6 +1166,133 @@
       ]
     },
     {
+      "id": "sx",
+      "name": "Spectrum-X 以太网",
+      "group": "net",
+      "c": "--net",
+      "kw": 8.3,
+      "liq": 0,
+      "ports": 512,
+      "radix": 128,
+      "portGbps": 400,
+      "cap": 0.82,
+      "h": 2.2,
+      "fabric": "spectrumx",
+      "parts": [
+        {
+          "kind": "ethswitch",
+          "n": 4,
+          "u": 2,
+          "ports": 128
+        }
+      ],
+      "note": "每柜四台风冷 SN5610，各有 64 个 OSFP 插槽，可拆成 128 个 400G 端口。单台使用无源线缆时典型功耗为 900 W，插满 64 个光模块时为 2.08 kW。模型按每柜 8.3 kW、512 个端口计算，预算含交换机端满配双端口光模块。NVIDIA 的 GB300 企业参考架构表格写的是 SN5600，该型号已停产，同一文档的硬件章节列出 SN5610。每柜放四台是本项目的假设。",
+      "i18n": {
+        "en": {
+          "name": "Spectrum-X Ethernet",
+          "note": "Four air-cooled SN5610 switches per rack. Each has 64 OSFP cages that split into 128 ports at 400G. One switch draws 900 W typical with passive cables and 2.08 kW with 64 optical modules. The model uses 8.3 kW and 512 ports per rack and budgets for fully populated twin-port switch optics. NVIDIA’s Enterprise Reference Architecture for GB300 names the SN5600 in its tables, which has reached end of life, and lists the SN5610 in its hardware section. Four switches per rack is this project’s assumption."
+        }
+      },
+      "sources": [
+        {
+          "title": "Specifications | NVIDIA Spectrum-4 SN5000 2U Switch Systems Hardware User Manual",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/sn5000hw/specifications",
+          "date": "2026-06-15",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "kw",
+            "liq",
+            "parts"
+          ]
+        },
+        {
+          "title": "Introduction | NVIDIA Spectrum-4 SN5000 2U Switch Systems Hardware User Manual",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/sn5000hw/introduction",
+          "date": "2025-12-07",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "radix",
+            "portGbps",
+            "parts"
+          ]
+        },
+        {
+          "title": "Network Logical Architecture, NVIDIA NVL72 AI Factory Enterprise Reference Architecture",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/network-logical-architecture",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "fabric",
+            "radix",
+            "portGbps"
+          ],
+          "date": "2026-11-17"
+        },
+        {
+          "title": "Networking Hardware, NVIDIA NVL72 AI Factory Enterprise Reference Architecture",
+          "publisher": "NVIDIA",
+          "url": "https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/networking-hardware",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "fabric",
+            "parts"
+          ]
+        },
+        {
+          "title": "Ordering Information | NVIDIA Spectrum-4 SN5000 2U Switch Systems Hardware User Manual",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/sn5000hw/ordering-information",
+          "date": "2026-03-23",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": []
+        },
+        {
+          "title": "SN5610 switch, 920-9N42F-00RI-3C1 ($68,000)",
+          "publisher": "Colfax Direct",
+          "url": "https://www.colfaxdirect.com/store/pc/viewPrd.asp?idproduct=4326",
+          "checked": "2026-12-19",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "MMA4Z00-NS 800Gb/s twin-port OSFP multimode transceiver ($2,125)",
+          "publisher": "Colfax Direct",
+          "url": "https://www.colfaxdirect.com/store/pc/viewPrd.asp?idproduct=4272",
+          "checked": "2026-12-19",
+          "type": "reported",
+          "supports": [
+            "cap"
+          ]
+        },
+        {
+          "title": "Four switches per rack, each at 2.08 kW with 64 twin-port optics. The fixed budget rounds 4 × $68,000 + 256 × $2,125 to $820,000. It excludes fiber and NIC-side optics. The number of switches per rack is an assumption.",
+          "checked": "2026-12-19",
+          "type": "estimate",
+          "supports": [
+            "kw",
+            "ports",
+            "liq",
+            "cap",
+            "parts"
+          ],
+          "i18n": {
+            "zh": {
+              "title": "每柜四台交换机，单台 2.08 kW，各配 64 个双端口光模块。固定预算按 4 × 68,000 + 256 × 2,125 美元取整至 82 万美元，不含光纤及网卡端光模块。每柜交换机数量为假设。"
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "stor",
       "name": "存储柜",
       "group": "net",
@@ -1413,6 +1577,44 @@
           "supports": [
             "maxM"
           ]
+        }
+      ]
+    },
+    {
+      "id": "dac",
+      "gbps": 400,
+      "ends": "switch",
+      "maxM": 2,
+      "sources": [
+        {
+          "title": "MCP4Y10-Nxxx Twin-port 2x400Gb/s OSFP to 2x400Gb/s OSFP Passive DAC Product Specifications",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/mcp4y10nxxx2x400pub",
+          "date": "2026-08-31",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "maxM"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sr4",
+      "gbps": 400,
+      "ends": "any",
+      "maxM": 50,
+      "sources": [
+        {
+          "title": "MMA4Z00-NS 800Gb/s Twin-port OSFP, 2x400Gb/s Multimode 2xSR4, 50m, specifications",
+          "publisher": "NVIDIA",
+          "url": "https://networking-docs.nvidia.com/800gmma4z00ns/specifications",
+          "checked": "2026-12-19",
+          "type": "official",
+          "supports": [
+            "maxM"
+          ],
+          "date": "2025-02-04"
         }
       ]
     }

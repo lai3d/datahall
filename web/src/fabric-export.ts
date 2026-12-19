@@ -1,7 +1,7 @@
 // Shared snapshot of the full installation. Drill faults, the phase viewer
 // and the 3D focus filter never alter the exchange formats.
 import {CABLES} from './catalog.ts';
-import {DEFAULT_FABRIC, hallFabric, type FabricOptions} from './fabric.ts';
+import {DEFAULT_FABRIC, hallFabric, networkOf, type FabricOptions} from './fabric.ts';
 import {equipmentName} from './grid.ts';
 import type {Catalog, Item} from './types.ts';
 
@@ -9,6 +9,7 @@ export function exportFabric(items: Item[], cat: Catalog, options: FabricOptions
   const plan = hallFabric(items, cat, CABLES, options);
   if (!plan.planes.length) return undefined;
   return {
+    network: networkOf(options),
     oversubscription: options.oversubscription,
     railOptimized: options.railOptimized,
     cables: Object.entries(plan.byClass).map(([id, count]) => ({id, count})),

@@ -5,7 +5,7 @@
 // three tiers carry k³/4. An oversubscription ratio r gives each leaf k·r/(r+1) endpoint ports and k/(r+1) uplinks.
 // Rail-optimized fabrics give every rail (the same NIC position in every server) its own leaves, so traffic between
 // GPUs of the same local rank stays on one leaf; that can cost extra leaves when a rail does not fill its last one.
-import type {CableClass, Catalog, Item, Pos} from './types.ts';
+import type {CableClass, Catalog, CatalogItem, Item, Network, Pos, RackFabric} from './types.ts';
 import {tr, catName} from './i18n.ts';
 
 export interface FabricPlanInput {
@@ -14,6 +14,7 @@ export interface FabricPlanInput {
   radix: number;           // switch ports at the endpoint speed (a split 800G port counts as two 400G ports)
   oversubscription: number;   // 1 = non-blocking; 2 = twice as much endpoint bandwidth as uplink bandwidth
   rails: number;           // 1 = plain leaf/spine; n = rail-optimized with n rails
+  maxDown?: number;        // most endpoints a leaf takes in a reference design that leaves ports free
 }
 
 export interface FabricPlan {
@@ -38,10 +39,10 @@ function evenSpines(min: number, up: number): number{
   return min;
 }
 
-export function planFabric({endpoints, radix, oversubscription, rails, minSpines = 0}: FabricPlanInput): FabricPlan{
+export function planFabric({endpoints, radix, oversubscription, rails, minSpines = 0, maxDown = Infinity}: FabricPlanInput): FabricPlan{
   if (!(endpoints > 0) || !(radix >= 2)) return EMPTY;
   const r = Math.max(1, oversubscription), k = Math.floor(radix);
-  const up = Math.max(1, Math.floor(k / (r + 1))), down = k - up;
+  const up = Math.max(1, Math.floor(k / (r + 1))), down = Math.max(1, Math.min(k - up, Math.floor(maxDown)));
   const maxTwoTier = down * k;   // k leaves (each spine has k ports), each with `down` endpoints
   const railCount = Math.max(1, Math.floor(rails));
   // One switch is enough when every endpoint fits and there is only one rail
@@ -105,24 +106,39 @@ export const RUN: RunGeometry = {cellWidthM: 0.6, cellDepthM: 1.2, riseM: 1.2, s
 export const IN_RACK_M = 1;
 export const OVERSUBSCRIPTION = [1, 2, 3] as const;
 
-export interface FabricOptions {oversubscription: number; railOptimized: boolean}
+// network: which switches build the fabric. Omitted means Quantum-X800 InfiniBand, so options saved before
+// Spectrum-X existed keep their meaning
+export interface FabricOptions {oversubscription: number; railOptimized: boolean; network?: Network}
 export const DEFAULT_FABRIC: FabricOptions = {oversubscription: 1, railOptimized: true};
+export const NETWORKS: readonly Network[] = ['x800', 'spectrumx'];
+export const networkOf = (o: FabricOptions): Network => o.network ?? 'x800';
+
+// The switch rack of a network, and what a GPU rack needs from it: the top-level fields describe the
+// InfiniBand design, `spectrumx` the Ethernet one
+export const switchRack = (cat: Catalog, network: Network): CatalogItem | undefined =>
+  Object.values(cat).find(t => t.radix && t.ports && (t.fabric ?? 'x800') === network);
+export function rackFabric(t: CatalogItem, network: Network): RackFabric | null{
+  if (network === 'spectrumx') return t.spectrumx ?? null;
+  return t.fabric === 'x800' && t.nics && t.nicGbps
+    ? {nics: t.nics, rails: t.rails ?? 1, planes: t.planes, nicGbps: t.nicGbps, referenceSpines: t.referenceSpines} : null;
+}
 
 // Drafts, shared designs and USD imports all use the same supported choices.
 export function isFabricOptions(value: unknown): value is FabricOptions{
   if (!value || typeof value !== 'object') return false;
-  const {oversubscription, railOptimized} = value as Partial<FabricOptions>;
-  return OVERSUBSCRIPTION.some(r => r === oversubscription) && typeof railOptimized === 'boolean';
+  const {oversubscription, railOptimized, network} = value as Partial<FabricOptions>;
+  return OVERSUBSCRIPTION.some(r => r === oversubscription) && typeof railOptimized === 'boolean'
+    && (network === undefined || NETWORKS.includes(network));
 }
 
 // Older snapshots omit the options and use the original 1:1 rail plan.
 export function sameFabric(a = DEFAULT_FABRIC, b = DEFAULT_FABRIC): boolean{
-  return a.oversubscription === b.oversubscription && a.railOptimized === b.railOptimized;
+  return a.oversubscription === b.oversubscription && a.railOptimized === b.railOptimized && networkOf(a) === networkOf(b);
 }
 
 // One GPU rack type's fabric. Each plane is an independent fabric of the same shape, so `plan` is per plane
 export interface TypeFabric {type: string; racks: number; planes: number; rails: number; endpoints: number; plan: FabricPlan; switches: number}
-export type NotModeled = 'quantum2' | 'ethernet' | 'unsourced' | 'speed';
+export type NotModeled = 'quantum2' | 'ethernet' | 'unsourced' | 'speed' | 'noSpectrumx';
 
 // Switch indices are local to a plane. A run groups parallel logical links,
 // preserving multiplicity for both cable counts and single-link failures.
@@ -143,7 +159,8 @@ export interface FabricPlane {
 interface FabricSizing {
   modeled: TypeFabric[];
   skipped: {type: string; racks: number; reason: NotModeled}[];
-  switchType: string | null;   // catalog id of the switch rack (the one with a radix)
+  network: Network;
+  switchType: string | null;   // catalog id of the network's switch rack
   radix: number;
   perRack: number;             // switches one switch rack holds
   switchesNeeded: number;
@@ -156,7 +173,7 @@ interface FabricSizing {
 
 export interface HallFabric extends FabricSizing {
   planes: FabricPlane[];
-  byClass: Record<string, number>;   // cables per class id
+  byClass: Record<string, number>;   // cables per class id, for the classes at the switch port speed
   beyond: number;              // runs longer than every class
   unplaced: number;            // cables to switches that have no rack slot
   longestM: number;
@@ -174,13 +191,13 @@ interface PlacedPlane extends Pick<FabricPlane, 'type' | 'number' | 'switches'> 
 }
 
 export function placeFabric(items: Item[], cat: Catalog, opts: FabricOptions){
-  const sw = Object.values(cat).find(t => t.radix && t.ports);
+  const network = networkOf(opts), sw = switchRack(cat, network);
   const radix = sw?.radix ?? 0, perRack = sw ? Math.max(1, Math.floor((sw.ports ?? 0) / radix)) : 0;
   const slots: Pos[] = items.filter(i => i.type === sw?.id).sort(byPos).flatMap(i => Array.from({length: perRack}, () => ({x: i.x, z: i.z})));
   const gpuRacks = new Map<string, Item[]>();
   for (const i of items) if (cat[i.type].gpus) gpuRacks.set(i.type, [...(gpuRacks.get(i.type) ?? []), i]);
   const out: FabricSizing & {planes: PlacedPlane[]} = {
-    planes: [], modeled: [], skipped: [], switchType: sw?.id ?? null, radix, perRack,
+    planes: [], modeled: [], skipped: [], network, switchType: sw?.id ?? null, radix, perRack,
     switchesNeeded: 0, ibRacks: slots.length / (perRack || 1),
     ibRacksNeeded: 0, gpuPorts: items.reduce((n, i) => n + (cat[i.type].gpus ?? 0), 0), endpoints: 0, switchPorts: 0,
   };
@@ -189,17 +206,22 @@ export function placeFabric(items: Item[], cat: Catalog, opts: FabricOptions){
   for (const t of Object.values(cat)){
     const racks = gpuRacks.get(t.id)?.sort(byPos);
     if (!racks) continue;
-    if (t.fabric !== 'x800' || !t.nics || !sw){ out.skipped.push({type: t.id, racks: racks.length, reason: t.fabric && t.fabric !== 'x800' ? t.fabric : 'unsourced'}); continue; }
-    if (t.nicGbps !== sw.portGbps){ out.skipped.push({type: t.id, racks: racks.length, reason: 'speed'}); continue; }
-    const planes = t.planes ?? 1, perRackPlane = t.nics / planes;
-    const rails = opts.railOptimized ? Math.max(1, Math.round((t.rails ?? 1) / planes)) : 1;
-    // SuperPOD Table 3 applies only at the published rack counts, per independent plane.
-    const ref = t.referenceSpines;
-    const minSpines = opts.railOptimized && opts.oversubscription === 1 && ref?.radix === radix
-      ? ref.perPlaneByRacks[racks.length] : undefined;
-    const plan = planFabric({endpoints: racks.length * perRackPlane, radix, oversubscription: opts.oversubscription, rails, minSpines});
-    out.modeled.push({type: t.id, racks: racks.length, planes, rails, endpoints: racks.length * t.nics, plan, switches: plan.switches * planes});
-    out.endpoints += racks.length * t.nics;
+    const f = rackFabric(t, network);
+    if (!f || !sw){
+      const reason: NotModeled = network === 'spectrumx' ? 'noSpectrumx'
+        : t.fabric === 'quantum2' || t.fabric === 'ethernet' ? t.fabric : 'unsourced';
+      out.skipped.push({type: t.id, racks: racks.length, reason}); continue;
+    }
+    if (f.nicGbps !== sw.portGbps){ out.skipped.push({type: t.id, racks: racks.length, reason: 'speed'}); continue; }
+    const planes = f.planes ?? 1, perRackPlane = f.nics / planes;
+    const rails = opts.railOptimized ? Math.max(1, Math.round(f.rails / planes)) : 1;
+    // A reference table applies only at the published rack counts, per independent plane.
+    const ref = f.referenceSpines, reference = opts.railOptimized && opts.oversubscription === 1;
+    const minSpines = reference && ref?.radix === radix ? ref.perPlaneByRacks[racks.length] : undefined;
+    const plan = planFabric({endpoints: racks.length * perRackPlane, radix, oversubscription: opts.oversubscription, rails, minSpines,
+      maxDown: reference ? f.leafNics : undefined});
+    out.modeled.push({type: t.id, racks: racks.length, planes, rails, endpoints: racks.length * f.nics, plan, switches: plan.switches * planes});
+    out.endpoints += racks.length * f.nics;
     out.switchPorts += planes * (plan.endpointLinks + 2 * plan.uplinks + 2 * plan.coreLinks);
     for (let p = 0; p < planes; p++){
       const switches: FabricSwitch[] = [];
@@ -249,8 +271,9 @@ function wirePlane({type, number, switches, racks, rails, perRackPlane, plan, le
 
 export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], opts: FabricOptions): HallFabric{
   const placement = placeFabric(items, cat, opts);
+  const gbps = placement.switchType ? cat[placement.switchType].portGbps ?? 0 : 0;
   const out: HallFabric = {...placement, planes: placement.planes.map(wirePlane),
-    byClass: Object.fromEntries(cables.map(c => [c.id, 0])), beyond: 0, unplaced: 0, longestM: 0, nicRuns: 0, switchRuns: 0};
+    byClass: Object.fromEntries(cables.filter(c => c.gbps === gbps).map(c => [c.id, 0])), beyond: 0, unplaced: 0, longestM: 0, nicRuns: 0, switchRuns: 0};
   const runs = {nic: [] as {lengthM: number; n: number}[], sw: [] as {lengthM: number; n: number}[]};
   const run = (kind: 'nic' | 'sw', a: Pos | null, b: Pos | null, n: number) => {
     if (!a || !b){ out.unplaced += n; return; }
@@ -260,7 +283,6 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
     for (const a of plane.access) run('nic', a.rack, plane.switches[a.leaf].rack, a.count);
     for (const b of plane.trunks) run('sw', plane.switches[b.from].rack, plane.switches[b.to].rack, b.count);
   }
-  const gbps = out.switchType ? cat[out.switchType].portGbps ?? 0 : 0;
   for (const [kind, ends] of [['nic', 'nic'], ['sw', 'switch']] as const){
     const t = tally(runs[kind], matchingCables(cables, gbps, ends));
     for (const [id, n] of Object.entries(t.byClass)) out.byClass[id] += n;
@@ -272,14 +294,17 @@ export function hallFabric(items: Item[], cat: Catalog, cables: CableClass[], op
 }
 
 // ---------- text, shared by the panel and the architecture report ----------
-export const CABLE_LABEL: Record<string, 'cableAcc' | 'cableAec' | 'cableDr4'> = {acc: 'cableAcc', aec: 'cableAec', dr4: 'cableDr4'};
-const WHY = {quantum2: 'fabricWhyQuantum2', ethernet: 'fabricWhyEthernet', unsourced: 'fabricWhyUnsourced', speed: 'fabricWhySpeed'} as const;
+export const CABLE_LABEL: Record<string, 'cableAcc' | 'cableAec' | 'cableDr4' | 'cableDac' | 'cableSr4'> = {acc: 'cableAcc', aec: 'cableAec', dr4: 'cableDr4', dac: 'cableDac', sr4: 'cableSr4'};
+export const NETWORK_LABEL = {x800: 'netX800', spectrumx: 'netSpectrumx'} as const;
+export const netLabel = (n: Network): string => tr(NETWORK_LABEL[n]);
+const WHY = {quantum2: 'fabricWhyQuantum2', ethernet: 'fabricWhyEthernet', unsourced: 'fabricWhyUnsourced', speed: 'fabricWhySpeed', noSpectrumx: 'fabricWhyNoSpectrumx'} as const;
 export const cableLabel = (c: CableClass): string => CABLE_LABEL[c.id] ? tr(CABLE_LABEL[c.id]!, {m: c.maxM}) : c.id;
 
 export interface FabricText {rows: [label: string, value: string][]; status: {lvl: 'ok' | 'warn'; txt: string} | null; skipped: string[]}
 
 export function fabricText(f: HallFabric, cat: Catalog, cables: CableClass[]): FabricText{
-  const skipped = f.skipped.map(s => tr('fabricSkipped', {name: catName(cat[s.type]!), reason: tr(WHY[s.reason])}));
+  const net = netLabel(f.network);
+  const skipped = f.skipped.map(s => tr('fabricSkipped', {name: catName(cat[s.type]!), reason: tr(WHY[s.reason], {net})}));
   if (!f.modeled.length) return {rows: [], status: null, skipped};
   const gbps = f.switchType ? cat[f.switchType]!.portGbps ?? 0 : 0;
   const rows: [string, string][] = f.modeled.map(m => [catName(cat[m.type]!), m.planes > 1
@@ -289,16 +314,16 @@ export function fabricText(f: HallFabric, cat: Catalog, cables: CableClass[]): F
     [tr('rowFabricNics'), tr('rowFabricNicsValue', {n: f.endpoints.toLocaleString(), gbps})],
     [tr('rowFabricTiers'), String(Math.max(...f.modeled.map(m => m.plan.tiers)))],
     [tr('rowFabricSwitches'), f.switchesNeeded.toLocaleString()],
-    [tr('rowFabricIbRacks', {per: f.perRack}), tr('rowFabricIbRacksValue', {need: f.ibRacksNeeded, placed: f.ibRacks})],
+    [tr('rowFabricIbRacks', {per: f.perRack, net}), tr('rowFabricIbRacksValue', {need: f.ibRacksNeeded, placed: f.ibRacks})],
     [tr('rowFabricPortsPerNic'), (f.switchPorts / f.endpoints).toFixed(1)],
     ...cables.filter(c => c.gbps === gbps).map(c => [cableLabel(c), (f.byClass[c.id] ?? 0).toLocaleString()] as [string, string]),
   );
-  if (f.unplaced) rows.push([tr('rowFabricUnplaced'), f.unplaced.toLocaleString()]);
+  if (f.unplaced) rows.push([tr('rowFabricUnplaced', {net}), f.unplaced.toLocaleString()]);
   if (f.beyond) rows.push([tr('rowFabricBeyond'), f.beyond.toLocaleString()]);
   if (f.longestM) rows.push([tr('rowFabricLongest'), `${f.longestM.toFixed(1)} m`]);
-  const status = f.ibRacks >= f.ibRacksNeeded ? {lvl: 'ok' as const, txt: tr('fabricEnough', {placed: f.ibRacks})}
+  const status = f.ibRacks >= f.ibRacksNeeded ? {lvl: 'ok' as const, txt: tr('fabricEnough', {placed: f.ibRacks, net})}
     : {lvl: 'warn' as const, txt: f.gpuPorts <= f.ibRacks * f.perRack * f.radix && f.ibRacks
-      ? tr('fabricShort', {gpus: f.gpuPorts, ports: f.ibRacks * f.perRack * f.radix, need: f.ibRacksNeeded, placed: f.ibRacks})
-      : tr('fabricShortAlso', {need: f.ibRacksNeeded, placed: f.ibRacks})};
+      ? tr('fabricShort', {gpus: f.gpuPorts, ports: f.ibRacks * f.perRack * f.radix, need: f.ibRacksNeeded, placed: f.ibRacks, net})
+      : tr('fabricShortAlso', {need: f.ibRacksNeeded, placed: f.ibRacks, net})};
   return {rows, status, skipped};
 }

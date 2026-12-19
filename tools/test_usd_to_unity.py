@@ -220,6 +220,37 @@ class UsdToUnityTest(unittest.TestCase):
                          [("gb300", 1), ("vr200", 1), ("vr200", 2)])
         self.assertEqual(self.warnings, [])
 
+    @unittest.skipUnless(HAS_WEB, "web/node_modules not installed")
+    def test_spectrum_x_plan_matches_web_export(self):
+        path = os.path.join(self.tmp, "ethernet.usda")
+        subprocess.run(["node", "scripts/all-types-usda.ts", path, "--spectrumx"], cwd=WEB, check=True)
+        layout, _ = self.convert(path)
+        web = json.loads(subprocess.run(["node", "scripts/layout-from-usda.ts", path], cwd=WEB,
+                                        check=True, capture_output=True, text=True).stdout)
+        self.assertEqual(layout["fabric"], web["fabric"])
+        fabric = layout["fabric"]
+        self.assertEqual(fabric["network"], "spectrumx")
+        self.assertEqual([(p["type"], p["number"]) for p in fabric["planes"]], [("gb300", 1), ("gb300", 2)])
+        # One Spectrum-X rack holds four switches; the InfiniBand rack beside it takes none
+        placed = [(s["rack"], s["slot"]) for p in fabric["planes"] for s in p["switches"] if s["rack"]]
+        self.assertEqual(len({rack for rack, _ in placed}), 1)
+        self.assertEqual(sorted(slot for _, slot in placed), [1, 2, 3, 4])
+        self.assertEqual(self.warnings, [])
+
+    def test_fabric_rejects_an_unknown_network_and_slots_past_the_rack(self):
+        path = os.path.join(self.tmp, "bad.usda")
+        with open(SAMPLE, encoding="utf-8") as f:
+            sample = f.read()
+        write(path, sample.replace('fabricNetwork = "x800"', 'fabricNetwork = "token-ring"'))
+        self.assertNotIn("fabric", self.convert(path)[0])
+        self.assertTrue(any("invalid fabric network" in w for w in self.warnings))
+        # Slot 3 exists in a Spectrum-X rack, not in an InfiniBand one
+        self.assertEqual(sample.count("switchSlots = [1, 2, 0,"), 1)
+        write(path, sample.replace("switchSlots = [1, 2, 0,", "switchSlots = [1, 3, 0,"))
+        self.warnings.clear()
+        self.assertNotIn("fabric", self.convert(path)[0])
+        self.assertTrue(any("switch slot" in w for w in self.warnings))
+
     def test_stale_fabric_is_omitted_with_a_warning(self):
         path = os.path.join(self.tmp, "stale.usda")
         with open(SAMPLE, encoding="utf-8") as f:

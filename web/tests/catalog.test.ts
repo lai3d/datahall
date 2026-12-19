@@ -22,7 +22,7 @@ describe('catalog', () => {
   });
 
   // Figures the capacity model and the price estimate use; each one needs at least one source
-  const FIELDS: ItemField[] = ['kw', 'gpus', 'liq', 'liqCool', 'airCool', 'dist', 'ports', 'ovh', 'cap', 'radix', 'portGbps', 'fabric', 'nics', 'rails', 'planes', 'nicGbps', 'parts', 'referenceSpines'];
+  const FIELDS: ItemField[] = ['kw', 'gpus', 'liq', 'liqCool', 'airCool', 'dist', 'ports', 'ovh', 'cap', 'radix', 'portGbps', 'fabric', 'nics', 'rails', 'planes', 'nicGbps', 'parts', 'referenceSpines', 'spectrumx'];
   for (const t of CATALOG){
     it(`${t.id}: every figure is backed by a source`, () => {
       const backed = new Set(t.sources.flatMap(s => s.supports));
@@ -92,7 +92,7 @@ describe('catalog', () => {
 
   // Back-end fabric: every GPU rack says whether its fabric is modeled; a modeled one needs its NIC figures and a switch at its speed
   it('GPU racks declare their back-end fabric', () => {
-    const sw = CATALOG.filter(t => t.radix);
+    const sw = CATALOG.filter(t => t.radix && !t.fabric);
     expect(sw.length).toBe(1);
     for (const t of CATALOG.filter(t => t.gpus)){
       expect(t.fabric, t.id).toBeDefined();
@@ -103,7 +103,42 @@ describe('catalog', () => {
       expect((t.rails ?? 0) % (t.planes ?? 1), `${t.id} rails split evenly over planes`).toBe(0);
       expect((t.nics ?? 0) % (t.rails ?? 1), `${t.id} NICs split evenly over rails`).toBe(0);
     }
-    for (const t of CATALOG.filter(t => !t.gpus)) expect(t.fabric, t.id).toBeUndefined();
+    for (const t of CATALOG.filter(t => !t.gpus && !t.radix)) expect(t.fabric, t.id).toBeUndefined();
+  });
+
+  // One switch rack per network, and every Spectrum-X design matches its switch and splits evenly
+  it('Spectrum-X designs match the Ethernet switch rack', () => {
+    const eth = CATALOG.filter(t => t.fabric === 'spectrumx');
+    expect(eth.map(t => t.id)).toEqual(['sx']);
+    const sw = eth[0]!;
+    expect(sw.gpus).toBeUndefined();
+    expect(sw.ports! % sw.radix!).toBe(0);
+    const racks = CATALOG.filter(t => t.spectrumx);
+    expect(racks.map(t => t.id)).toEqual(['gb300']);
+    for (const t of racks){
+      const f = t.spectrumx!, planes = f.planes ?? 1;
+      expect(t.gpus, t.id).toBeDefined();
+      expect(f.nicGbps, t.id).toBe(sw.portGbps);
+      expect(f.nics % planes, t.id).toBe(0);
+      expect(f.rails % planes, t.id).toBe(0);
+      expect(f.nics % f.rails, t.id).toBe(0);
+      expect(f.referenceSpines?.radix, t.id).toBe(sw.radix);
+      // Each 800G NIC port splits into one link per plane
+      expect(f.nics * f.nicGbps, t.id).toBe(t.nics! * t.nicGbps!);
+      // A leaf serves whole racks of one rail and keeps as many uplinks free
+      const perRackRail = f.nics / f.rails;
+      expect(f.leafNics! % perRackRail, t.id).toBe(0);
+      expect(f.leafNics! * 2, t.id).toBeLessThanOrEqual(sw.radix!);
+    }
+  });
+
+  it('sizes the Ethernet rack from four SN5610 switches with optics', () => {
+    const [part] = CAT.sx.parts!;
+    expect(part!.kind).toBe('ethswitch');
+    expect(CAT.sx.radix).toBe(64 * 2);
+    expect(CAT.sx.ports).toBe(part!.n * 128);
+    expect(CAT.sx.kw).toBeCloseTo(Math.round(part!.n * 2.08 * 10) / 10);
+    expect(CAT.sx.liq).toBe(0);
   });
 
   it('cable classes are sourced and ordered by reach', () => {

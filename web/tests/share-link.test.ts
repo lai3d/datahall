@@ -102,7 +102,21 @@ describe('shared network settings', () => {
     expect(legacy.warnings).toHaveLength(1);
   });
 
-  it.each(['', ',@f:2', ',@f:4_plain', ',@f:0_rail', ',@f:2_auto', ',@f:2_rail:x', ',@f:3_rail,@f:1_plain'])(
+  it('carries Spectrum-X Ethernet as a third part and leaves Quantum-X800 links as they were', () => {
+    const ethernet = decodeLayout('#layout=4,2,gb300:0.0,@f:1_rail_sx', CAT, GRID)!;
+    expect(ethernet.warnings).toEqual([]);
+    expect(ethernet.fabric).toEqual({oversubscription: 1, railOptimized: true, network: 'spectrumx'});
+    expect(encodeLayout(ethernet)).toBe('layout=4,2,gb300:0.0,@f:1_rail_sx');
+    expect(encodeLayout({...ethernet, fabric: {oversubscription: 3, railOptimized: false, network: 'spectrumx'}})).toBe('layout=4,2,gb300:0.0,@f:3_plain_sx');
+    // The network survives a saved draft, and naming the default network changes nothing
+    const saved = parseSavedLayout(JSON.stringify({u: 2, list: [['gb300', 0, 0]], fabric: ethernet.fabric}), CAT, GRID)!;
+    expect(encodeLayout(saved)).toBe('layout=4,2,gb300:0.0,@f:1_rail_sx');
+    expect(parseSavedLayout(JSON.stringify({u: 2, list: [['gb300', 0, 0]], fabric: {oversubscription: 1, railOptimized: true, network: 'token-ring'}}), CAT, GRID)!.fabric).toBeUndefined();
+    expect(encodeLayout({u: 2, list: [['gb300', 0, 0]], fabric: {oversubscription: 1, railOptimized: true, network: 'x800'}})).toBe('layout=1,2,gb300:0.0');
+    expect(decodeLayout('#layout=4,2,gb300:0.0,@f:2_rail', CAT, GRID)!.fabric).toEqual({oversubscription: 2, railOptimized: true});
+  });
+
+  it.each(['', ',@f:2', ',@f:4_plain', ',@f:0_rail', ',@f:2_auto', ',@f:2_rail:x', ',@f:2_rail_ib', ',@f:2_rail_sx_sx', ',@f:3_rail,@f:1_plain'])(
     'keeps the layout when v4 network data is missing or ambiguous (%s)', suffix => {
       const result = decodeLayout('#layout=4,' + groups + suffix, CAT, GRID)!;
       expect(result.warnings).toEqual(['分享链接中的网络设置缺失、重复或无效，已使用 1:1 收敛比并启用轨道优化。']);

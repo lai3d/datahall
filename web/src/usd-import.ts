@@ -151,7 +151,8 @@ export function importUsda(text: string, CAT: Catalog, GRID: Grid): ImportResult
   const oversubscription = valueOf(hall, 'dchall:fabricOversubscription');
   const rail = valueOf(hall, 'dchall:fabricRailOptimized');
   const result: ImportResult = {u: utility, list, warnings, skipped};
-  const fabric = {oversubscription, railOptimized: rail === 0 || rail === 1 ? !!rail : rail};
+  // Files written before Spectrum-X existed carry no network and mean Quantum-X800 InfiniBand
+  const fabric = {oversubscription, railOptimized: rail === 0 || rail === 1 ? !!rail : rail, network: valueOf(hall, 'dchall:fabricNetwork') ?? 'x800'};
   if (isFabricOptions(fabric)){
     result.fabric = fabric;
   } else if (oversubscription !== undefined || rail !== undefined){

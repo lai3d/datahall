@@ -19,7 +19,9 @@ Give the 1.2 m wide AMD Helios rack two adjacent 0.6 m cells. Prevent overlaps a
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Defer Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
+- Spectrum-X for Vera Rubin: its reference designs use 800G Spectrum-6 switches, which need a second Ethernet switch rack in the catalog.
+- An in-browser NVUE practice lab on the planned fabric, for people without DSX Air access. Decide after the first real DSX Air import shows what the export gets right.
+- Defer other vendors’ Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - Embed mode `?embed`: hide the panel, keep the 3D view and one sentence, for embedding in articles.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
@@ -44,6 +46,8 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ Spectrum-X Ethernet back-end. Choose Spectrum-X in Design to plan GB300 halls with 400G switches in their own four-switch racks. At 2, 4 and 8 racks the leaf and spine counts match NVIDIA’s Enterprise Reference Architecture. The cable bill, growth phases, 3D links, failure drill, report, share links, `layout.json` and USD follow the chosen network. [Sources and assumptions](spectrum-x-review-2026-12-19.md) (2026-12-19).
+- ✅ Hands-on lab export. One plane of a Spectrum-X plan becomes an NVIDIA DSX Air topology with Cumulus Linux switches, representative hosts and NVUE command files for BGP unnumbered, RoCE and adaptive routing. The file follows the documented import format and still needs a first real import (2026-12-19).
 - ✅ Quantum-X800 in growth plans. The Design panel and HTML report show cumulative IB rack requirements, racks in place and unplaced switches by model, plane and role. Each phase uses the design’s rail and oversubscription settings. The power-on check still counts ports (2026-12-19).
 - ✅ Sharing network settings. Links preserve oversubscription and rail optimization. Versions 1–3 keep the default plan. Preview edits, undo, saved designs and pinned comparisons retain the settings (2026-12-19).
 - ✅ Quantum-X800 export. Both `layout.json` and USD record planes, switch slots, wiring and cable totals for all phases, including unplaced switches. Web USD import restores the options and recalculates the plan. USD conversion checks the snapshot before copying it to JSON (2026-12-19).
@@ -102,3 +106,4 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - Record a GIF or short video. The material is ready: scenarios, one-click repair, layout from a goal, and the flow along the links.
 - Pick distribution channels (HN, X, Zhihu, WeChat) and write the launch copy.
 - Review analytics after a meaningful period before deciding on the language and embed-mode items in Later.
+- Import an exported lab into NVIDIA DSX Air. It needs an NGC account with a business email address. Check the three open points at the end of the [Spectrum-X note](spectrum-x-review-2026-12-19.md).

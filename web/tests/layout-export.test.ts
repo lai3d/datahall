@@ -98,13 +98,38 @@ describe('Quantum-X800 export', () => {
     const usd = buildUsda(items, CAT, 2, GRID, {...META, fabric});
     expect(usd).toContain('int3[] dchall:trunkLinks = []');
     const result = importUsda(usd.replace('switchSlots = [1]', 'switchSlots = [99]'), CAT, GRID);
-    expect(result.fabric).toEqual(fabric);
+    expect(result.fabric).toEqual({...fabric, network: 'x800'});
     const layout = buildLayout(toItems(result.list), CAT, 2, GRID, {...META, fabric: result.fabric});
     expect(layout.fabric).toMatchObject({...fabric, planes: [{switches: [{slot: 1}], trunks: []}]});
     expect(validate(layout)).toBe(true);
     const bad = importUsda(usd.replace('fabricOversubscription = 3', 'fabricOversubscription = 99'), CAT, GRID);
     expect(bad.fabric).toBeUndefined();
     expect(bad.warnings).toHaveLength(1);
+  });
+
+  it('exports a Spectrum-X plan with four switches per rack and reads the network back', () => {
+    const fabric = {railOptimized: true, oversubscription: 1, network: 'spectrumx' as const};
+    const eth = toItems([['gb300', 2, 3], ['gb300', 3, 3], ['sx', 3, 5], ['sx', 4, 5], ['sx', 5, 5], ['ib', 6, 5]]);
+    const layout = buildLayout(eth, CAT, 2, GRID, {...META, fabric});
+    expect(validate(layout), JSON.stringify(validate.errors)).toBe(true);
+    const f = layout.fabric!;
+    expect(f.network).toBe('spectrumx');
+    // Two planes of four leaves and two spines: 12 switches in three racks, none in the IB rack
+    expect(f.planes.map(p => [p.type, p.number, p.switches.length])).toEqual([['gb300', 1, 6], ['gb300', 2, 6]]);
+    expect(f.planes.flatMap(p => p.switches.map(s => `${s.rack}/${s.slot}`))).toEqual(
+      ['R06_C04', 'R06_C05', 'R06_C06'].flatMap(r => [1, 2, 3, 4].map(s => `${r}/${s}`)));
+    expect(f.unplaced).toBe(0);
+    expect(f.cables.map(c => c.id)).toEqual(expect.arrayContaining(['dac', 'sr4']));
+    // 144 NIC links per rack and as many uplinks, at 400G
+    expect(f.cables.reduce((sum, c) => sum + c.count, 0) + f.beyond).toBe(2 * 144 * 2);
+    const usd = buildUsda(eth, CAT, 2, GRID, {...META, fabric});
+    expect(usd).toContain('token dchall:fabricNetwork = "spectrumx"');
+    expect(importUsda(usd, CAT, GRID).fabric).toEqual(fabric);
+    expect(importUsda(usd.replace('"spectrumx"', '"token-ring"'), CAT, GRID).fabric).toBeUndefined();
+    // A file from before the attribute existed means InfiniBand
+    const old = buildUsda(items, CAT, 2, GRID, META).replace(/ *token dchall:fabricNetwork = "x800"\n/, '');
+    expect(old).not.toContain('fabricNetwork');
+    expect(importUsda(old, CAT, GRID).fabric?.network).toBe('x800');
   });
 
   it('omits fabric for unsupported rack types and accepts older layouts', () => {

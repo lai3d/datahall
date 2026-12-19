@@ -62,7 +62,7 @@ export function parseSavedLayout(raw: string, CAT: Catalog, grid: Grid): Layout 
   const layout: Layout = {u: typeof u === 'number' && u > 0 && Number.isFinite(u) ? u : 2, list};
   const fabric = (p as Layout).fabric;
   if (isFabricOptions(fabric) && !sameFabric(fabric)){
-    layout.fabric = {oversubscription: fabric.oversubscription, railOptimized: fabric.railOptimized};
+    layout.fabric = {oversubscription: fabric.oversubscription, railOptimized: fabric.railOptimized, ...(fabric.network && fabric.network !== 'x800' ? {network: fabric.network} : {})};
   }
   return layout;
 }

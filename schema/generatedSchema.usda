@@ -34,6 +34,12 @@ class "DataHallAPI" (
             string userDocBrief = "Cable counts for placed runs in each class, summed over all planes."
         }
     )
+    token dchall:fabricNetwork (
+        allowedTokens = ["x800", "spectrumx"]
+        customData = {
+            string userDocBrief = "Switch family of the planned fabric: Quantum-X800 InfiniBand or Spectrum-X Ethernet."
+        }
+    )
     int dchall:fabricOversubscription (
         customData = {
             string userDocBrief = "Planned ratio of endpoint bandwidth to uplink bandwidth."
@@ -68,7 +74,7 @@ class "DataHallAPI" (
 
 class "DataHallFabricPlaneAPI" (
     customData = {
-        string userDocBrief = "One independent Quantum-X800 plane under /DataHall/Fabric."
+        string userDocBrief = "One independent back-end fabric plane under /DataHall/Fabric."
     }
 )
 {

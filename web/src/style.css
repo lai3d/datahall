@@ -167,9 +167,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #fabricStatus{margin:8px 0 0;padding-left:8px;border-left:3px solid var(--ok)}
 #fabricStatus.fabric-warn{border-color:var(--warn)}
 .energy strong{display:block;margin-bottom:8px}
-.energy input[type=number],.energy select{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px;width:120px}
+.energy input[type=number],.energy input[type=text],.energy select{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px;width:120px}
 /* 16px on phones: iOS zooms the page when focusing a smaller input */
-@media (max-width:899px){.energy input[type=number],.energy select{font-size:16px}}
+@media (max-width:899px){.energy input[type=number],.energy input[type=text],.energy select{font-size:16px}}
+#labImage{width:100%;box-sizing:border-box}
 .energy input[type=range]{width:100%;accent-color:var(--ink)}
 .energy table{width:100%;border-collapse:collapse}
 .energy td{padding:2px 0}

@@ -3,10 +3,11 @@
 // e.g. #layout=1,5,vr200:3.3-4.3,cdu:3.5   columns and rows start at 0, matching gridColumn/gridRow in layout.json and USD.
 // Version 2 appends manually assigned supply equipment: @c:<col>.<row>_<CDU col>.<CDU row>-... (coolant), @p:... (power).
 // Version 3 also adds deployment phases: @<phase>:<col>.<row>-... (only devices with phase greater than 1).
-// Version 4 adds one @f:<ratio>_<rail|plain> group for non-default fabric options.
+// Version 4 adds one @f:<ratio>_<rail|plain> group for non-default fabric options; a third part, _sx, selects Spectrum-X
+// Ethernet. It is absent for Quantum-X800, so every earlier version 4 link reads the same.
 // Use the lowest version that expresses the content so default plans still produce v1–v3 links.
 // Hash only, no query parameters: the hash is never sent to the server, and static hosting needs no configuration.
-import {isFabricOptions, sameFabric} from './fabric.ts';
+import {isFabricOptions, networkOf, sameFabric, type FabricOptions} from './fabric.ts';
 import {MAX_PHASE} from './growth.ts';
 import {keyOf} from './grid.ts';
 import {tr, loc, catName} from './i18n.ts';
@@ -40,7 +41,7 @@ export function encodeLayout(p: Layout, includeEmpty = false): string{
   const assigned = FEED_FIELDS.filter(field => feeds[field].length).map(field => `${FEED_TAGS[field]}:${feeds[field].join('-')}`);
   const phased = [...phases].sort((a, b) => a[0] - b[0]).map(([n, cells]) => `@${n}:${cells.join('-')}`);
   const f = p.fabric;
-  const network = f && !sameFabric(f) ? [`@f:${f.oversubscription}_${f.railOptimized ? 'rail' : 'plain'}`] : [];
+  const network = f && !sameFabric(f) ? [`@f:${f.oversubscription}_${f.railOptimized ? 'rail' : 'plain'}${networkOf(f) === 'spectrumx' ? '_sx' : ''}`] : [];
   const version = network.length ? LINK_VERSION : phased.length ? 3 : assigned.length ? 2 : 1;
   return `${LINK_KEY}=${[version, p.u, ...parts, ...assigned, ...phased, ...network].join(',')}`;
 }
@@ -106,8 +107,8 @@ export function decodeLayout(hash: string, CAT: Catalog, GRID: Grid): DecodedLay
   const result: DecodedLayout = {u, list, warnings};
   if (v >= 4){
     // Reject conflicting or partial settings as a unit, keeping all valid equipment.
-    const match = network.length === 1 && network[0].match(/^@f:(\d)_(rail|plain)$/);
-    const fabric = match && {oversubscription: Number(match[1]), railOptimized: match[2] === 'rail'};
+    const match = network.length === 1 && network[0].match(/^@f:(\d)_(rail|plain)(_sx)?$/);
+    const fabric: FabricOptions | null = match ? {oversubscription: Number(match[1]), railOptimized: match[2] === 'rail', ...(match[3] ? {network: 'spectrumx'} : {})} : null;
     if (!isFabricOptions(fabric)) warnings.push(tr('linkFabric'));
     else if (!sameFabric(fabric)) result.fabric = fabric;
   }

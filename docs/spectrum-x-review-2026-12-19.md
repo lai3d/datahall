@@ -1,0 +1,52 @@
+# Spectrum-X Ethernet back-end, 2026-12-19
+
+The back-end fabric planner now offers Spectrum-X Ethernet next to Quantum-X800 InfiniBand. This note records the sources behind the new catalog figures, what the planner reproduces from NVIDIA’s reference design and what remains an assumption.
+
+## Scope
+
+Only GB300 NVL72 has an Ethernet plan. Vera Rubin’s Spectrum-X designs use 800 Gb/s Spectrum-6 switches (SN6600 and its liquid-cooled and co-packaged variants), which would need a second switch rack type. GB200, DGX B200, Kyber, Helios, MI355X and CloudMatrix 384 stay out for the reasons in the [network review](network-review-2026-12-18.md).
+
+## GB300 on Spectrum-X
+
+All figures come from NVIDIA’s Enterprise Reference Architecture for GB300 NVL72, [Network Logical Architecture](https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/network-logical-architecture) and [Appendix B](https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/appendix-node-configurations) (page metadata dated 2026-11-17).
+
+- **Links.** Each compute tray has four ConnectX-8 SuperNICs. Each 800 Gb/s port splits into two 400 Gb/s links, one per plane. A rack of 18 trays has 144 links at 400 Gb/s, against 72 at 800 Gb/s on InfiniBand. The bandwidth is the same.
+- **Topology.** Two planes of four rails each. Each plane has one leaf per rail for every two racks: “Each leaf switch is capable of serving three racks but is configured for two.” The catalog records this as 36 NIC ports per leaf (`leafNics`), which the planner applies only for rail-optimized 1:1 plans.
+- **Switch counts.** Table 6 counts both planes together.
+
+| Racks | GPUs | Leaves | Spines | Links per leaf and spine |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 144 | 8 | 4 | 18 |
+| 4 | 288 | 16 | 8 | 9 |
+| 8 | 576 | 32 | 12 | 6 |
+
+The planner reproduces all three rows (`web/tests/fabric.test.ts`). Leaves follow from the two-rack rule. Spines at 2 and 8 racks follow from port capacity and an even spread of uplinks. At 4 racks port capacity would allow three spines per plane, so the catalog’s `referenceSpines` supplies the published four. Other rack counts and other options use the planner’s own arithmetic.
+
+## One Spectrum-X switch rack
+
+- **Switch.** The reference architecture’s tables name the SN5600 as a 128-port 400 Gb/s switch. NVIDIA’s [ordering page](https://networking-docs.nvidia.com/sn5000hw/ordering-information) marks the SN5600 as end of life, and the same architecture’s [hardware page](https://docs.nvidia.com/reference-architectures/nvl72-ai-factory/networking-hardware) describes the SN5610. The catalog uses the SN5610. Its [manual](https://networking-docs.nvidia.com/sn5000hw/introduction) gives 64 OSFP ports at 800GbE in 2U, “fully splittable to up to 128 ports of 200GbE/400GbE”.
+- **Power and cooling.** The [specifications](https://networking-docs.nvidia.com/sn5000hw/specifications) give 900 W typical with passive cables and 2.08 kW typical with 64 optical modules. No maximum is published. The model uses 2.08 kW per switch, all to air: the switch has fan modules with connector-to-power airflow.
+- **Switches per rack.** No NVIDIA document reached states how many of these switches share a network rack. The catalog places four 2U switches in one cell, giving 512 ports and 8.3 kW. This is an assumption, labeled as one in the catalog and the methodology dialog. An InfiniBand rack holds two 4U switches by the same kind of assumption.
+- **Budget.** [Colfax Direct](https://www.colfaxdirect.com/store/pc/viewPrd.asp?idproduct=4326) listed the SN5610 (920-9N42F-00RI-3C1) at $68,000 and the [MMA4Z00-NS](https://www.colfaxdirect.com/store/pc/viewPrd.asp?idproduct=4272) twin-port multimode module at $2,125. Filling every cage gives 4 × $68,000 + 256 × $2,125 = $816,000, rounded to $0.82M per rack. Like the InfiniBand rack, this excludes fiber, NIC-side optics and installation.
+
+The power-on check still reserves one switch port per GPU and counts the ports of both kinds of switch rack. The fabric planner reports how many racks the chosen network really needs.
+
+## Cable classes at 400 Gb/s
+
+| Connection | Maximum modeled run | Evidence |
+| --- | ---: | --- |
+| Switch to switch, passive copper | 2 m | [MCP4Y10](https://networking-docs.nvidia.com/mcp4y10nxxx2x400pub): “0.5, 1, 1.5, and 2-meter lengths”, for “Spectrum-4 Ethernet switches to each other” |
+| Either connection, multimode SR4 | 50 m | [MMA4Z00-NS specifications](https://networking-docs.nvidia.com/800gmma4z00ns/specifications): 50 m on OM4 |
+
+The reference architecture uses twin-port 2×400G multimode optics for both NIC-to-leaf and leaf-to-spine links and lists no copper. In this model, copper appears only between two switches in the same rack. Every run between racks is at least 2.9 m and uses multimode optics. The longest run the grid allows is well under 50 m, so no single-mode class is needed. The MCP4Y10 documents do not mention ConnectX-8, so the copper class is not offered for NIC links.
+
+## Lab export
+
+`web/src/lab-export.ts` turns one plane of the plan into a topology for [NVIDIA DSX Air](https://docs.nvidia.com/dsx-air/custom-topology), the service formerly called NVIDIA Air, which runs Cumulus Linux virtual switches.
+
+- **What it keeps.** Every switch of the plane and which leaves each rack connects to.
+- **What it reduces.** Each bundle of parallel links becomes one link. One to four hosts stand in for a rack’s 18 compute trays, each with one port per rail. The free trial allows 60 vCPUs and 60 GiB at once. Two racks need about 14 vCPUs and 26 GiB at the documented 2 vCPU and 4 GiB per switch. The panel warns when a plan exceeds the trial.
+- **Configuration.** Each switch receives two files of NVUE commands under `/home/cumulus/datahall`. `fabric.txt` sets the hostname, loopback, routed host ports and eBGP unnumbered sessions. By default it is only an answer key; an option applies it at boot with `nv config patch`, which merges, because replacing the startup configuration deletes the `cumulus` account. `roce-practice.txt` holds the RoCE and adaptive routing commands and is never applied: the Cumulus Linux documentation lists adaptive routing and QoS buffer management as unsupported in the virtual image. Adaptive routing uses `state enabled` from release 5.15 and `enable on` before it.
+- **Addresses.** Leaves use AS 65101 upward and the spines share 65200, as in the Cumulus Linux BGP examples. Host links are /31 subnets of 10.1.0.0/16. NVIDIA’s Spectrum-X deployment guide is not public, so none of this claims to reproduce it.
+
+**Not yet tested against the service.** The file follows the documented JSON import format. Importing needs an NGC account with a business email address, which this project has not had. Open points for the first real import: whether the default image name is offered, whether `instructions` with the `file` executor can write under `/home/cumulus` and `/etc/netplan`, and whether `nv config apply -y` runs from an instruction.
