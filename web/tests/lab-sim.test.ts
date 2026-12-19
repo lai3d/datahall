@@ -279,7 +279,7 @@ describe('switch configuration practice', () => {
   it('keeps the uplink and leaf neighbor intact until the missing spine neighbor is restored', () => {
     const s = session('missing-peer'), target = repairLink(L)!;
     const check = () => checkRepair(s.sim, s.net, target);
-    const repair = () => guidedRepair('missing-peer', s.sim, target, check());
+    const repair = () => guidedRepair(s.sim, target, check());
     const fix = 'nv set vrf default router bgp neighbor swp1 remote-as external';
     expect(s.sim.challenge).toBeUndefined();
     for (const [name, commands] of Object.entries(L.commands)){
@@ -313,10 +313,57 @@ describe('switch configuration practice', () => {
     expect(repair()).toMatchObject({node: 'spine01', command: fix});
   });
 
+  it('restores the planned local AS and checks all planned sessions, including absent neighbors', () => {
+    const s = session('missing-local-as'), target = repairLink(L)!;
+    const check = (state = START) => checkRepair(s.sim, solve(s.sim, state), target);
+    const hint = () => guidedRepair(s.sim, target, check());
+    const fix = 'nv set router bgp autonomous-system 65200';
+    for (const [name, commands] of Object.entries(L.commands)){
+      expect(s.sim.devices[name].commands).toEqual(name === 'spine01' ? commands.filter(c => c !== fix) : commands);
+    }
+    expect(s.net.linkUp.every(Boolean)).toBe(true);
+    expect(check()).toMatchObject({session: {reason: 'Waiting for peer'}, asMatch: false, complete: false,
+      spineSessions: {up: 0, total: 4}});
+    expect(s.net.sessions.spine01.map(n => n.reason)).toEqual(Array(4).fill('No local AS'));
+    expect(s.net.sessions.spine02.every(n => n.up)).toBe(true);
+    expect(hint()).toMatchObject({node: 'spine01', command: fix});
+
+    // An arbitrary AS can bring up every external session but still violates the plan.
+    s.send('nv set router bgp autonomous-system 65300', 'spine01');
+    s.send('nv config apply', 'spine01');
+    expect(check()).toMatchObject({replied: true, asMatch: false, complete: false, spineSessions: {up: 4}});
+    expect(hint()?.command).toBe(fix);
+    s.send(fix, 'spine01');
+    s.send('nv config apply', 'spine01');
+    expect(check()).toMatchObject({complete: true, spineSessions: {up: 4, total: 4, down: []}});
+    expect(hint()).toBeUndefined();
+    s.send('nv unset vrf default router bgp neighbor swp4', 'spine01');
+    s.send('nv config apply', 'spine01');
+    expect(check()).toMatchObject({replied: true, asMatch: true, complete: false, spineSessions: {up: 3, total: 4, down: [{name: 'swp4'}]}});
+  });
+
+  it('previews the spine session count against current cables without grading staged changes', () => {
+    const s = session('missing-local-as'), target = repairLink(L)!;
+    const disconnected = cut(['leaf04', 'spine01']);
+    const preview = (state = START) => previewSwitch(s.sim, solve(s.sim, state), state, 'spine01', target);
+    s.send('nv set router bgp autonomous-system 65200', 'spine01');
+    expect(preview().sessions.map(p => p.peer)).toEqual(['leaf01', 'leaf02', 'leaf03', 'leaf04']);
+    expect(preview().connectivity).toMatchObject({
+      current: {spineSessions: {up: 0, total: 4}}, projected: {spineSessions: {up: 4, total: 4}},
+    });
+    const partial = preview(disconnected).connectivity!.projected;
+    expect(partial).toMatchObject({replied: true, spineSessions: {up: 3, total: 4, down: [{name: 'swp4'}]}});
+    expect(checkRepair(s.sim, s.net, target).complete).toBe(false);
+    s.send('nv config apply', 'spine01');
+    expect(checkRepair(s.sim, solve(s.sim, disconnected), target)).toMatchObject({...partial, complete: false});
+    expect(checkRepair(s.sim, s.net, target).complete).toBe(true);
+    expect(checkRepair(s.sim, solve(s.sim, cut(['leaf04', 'spine02'])), target).complete).toBe(true);
+  });
+
   it('opens only supported exercise names and preserves bare and unknown lab links', () => {
     expect(starterMode(null)).toBeNull();
     for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
-    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
+    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'missing-peer', 'missing-local-as', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
   });
 
   it('draws only trunk links, avoids immediate fault repeats and skips planes without uplinks', () => {
@@ -553,7 +600,7 @@ describe('switch configuration practice', () => {
   it('disables only the spine port, preserving both neighbors and the cable', () => {
     const s = session('disabled-uplink'), target = repairLink(L)!;
     const check = (state = START) => checkRepair(s.sim, solve(s.sim, state), target);
-    const hint = (state = START) => guidedRepair('disabled-uplink', s.sim, target, check(state));
+    const hint = (state = START) => guidedRepair(s.sim, target, check(state));
     const fix = 'nv set interface swp1', disconnected = cut(['leaf01', 'spine01']);
     expect(s.sim.challenge).toBeUndefined();
     for (const [name, commands] of Object.entries(L.commands)){
@@ -611,7 +658,7 @@ describe('switch configuration practice', () => {
     expect(check().complete).toBe(false);
   });
 
-  it.each(['as-mismatch', 'missing-route', 'forward-route', 'disabled-uplink', 'missing-peer'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
+  it.each(['as-mismatch', 'missing-route', 'forward-route', 'disabled-uplink', 'missing-peer', 'missing-local-as'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
     const design = lab(4, {hostsPerRack: 3}), before = JSON.stringify(design);
     const target = repairLink(design)!;
     expect(target.a.iface).not.toBe('swp3');

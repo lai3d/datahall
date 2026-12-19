@@ -39,7 +39,7 @@ export interface SimDevice {
   commands: string[];                       // the applied nv set commands
   mgmt: string;                             // eth0 address
 }
-export interface Sim {lab: Lab; overlay?: Overlay; variant?: number; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
+export interface Sim {lab: Lab; mode: LabMode; overlay?: Overlay; variant?: number; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
 // Which links are disconnected and when each last changed (seconds on the lab clock); boot is 0
 export interface SimState {links: Record<number, {down: boolean; at: number}>}
 export const START: SimState = {links: {}};
@@ -115,7 +115,7 @@ export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challe
     h.addresses[m.hostIface] = [m.ip];
     h.statics = h.statics.filter(s => s.iface !== m.hostIface);
   }
-  return {lab, overlay, variant: overlay && variant, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  return {lab, mode: challenge ? 'challenge' : mode, overlay, variant: overlay && variant, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -299,6 +299,14 @@ export function ping(sim: Sim, net: Net, from: string, dst: string, iface?: stri
   return {...out, replied: back.ok};
 }
 
+// Count planned uplinks even if the learner removed a neighbor from the running configuration.
+function spineSessions(sim: Sim, net: Net, spine: SimDevice){
+  const planned = spine.ports.filter(port => sim.lab.links[port.link].kind === 'trunk');
+  const established = new Set(net.sessions[spine.name].filter(s => s.up).map(s => s.iface));
+  const down = planned.filter(port => !established.has(port.name));
+  return {up: planned.length - down.length, total: planned.length, down};
+}
+
 function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   const leaf = sim.devices[target.a.node], spine = sim.devices[target.b.node];
   const plannedLeaf = sim.lab.nodes[leaf.index], plannedSpine = sim.lab.nodes[spine.index];
@@ -306,7 +314,8 @@ function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   const learned = (node: string, dst: string) => net.rib[node].some(r => r.prefix === dst && r.proto === 'bgp');
   const returnRoute = learned(spine.name, prefix), forwardRoute = learned(leaf.name, spinePrefix);
   const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
-  return {prefix, spinePrefix, returnRoute, forwardRoute, replied};
+  const sessions = sim.mode === 'missing-local-as' ? spineSessions(sim, net, spine) : undefined;
+  return {prefix, spinePrefix, returnRoute, forwardRoute, replied, spineSessions: sessions};
 }
 
 export function localAs(sim: Sim, node: string){
@@ -322,7 +331,7 @@ export function checkRepair(sim: Sim, net: Net, target: LabLink){
   const session = net.sessions[target.a.node].find(s => s.iface === target.a.iface);
   const path = checkConnectivity(sim, net, target);
   const asMatch = leaf.matches && spine.matches;
-  const complete = !!session?.up && path.returnRoute && path.forwardRoute && path.replied && asMatch;
+  const complete = !!session?.up && path.returnRoute && path.forwardRoute && path.replied && asMatch && !path.spineSessions?.down.length;
   return {session, ...path, asMatch, complete, leafAs: leaf.planned, spineAs: spine.planned};
 }
 

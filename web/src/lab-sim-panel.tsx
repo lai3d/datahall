@@ -90,31 +90,40 @@ function PeerChecks({sim, net, target, inspect}: {sim: Sim; net: Net; target: La
 }
 
 // Check each route on the switch that should learn it from its peer.
-function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; caseId?: string; mode: LabMode;
+function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; caseId?: string;
   hasDraft(node: string): boolean; inspect: Inspect; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
+  const {mode} = sim;
   const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
-  const {session, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
+  const {session, spineSessions, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
   const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = sim.challenge && !complete;
   const forwardExercise = mode === 'forward-route';
-  const peerExercise = mode === 'missing-peer';
+  const peerExercise = mode === 'missing-peer' || mode === 'missing-local-as';
   const ports = mode === 'disabled-uplink' && [target.a, target.b].map(end => ({
     ...linkProbe(end), iface: end.iface, admin: adminUp(sim.devices[end.node], end.iface), oper: net.portUp[end.node][end.iface],
   }));
   function goal(){
     if (hidden) return 'simChallengeGoal';
-    if (complete) return 'simFixed';
+    if (complete) return spineSessions ? 'simSpineFixed' : 'simFixed';
+    if (spineSessions && session?.reason === 'Waiting for peer' && sim.devices[spine].asn === undefined) return 'simLocalAsGoal';
     if (!asMatch) return 'simChangedAs';
     if (!session) return 'simFault';
     if (ports && session.reason === 'Interface down') return ports.every(p => p.admin) ? 'simCableGoal' : 'simUplinkGoal';
     if (peerExercise && session.reason === 'Waiting for peer') return 'simPeerGoal';
     if (!session.up) return 'simIdle';
+    if (spineSessions?.down.length) return 'simRemainingSessions';
     return forwardExercise && returnRoute && !forwardRoute ? 'simForwardGoal' : 'simNoPing';
   }
-  const repair = guidedRepair(mode, sim, target, checks);
+  function instructions(){
+    if (spineSessions && sim.devices[spine].asn === undefined) return tr('simLocalAsInspect');
+    if (peerExercise && !asMatch) return tr('simHintReadLocal', {leaf, spine, leafAs: checks.leafAs, spineAs: checks.spineAs});
+    if (peerExercise && !spineSessions) return tr('simHintReadPeer', {spine, port: target.b.iface});
+    return tr(ports ? 'simHintReadLink' : forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine});
+  }
+  const repair = guidedRepair(sim, target, checks);
   const probe = repair?.probe;
   return <>
     <p id="simGoal" role="status" data-complete={complete}>{tr(goal(), {leaf, spine})}</p>
@@ -128,6 +137,10 @@ function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill
         <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, neighborCommand(port))}>
           {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
         </button>}
+      {spineSessions && <button type="button" id="simSpineSessions" data-ok={!spineSessions.down.length}
+        onClick={() => inspect(spine, 'nv show vrf default router bgp neighbor')}>
+        {tr('simSpineSessions', {spine})} · {spineSessions.up}/{spineSessions.total}
+      </button>}
       <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, routeCommand(prefix))}>
         {hidden ? tr('simInspectRoute') : <>{tr('simReturnRoute')} · {tr(returnRoute ? 'simPresent' : 'simMissing')}</>}
       </button>
@@ -138,10 +151,13 @@ function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill
         {hidden ? `ping ${spine}` : <>Ping · {tr(replied ? 'simPingOk' : 'simPingFail')}</>}
       </button>
     </div>
-    {peerExercise ? <p className="sub">{asMatch
-      ? tr('simHintReadPeer', {spine, port: target.b.iface})
-      : tr('simHintReadLocal', {leaf, spine, leafAs: checks.leafAs, spineAs: checks.spineAs})}</p>
-      : <p className="sub">{tr(ports ? 'simHintReadLink' : forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine})}</p>}
+    {spineSessions && asMatch && spineSessions.down.length > 0 && <div className="row" id="simDownPeers">
+      {spineSessions.down.map(({name, peer}) =>
+        <button type="button" key={name} onClick={() => inspect(spine, neighborCommand(name))}>
+          {spine} {name} ↔ {peer.node} {peer.iface}
+        </button>)}
+    </div>}
+    <p className="sub">{instructions()}</p>
     {(hidden || (!asMatch && !peerExercise)) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {repair && <details key={repair.node + repair.command}>
@@ -219,8 +235,8 @@ function StagedReview({sim, node, resume}: {sim: Sim; node: string; resume(name:
 }
 
 // Keyed by switch so navigation never opens another device's preview automatically.
-function PendingActions({sim, net, state, node, target, forwardExercise, execute, discard}: {
-  sim: Sim; net: Net; state: SimState; node: string; target?: LabLink; forwardExercise: boolean; execute(cmd: string): void; discard(): void;
+function PendingActions({sim, net, state, node, target, execute, discard}: {
+  sim: Sim; net: Net; state: SimState; node: string; target?: LabLink; execute(cmd: string): void; discard(): void;
 }){
   const [open, setOpen] = useState(false);
   const preview = useMemo(() => open ? previewSwitch(sim, net, state, node, target) : undefined, [open, sim, net, state, node, target]);
@@ -259,7 +275,12 @@ function PendingActions({sim, net, state, node, target, forwardExercise, execute
                 <td data-pass={path.current.returnRoute}>{tr(path.current.returnRoute ? 'simPresent' : 'simMissing')}</td>
                 <td data-pass={path.projected.returnRoute}>{tr(path.projected.returnRoute ? 'simPresent' : 'simMissing')}</td>
               </tr>
-              {forwardExercise && <tr>
+              {path.current.spineSessions && path.projected.spineSessions && <tr id="simPreviewSpine">
+                <th scope="row">{tr('simSpineSessions', {spine: target.b.node})}</th>
+                {[path.current.spineSessions, path.projected.spineSessions].map(({up, total}, i) =>
+                  <td key={i} data-pass={up === total}>{up}/{total}</td>)}
+              </tr>}
+              {sim.mode === 'forward-route' && <tr>
                 <th scope="row">{tr('simForwardRoute')} · {target.a.node} · {path.current.spinePrefix}</th>
                 <td data-pass={path.current.forwardRoute}>{tr(path.current.forwardRoute ? 'simPresent' : 'simMissing')}</td>
                 <td data-pass={path.projected.forwardRoute}>{tr(path.projected.forwardRoute ? 'simPresent' : 'simMissing')}</td>
@@ -291,15 +312,14 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const first = repairLink(lab);
   const [shared] = useState(() => typeof initialMode === 'object' ? readStarterCase(lab, initialMode.caseParam) : undefined);
   const [invalidCase, setInvalidCase] = useState(typeof initialMode === 'object' && !shared);
-  const [mode, setMode] = useState<LabMode>(() => {
-    if (typeof initialMode === 'object') return shared ? 'challenge' : 'ready';
-    return first || initialMode === 'empty' ? initialMode : 'ready';
+  const [sim, setSim] = useState(() => {
+    if (typeof initialMode === 'object') return buildSim(lab, shared);
+    if (initialMode === 'challenge') return buildSim(lab, drawChallenge(lab));
+    return buildSim(lab, first || initialMode === 'empty' ? initialMode : 'ready');
   });
-  const [sim, setSim] = useState(() => buildSim(lab, mode === 'challenge' ? shared ?? drawChallenge(lab) : mode));
-  const {devices, challenge} = sim;
+  const {mode, devices, challenge} = sim;
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
-  const forwardExercise = mode === 'forward-route';
   const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && target;
   const [state, setState] = useState<SimState>(START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
@@ -338,7 +358,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     const id = fresh.challenge && starterCaseId(fresh.challenge);
     onParamChange?.(id ? caseParam(id) : next);
     setRound(n => n + 1);
-    setInvalidCase(false); setMode(next); setSim(fresh); setState(START);
+    setInvalidCase(false); setSim(fresh); setState(START);
     setNode(fresh.challenge?.target.a.node ?? first?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
     setLogs({}); setInputs({});
     input.current?.focus();
@@ -414,6 +434,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                   <option value="challenge">{tr('simChallenge')}</option>
                   <option value="repair">{tr('simRepair')}</option>
                   <option value="missing-peer">{tr('simMissingPeer')}</option>
+                  <option value="missing-local-as">{tr('simMissingLocalAs')}</option>
                   <option value="disabled-uplink">{tr('simDisabledUplink')}</option>
                   <option value="as-mismatch">{tr('simAsMismatch')}</option>
                   <option value="missing-route">{tr('simMissingRoute')}</option>
@@ -430,7 +451,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
-              mode={mode} hasDraft={name => !!inputs[name]?.draft.trim()}
+              hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} next={() => restart('evpn', false, variant + 1)}
@@ -492,7 +513,6 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </div>}
             {stagedCount > 0 && <StagedReview sim={sim} node={node} resume={resume} />}
             {sim.pending[node] && <PendingActions key={node} sim={sim} net={net} state={state} node={node} target={exercise || undefined}
-              forwardExercise={forwardExercise}
               execute={cmd => { exec(cmd); input.current?.focus(); }}
               discard={() => {
                 const next = {...sim.pending};

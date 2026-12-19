@@ -1,5 +1,5 @@
 import {getLang, tr} from './i18n.ts';
-import {configDiff, REDISTRIBUTE, starterCaseUrl, type Challenge, type LabMode} from './lab-config.ts';
+import {configDiff, REDISTRIBUTE, starterCaseUrl, type Challenge} from './lab-config.ts';
 import type {LabEnd, LabLink} from './lab-export.ts';
 import {adminUp, type checkRepair, type Sim} from './lab-sim.ts';
 
@@ -59,10 +59,16 @@ function neighborRepair({node, iface}: LabEnd, missing: boolean){
 }
 
 // Only guided exercises offer a command. Use the applied configuration to pick its terminal.
-export function guidedRepair(mode: LabMode, sim: Sim, target: LabLink, checks: ReturnType<typeof checkRepair>): GuidedRepair | undefined{
+export function guidedRepair(sim: Sim, target: LabLink, checks: ReturnType<typeof checkRepair>): GuidedRepair | undefined{
   const {session, complete, asMatch, spinePrefix} = checks;
-  if (sim.challenge || mode === 'challenge' || complete || !asMatch) return;
+  const {mode} = sim;
+  if (mode === 'challenge' || complete) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
+  if (mode === 'missing-local-as' && sim.devices[spine].asn !== checks.spineAs) return {
+    node: spine, command: `nv set router bgp autonomous-system ${checks.spineAs}`,
+    text: tr('simRestoreLocalAs', {spine, spineAs: checks.spineAs}),
+  };
+  if (!asMatch) return;
   if (mode === 'disabled-uplink'){
     const disabled = [target.a, target.b].find(e => !adminUp(sim.devices[e.node], e.iface));
     if (disabled) return {
@@ -72,7 +78,7 @@ export function guidedRepair(mode: LabMode, sim: Sim, target: LabLink, checks: R
     if (session?.reason === 'Interface down') return; // Reconnect the cable in the topology.
   }
   if (!session) return neighborRepair(target.a, true);
-  if (mode === 'missing-peer'){
+  if (mode === 'missing-peer' || mode === 'missing-local-as'){
     const remote = sim.devices[spine].neighbors[target.b.iface];
     if (session.reason === 'Waiting for peer' && remote === undefined) return neighborRepair(target.b, true);
     if (session.reason === 'Bad peer AS' && typeof remote === 'number' && remote !== checks.leafAs)
