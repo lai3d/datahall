@@ -190,6 +190,66 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 });
 
 for (const lang of ['en', 'zh']){
+  test(`guided uplink exercise distinguishes a disabled port from a disconnected cable in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=disabled-uplink`);
+    const sim = page.locator('#sim'), mode = page.locator('#simMode'), goal = page.locator('#simGoal');
+    const checks = page.locator('#simChecks button'), cable = page.locator('[data-link="leaf01:swp3"]');
+    const log = page.locator('#simOut'), input = page.locator('#simInput'), fill = page.locator('#simFill');
+    await expect(mode).toHaveValue('disabled-uplink');
+    await expect(sim).toHaveAttribute('data-sessions', '14');
+    await expect(cable).toHaveAttribute('data-down', 'false');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await expect(checks.nth(0)).toHaveText('leaf01 swp3 · admin up · oper down');
+    await expect(checks.nth(1)).toHaveText('spine01 swp1 · admin down · oper down');
+    await checks.nth(2).click();
+    await expect(log).toContainText(/last-reset-reason +Interface down/);
+    await input.fill('leaf draft');
+    await checks.first().click();
+    await expect(log).toContainText(/admin-status +up\s+oper-status +down/);
+    await checks.nth(1).click();
+    await expect(sim).toHaveAttribute('data-node', 'spine01');
+    await expect(log).toContainText('nv show interface swp1 link');
+    await expect(log).toContainText(/admin-status +down\s+oper-status +down/);
+    await input.fill('spine draft');
+    await checks.first().click();
+    await expect(input).toHaveValue('leaf draft');
+    await page.locator('#sim details summary').click();
+    await expect(fill).toHaveText(zh ? '替换 spine01 的草稿' : 'Replace draft on spine01');
+    await fill.click();
+    await expect(sim).toHaveAttribute('data-node', 'spine01');
+    await expect(input).toHaveValue('nv set interface swp1');
+    await input.press('Enter');
+    await page.locator('#simPreviewSessions').click();
+    const change = page.locator('#simSessionChanges [data-session-change="up"] code');
+    await expect(change).toHaveText('spine01 swp1 ↔ leaf01 swp3');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+
+    // Re-evaluate the same pending configuration against a disconnected cable.
+    await cable.press('Enter');
+    await expect(change).toHaveCount(0);
+    await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+    await expect(checks.nth(1)).toHaveText('spine01 swp1 · admin up · oper down');
+    await expect(goal).toContainText(zh ? '重新连接' : 'Reconnect the cable');
+    await expect(fill).toHaveCount(0);
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await cable.press('Enter');
+    await expect(goal).toHaveAttribute('data-complete', 'true');
+    await expect(page.locator('#simChecks button[data-ok=true]')).toHaveCount(5);
+    await expect(checks.nth(2)).toHaveText('BGP · established');
+    await checks.last().click();
+    await expect(log).toContainText('3 received');
+    await expect(input).toHaveValue('leaf draft');
+    await page.locator('#simRestart').click();
+    await expect(checks.nth(1)).toHaveText('spine01 swp1 · admin down · oper down');
+    await expect(input).toHaveValue('');
+    await mode.selectOption('ready');
+    await mode.selectOption('disabled-uplink');
+    expect(new URL(page.url()).searchParams.get('lab')).toBe('disabled-uplink');
+    await expect(page.locator('#simCaseId, #simNext, #simCopyCase, #simProbe')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`guided forward route exercise verifies the applied spine repair in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=forward-route`);

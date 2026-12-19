@@ -132,7 +132,7 @@ export interface Net {
   owner: Map<string, {node: string; iface: string}>;    // address → where it lives
 }
 
-const adminUp = (d: SimDevice, iface: string) => d.role === 'host' || d.configured.has(iface);
+export const adminUp = (d: SimDevice, iface: string) => d.role === 'host' || d.configured.has(iface);
 const byPrefix = (a: string, b: string) => { const x = cidr(a), y = cidr(b); return x.net - y.net || x.len - y.len; };
 
 export const NO_LOCAL_AS = 'No local AS', IBGP = 'Same AS (iBGP not modeled)';

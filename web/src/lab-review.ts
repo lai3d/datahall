@@ -1,7 +1,7 @@
 import {getLang, tr} from './i18n.ts';
-import {configDiff, starterCaseUrl, type Challenge} from './lab-config.ts';
+import {configDiff, REDISTRIBUTE, starterCaseUrl, type Challenge, type LabMode} from './lab-config.ts';
 import type {LabEnd, LabLink} from './lab-export.ts';
-import type {checkRepair, Sim} from './lab-sim.ts';
+import {adminUp, type checkRepair, type Sim} from './lab-sim.ts';
 
 // Match each switch's nv config diff in topology order. The applied commands
 // can differ from the reference plan even before a learner edits the switch.
@@ -36,12 +36,40 @@ interface ExerciseHint {
   probes?: {node: string; command: string; label: string}[];
 }
 
+export function linkProbe({node, iface}: LabEnd){
+  return {node, command: `nv show interface ${iface} link`, label: tr('simInspectLink', {name: node, port: iface})};
+}
+
 function loopbackProbe(node: string){
   return {node, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: node})};
 }
 
 function neighborProbe({node, iface}: LabEnd){
   return {node, command: neighborCommand(iface), label: tr('simInspectNeighbor', {name: node, port: iface})};
+}
+
+// Only guided exercises offer a command. Use the applied configuration to pick its terminal.
+export function guidedRepair(mode: LabMode, sim: Sim, target: LabLink, checks: ReturnType<typeof checkRepair>){
+  const {session, complete, asMatch, spinePrefix} = checks;
+  if (sim.challenge || mode === 'challenge' || complete || !asMatch) return;
+  const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
+  if (mode === 'disabled-uplink'){
+    const disabled = [target.a, target.b].find(e => !adminUp(sim.devices[e.node], e.iface));
+    if (disabled) return {
+      node: disabled.node, command: `nv set interface ${disabled.iface}`,
+      text: tr('simEnablePort', {name: disabled.node, port: disabled.iface}),
+    };
+    if (session?.reason === 'Interface down') return; // Reconnect the cable in the topology.
+  }
+  if (!session || session.reason === 'Bad peer AS') return {
+    node: leaf, command: `nv set vrf default router bgp neighbor ${port} remote-as external`,
+    text: tr(session ? 'simAsHint' : 'simRepairHint', {leaf, port}),
+  };
+  const command = `nv set ${REDISTRIBUTE}`;
+  if (!sim.devices[leaf].redistributeConnected) return {node: leaf, command, text: tr('simRouteHint', {leaf, port})};
+  if (mode === 'forward-route' && session.up && !sim.devices[spine].redistributeConnected) return {
+    node: spine, command, text: tr('simForwardHint', {spine, prefix: spinePrefix}), probe: loopbackProbe(spine),
+  };
 }
 
 // The learner may have changed the configuration or cut a link. Read the current checks,
@@ -65,9 +93,7 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
   if (!session) return {inspect, explain: tr('simHintReadMissing', {leaf, port})};
   if (session.reason === 'Interface down') return {
     inspect, explain: tr('simHintReadLink', {leaf, spine}),
-    probes: [target.a, target.b].map(({node, iface}) => ({
-      node, command: `nv show interface ${iface} link`, label: tr('simInspectLink', {name: node, port: iface}),
-    })),
+    probes: [target.a, target.b].map(linkProbe),
   };
   if (session.reason === 'Bad peer AS') return {
     inspect, explain: tr('simHintReadAs', {leaf, spine}),

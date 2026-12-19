@@ -3,13 +3,13 @@
 // the drafts and command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
-import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
+import {caseParam, drawChallenge, readStarterCase, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeHints, challengeReview, neighborCommand, routeCommand, stagedChanges} from './lab-review.ts';
+import {challengeHints, challengeReview, guidedRepair, linkProbe, neighborCommand, routeCommand, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
-import {buildSim, checkRepair, complete, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
+import {adminUp, buildSim, checkRepair, complete, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
 const W = 66, H = 30, GAP = 10, ROW = {spine: 34, leaf: 144, host: 254} as const;
@@ -72,8 +72,8 @@ function ExerciseHints({target, checks, inspect}: {
 }
 
 // Check each route on the switch that should learn it from its peer.
-function RepairExercise({sim, net, target, caseId, forwardExercise, hasDraft, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; caseId?: string; forwardExercise: boolean;
+function RepairExercise({sim, net, target, caseId, mode, hasDraft, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; caseId?: string; mode: LabMode;
   hasDraft(node: string): boolean; inspect: Inspect; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
@@ -81,17 +81,29 @@ function RepairExercise({sim, net, target, caseId, forwardExercise, hasDraft, in
   const {session, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
   const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = sim.challenge && !complete;
-  const goal = complete ? 'simFixed' : !asMatch ? 'simChangedAs' : !session ? 'simFault'
-    : !session.up ? 'simIdle' : forwardExercise && returnRoute && !forwardRoute ? 'simForwardGoal' : 'simNoPing';
-  const hint = !session ? 'simRepairHint' : session.reason === 'Bad peer AS' ? 'simAsHint'
-    : !sim.devices[leaf].redistributeConnected ? 'simRouteHint'
-    : forwardExercise && session.up && !sim.devices[spine].redistributeConnected ? 'simForwardHint' : null;
-  const repairNode = hint === 'simForwardHint' ? spine : leaf;
-  const answer = hint === 'simRouteHint' || hint === 'simForwardHint' ? `nv set ${REDISTRIBUTE}` : `nv set vrf default router bgp neighbor ${port} remote-as external`;
+  const forwardExercise = mode === 'forward-route';
+  const ports = mode === 'disabled-uplink' && [target.a, target.b].map(end => ({
+    ...linkProbe(end), iface: end.iface, admin: adminUp(sim.devices[end.node], end.iface), oper: net.portUp[end.node][end.iface],
+  }));
+  function goal(){
+    if (hidden) return 'simChallengeGoal';
+    if (complete) return 'simFixed';
+    if (!asMatch) return 'simChangedAs';
+    if (!session) return 'simFault';
+    if (ports && session.reason === 'Interface down') return ports.every(p => p.admin) ? 'simCableGoal' : 'simUplinkGoal';
+    if (!session.up) return 'simIdle';
+    return forwardExercise && returnRoute && !forwardRoute ? 'simForwardGoal' : 'simNoPing';
+  }
+  const repair = guidedRepair(mode, sim, target, checks);
+  const probe = repair?.probe;
   return <>
-    <p id="simGoal" role="status" data-complete={complete}>{tr(hidden ? 'simChallengeGoal' : goal, {leaf, spine})}</p>
+    <p id="simGoal" role="status" data-complete={complete}>{tr(goal(), {leaf, spine})}</p>
     {review && <p id="simReview">{review.cause}</p>}
     <div id={hidden ? 'simProbe' : 'simChecks'} className="row">
+      {ports && ports.map(({node, iface, admin, oper, command, label}) =>
+        <button type="button" key={node} data-ok={oper} title={label} onClick={() => inspect(node, command)}>
+          {node} {iface} · admin {admin ? 'up' : 'down'} · oper {oper ? 'up' : 'down'}
+        </button>)}
       <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, neighborCommand(port))}>
         {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
       </button>
@@ -105,18 +117,16 @@ function RepairExercise({sim, net, target, caseId, forwardExercise, hasDraft, in
         {hidden ? `ping ${spine}` : <>Ping · {tr(replied ? 'simPingOk' : 'simPingFail')}</>}
       </button>
     </div>
-    <p className="sub">{tr(forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine})}</p>
+    <p className="sub">{tr(ports ? 'simHintReadLink' : forwardExercise ? 'simForwardInspect' : 'simInspect', {leaf, spine})}</p>
     {(hidden || !asMatch) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
-    {!sim.challenge && !complete && asMatch && hint && <details key={hint}>
+    {repair && <details key={repair.node + repair.command}>
       <summary>{tr('simHint')}</summary>
-      <p>{hint === 'simForwardHint' ? tr(hint, {spine, prefix: spinePrefix}) : tr(hint, {leaf, port})}</p>
-      {hint === 'simForwardHint' && <button type="button" onClick={() => inspect(spine, 'nv show interface lo ip address')}>
-        {tr('simInspectLoopback', {name: spine})}
-      </button>}
-      <code>{answer}</code>
-      <button type="button" className="link" id="simFill" onClick={() => fill(repairNode, answer)}>
-        {tr(hasDraft(repairNode) ? 'simReplaceDraft' : 'simFill', {name: repairNode})}
+      <p>{repair.text}</p>
+      {probe && <button type="button" onClick={() => inspect(probe.node, probe.command)}>{probe.label}</button>}
+      <code>{repair.command}</code>
+      <button type="button" className="link" id="simFill" onClick={() => fill(repair.node, repair.command)}>
+        {tr(hasDraft(repair.node) ? 'simReplaceDraft' : 'simFill', {name: repair.node})}
       </button>
     </details>}
   </>;
@@ -377,6 +387,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 {target && <>
                   <option value="challenge">{tr('simChallenge')}</option>
                   <option value="repair">{tr('simRepair')}</option>
+                  <option value="disabled-uplink">{tr('simDisabledUplink')}</option>
                   <option value="as-mismatch">{tr('simAsMismatch')}</option>
                   <option value="missing-route">{tr('simMissingRoute')}</option>
                   <option value="forward-route">{tr('simForwardExercise')}</option>
@@ -392,7 +403,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
-              forwardExercise={forwardExercise} hasDraft={name => !!inputs[name]?.draft.trim()}
+              mode={mode} hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}

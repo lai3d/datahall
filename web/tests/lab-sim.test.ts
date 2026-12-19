@@ -3,6 +3,7 @@ import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
 import {drawChallenge, repairLink, REDISTRIBUTE, roceFaults, starterMode, type Challenge} from '../src/lab-config.ts';
+import {guidedRepair} from '../src/lab-review.ts';
 import {buildSim, checkRepair, checkRoce, complete, HELP, ping, previewSwitch, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
 
@@ -278,7 +279,7 @@ describe('switch configuration practice', () => {
   it('opens only supported exercise names and preserves bare and unknown lab links', () => {
     expect(starterMode(null)).toBeNull();
     for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
-    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
+    for (const mode of ['as-mismatch', 'missing-route', 'forward-route', 'repair', 'disabled-uplink', 'empty', 'challenge']) expect(starterMode(mode)).toBe(mode);
   });
 
   it('draws only trunk links, avoids immediate fault repeats and skips planes without uplinks', () => {
@@ -512,6 +513,37 @@ describe('switch configuration practice', () => {
     expect(check().complete).toBe(false);
   });
 
+  it('disables only the spine port, preserving both neighbors and the cable', () => {
+    const s = session('disabled-uplink'), target = repairLink(L)!;
+    const check = (state = START) => checkRepair(s.sim, solve(s.sim, state), target);
+    const hint = (state = START) => guidedRepair('disabled-uplink', s.sim, target, check(state));
+    const fix = 'nv set interface swp1', disconnected = cut(['leaf01', 'spine01']);
+    expect(s.sim.challenge).toBeUndefined();
+    for (const [name, commands] of Object.entries(L.commands)){
+      expect(s.sim.devices[name].commands).toEqual(name === 'spine01' ? commands.filter(c => c !== fix) : commands);
+    }
+    expect(check()).toMatchObject({session: {up: false, reason: 'Interface down'}, complete: false});
+    expect(s.net.sessions.spine01.find(n => n.iface === 'swp1')).toMatchObject({reason: 'Interface down'});
+    expect(Object.values(s.net.sessions).flat().filter(n => !n.up)).toHaveLength(2);
+    expect(s.send('nv show interface swp3 link').out.join(' ')).toMatch(/admin-status +up +oper-status +down/);
+    expect(s.send('nv show interface swp1 link', 'spine01').out.join(' ')).toMatch(/admin-status +down +oper-status +down/);
+    expect(hint()).toMatchObject({node: 'spine01', command: fix});
+    s.send(fix, 'spine01');
+    expect(check().complete).toBe(false);
+    expect(previewSwitch(s.sim, s.net, START, 'spine01', target).sessions).toEqual([
+      {iface: 'swp1', peer: 'leaf01', peerIface: 'swp3', up: true},
+    ]);
+    expect(previewSwitch(s.sim, solve(s.sim, disconnected), disconnected, 'spine01', target).sessions).toEqual([]);
+    s.send('nv config apply', 'spine01');
+    expect(check(disconnected)).toMatchObject({session: {reason: 'Interface down'}, complete: false});
+    expect(hint(disconnected)).toBeUndefined();
+    expect(check()).toMatchObject({session: {up: true}, replied: true, complete: true});
+    expect(s.send('ping spine01').out.join(' ')).toContain('3 received');
+    s.send('nv unset interface swp3');
+    s.send('nv config apply');
+    expect(hint()).toMatchObject({node: 'leaf01', command: 'nv set interface swp3'});
+  });
+
   it('withdraws the spine prefix in the forward exercise and grades only the applied spine repair', () => {
     const s = session('forward-route'), target = repairLink(L)!;
     const {a: {node: leaf}, b: {node: spine}} = target;
@@ -542,13 +574,13 @@ describe('switch configuration practice', () => {
     expect(check().complete).toBe(false);
   });
 
-  it.each(['as-mismatch', 'missing-route', 'forward-route'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
+  it.each(['as-mismatch', 'missing-route', 'forward-route', 'disabled-uplink'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
     const design = lab(4, {hostsPerRack: 3}), before = JSON.stringify(design);
     const target = repairLink(design)!;
     expect(target.a.iface).not.toBe('swp3');
     const s = session(mode, design);
     expect(checkRepair(s.sim, s.net, target).complete).toBe(false);
-    const node = mode === 'forward-route' ? target.b.node : target.a.node;
+    const node = mode === 'forward-route' || mode === 'disabled-uplink' ? target.b.node : target.a.node;
     s.send(patch, node);
     s.send('nv config apply', node);
     expect(checkRepair(s.sim, s.net, target).complete).toBe(true);
