@@ -1,6 +1,7 @@
 import {tr} from './i18n.ts';
 import type {Lab} from './lab-export.ts';
 import {FIRST_PING, NEIGHBORS, type FirstNetwork} from './lab-first-checks.ts';
+import {uplinkTable} from './lab-uplink-review.ts';
 import {routeCommand} from './lab-review.ts';
 import {nextUplink, pathCounts, quizResult, startUplinkQuiz, uplinkPhase, type UplinkDrill, type UplinkQuiz} from './lab-uplinks.ts';
 
@@ -8,7 +9,6 @@ const hints = {
   blocked: 'simFirstBlocked', baseline: 'simUplinkBaseline', degraded: 'simUplinkDegraded',
   outage: 'simUplinkOutage', reachable: 'simUplinkReachable', done: 'simUplinkDone',
 } as const;
-const labels = ['simUplinkInitial', 'simUplinkOneDown', 'simUplinkBothDown', 'simUplinkOneBack', 'simUplinkBothBack'] as const;
 
 function Quiz({network, quiz, update, next}: {
   network: FirstNetwork; quiz: UplinkQuiz; update(quiz: UplinkQuiz): void; next(): void;
@@ -56,38 +56,32 @@ function Quiz({network, quiz, update, next}: {
 export function UplinkChecks({lab, network, drill, toggle, inspect, change}: {
   lab: Lab; network: FirstNetwork; drill: UplinkDrill; toggle(link: number): void; inspect(command: string): void; change(drill?: UplinkDrill): void;
 }){
-  const {rows} = drill, phase = uplinkPhase(drill), action = nextUplink(drill, network);
-  const prefix = network.dst + '/32';
+  const phase = uplinkPhase(drill), action = nextUplink(drill, network);
   const start = () => change(startUplinkQuiz(drill, lab, network));
   if (drill.quiz?.open) return <section id="simUplinks" data-phase="quiz" aria-labelledby="simUplinkTitle">
     <Quiz network={network} quiz={drill.quiz} update={quiz => change({...drill, quiz})} next={start} />
   </section>;
+  const {caption, columns, records} = uplinkTable(drill, network);
   return <section id="simUplinks" data-phase={phase} aria-labelledby="simUplinkTitle">
     <div role="status">
       <strong id="simUplinkTitle">{tr('simUplinkTitle')}</strong>
       <p>{tr(hints[phase])}</p>
     </div>
-    {rows.length > 0 && <table>
-      <caption>leaf01 → leaf02 · {prefix}</caption>
-      <thead><tr>
-        <th scope="col">{tr('simUplinkStage')}</th>
-        <th scope="col">BGP {network.primaryPort}</th>
-        <th scope="col">BGP {network.backupPort}</th>
-        <th scope="col">{tr('simUplinkVia')}</th>
-        <th scope="col">ping</th>
-      </tr></thead>
-      <tbody>{rows.map((r, i) => <tr key={labels[i]}>
-        <th scope="row">{tr(labels[i])}</th>
-        <td>{r.primaryUp ? 'established' : 'idle'}</td>
-        <td>{r.backupUp ? 'established' : 'idle'}</td>
-        <td>{r.peers.join(', ') || tr('simUplinkNoRoute')}</td>
-        <td data-ok={r.replied}>{tr(r.replied ? 'simPingOk' : 'simPingFail')}</td>
+    {records.length > 0 && <table>
+      <caption>{caption}</caption>
+      <thead><tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{records.map(([stage, primary, backup, peers, ping], i) => <tr key={stage}>
+        <th scope="row">{stage}</th>
+        <td>{primary}</td>
+        <td>{backup}</td>
+        <td>{peers}</td>
+        <td data-ok={drill.rows[i].replied}>{ping}</td>
       </tr>)}</tbody>
     </table>}
     <div className="row">
       <span className="sub">{tr('simUplinkInspect')}</span>
       <button type="button" id="simUplinkBgp" className="link" onClick={() => inspect(NEIGHBORS)}>{tr('simUplinkBgp')}</button>
-      <button type="button" id="simUplinkRoute" className="link" onClick={() => inspect(routeCommand(prefix))}>{tr('simUplinkRoute')}</button>
+      <button type="button" id="simUplinkRoute" className="link" onClick={() => inspect(routeCommand(network.dst + '/32'))}>{tr('simUplinkRoute')}</button>
       <button type="button" id="simUplinkPing" className="link" onClick={() => inspect(FIRST_PING)}>{FIRST_PING}</button>
     </div>
     <div className="row">

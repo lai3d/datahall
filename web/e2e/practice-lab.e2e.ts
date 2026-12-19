@@ -283,6 +283,60 @@ for (const lang of ['en', 'zh']){
   });
 }
 
+for (const lang of ['en', 'zh']){
+  test(`copy the verified uplink history without terminal or quiz state in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=dual-uplink&campaign=private${HALL}`);
+    const zh = lang === 'zh';
+    await page.evaluate(manual => {
+      Object.defineProperty(navigator, 'clipboard', {value: manual ? undefined : {
+        writeText: async (text: string) => sessionStorage.setItem('drillSummary', text),
+      }});
+    }, zh);
+    const url = page.url(), input = page.locator('#simInput');
+    const copy = page.locator('#simCopyUplink'), field = page.locator('#simUplinkDebriefText');
+    const primary = page.locator('[data-link="leaf01:swp3"]'), other = page.locator('[data-link="leaf01:swp4"]');
+    await input.fill('nv unset interface swp1');
+    await input.press('Enter');
+    await input.fill('private draft');
+    for (const cable of [other, primary, other, primary]){
+      await expect(copy).toHaveCount(0);
+      await cable.press('Enter');
+    }
+    const rows = await page.locator('#simUplinks tr').evaluateAll(trs =>
+      trs.map(tr => Array.from(tr.children, cell => cell.textContent).join(' | ')).join('\n'));
+    await expect(copy).toBeVisible();
+    await page.locator('#simQuizStart').click();
+    await page.locator('#simUplinkQuiz input').first().check();
+    await page.locator('#simQuizSubmit').click();
+    const feedback = await page.locator('#simQuizResult').innerText();
+    await copy.press('Enter');
+    let summary: string;
+    if (zh){
+      await expect(field).toBeVisible();
+      await field.click();
+      summary = await field.inputValue();
+      expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart!, el.selectionEnd!))).toBe(summary);
+    } else {
+      await expect(page.locator('#simUplinkDebrief')).toContainText('Debrief copied');
+      await expect(field).toHaveCount(0);
+      summary = await page.evaluate(() => sessionStorage.getItem('drillSummary')!);
+    }
+    expect(summary.split('\n\n')[1]).toBe(rows);
+    expect(summary).toContain(zh ? '重新具备冗余' : 'restored redundancy');
+    expect(summary.split('\n').at(-1)).toBe(new URL(`/?lang=${lang}&lab=dual-uplink`, url).href);
+    expect(summary).not.toMatch(/private|campaign|layout|nv unset|swp1|quiz|小测|正确答案|Correct answer/i);
+    expect(await page.locator('#simQuizResult').innerText()).toBe(feedback);
+    expect(page.url()).toBe(url);
+    await expect(input).toHaveValue('private draft');
+    await expect(page.locator('#simDiscard')).toBeVisible();
+    await page.locator('#simQuizBack').click();
+    await primary.press('Enter');
+    await expect(page.locator('#simUplinkDebrief, #simUplinkDebriefText')).toHaveCount(0);
+    await expect(page.locator('#simCopyGuide')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
 test('dual uplink drill follows topology changes and leaves manual cuts in place on exit', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
   const start = page.locator('#simUplinkStart'), drill = page.locator('#simUplinks');

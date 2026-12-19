@@ -8,6 +8,7 @@ import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Pre
 import {mixedDebrief} from './lab-mixed-review.ts';
 import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
 import {firstNetwork, observeFirstWalk, syncFirstWalk, type FirstWalk} from './lab-first-checks.ts';
+import {uplinkDebrief} from './lab-uplink-review.ts';
 import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
 import {ExerciseMenu} from './lab-exercise-menu.tsx';
@@ -221,19 +222,25 @@ function usePracticeCopy(){
   return {copy, status, manual};
 }
 
-function ShareDebrief({debrief, kind}: {debrief(href: string): string; kind: 'case' | 'blind' | 'round' | 'set'}){
+const singleDebrief = {id: 'simDebrief', button: 'simCopyDebrief', rows: 7};
+const debriefOptions = {
+  case: {...singleDebrief, label: 'simCopyDebrief', hint: 'simDebriefHint'},
+  blind: {...singleDebrief, label: 'simCopyDebrief', hint: 'simBlindLink'},
+  round: {...singleDebrief, label: 'simCopyRound', hint: 'simBlindLink'},
+  set: {id: 'simMixedDebrief', button: 'simCopyMixed', label: 'simCopyMixed', hint: 'simMixedLink', rows: 10},
+  uplink: {id: 'simUplinkDebrief', button: 'simCopyUplink', label: 'simCopyUplink', hint: 'simUplinkSummaryHint', rows: 12},
+} as const;
+
+function ShareDebrief({debrief, kind}: {debrief(href: string): string; kind: keyof typeof debriefOptions}){
   const {copy, status, manual} = usePracticeCopy();
-  const set = kind === 'set';
-  const id = set ? 'simMixedDebrief' : 'simDebrief';
-  const label = tr(set ? 'simCopyMixed' : kind === 'round' ? 'simCopyRound' : 'simCopyDebrief');
-  const hint = set ? 'simMixedLink' : kind === 'case' ? 'simDebriefHint' : 'simBlindLink';
+  const {id, button, label, hint, rows} = debriefOptions[kind];
   return <div id={id} className="sim-debrief">
     <div className="row">
-      <button type="button" id={set ? 'simCopyMixed' : 'simCopyDebrief'} disabled={status === 'copying'}
-        onClick={() => copy(debrief(location.href))}>{label}</button>
+      <button type="button" id={button} disabled={status === 'copying'}
+        onClick={() => copy(debrief(location.href))}>{tr(label)}</button>
       <span className="sub" role="status">{tr(status === 'copied' ? 'simDebriefCopied' : status === 'manual' ? 'simDebriefManual' : hint)}</span>
     </div>
-    {status === 'manual' && <textarea id={id + 'Text'} rows={set ? 10 : 7} readOnly value={manual} aria-label={label}
+    {status === 'manual' && <textarea id={id + 'Text'} rows={rows} readOnly value={manual} aria-label={tr(label)}
       onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
   </div>;
 }
@@ -420,6 +427,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
   const summary = mixed && progress && mixedDebrief(mixed, progress);
+  const uplinkSummary = network && walk && 'rows' in walk && uplinkDebrief(walk, network);
   // Once the solution is visible, even an unanswered round is final for scoring.
   useEffect(() => {
     if (mixed && checks?.complete && mixed.rounds[mixed.index].prediction === undefined) setMixed(recordPrediction(mixed, null));
@@ -555,6 +563,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
             {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle}
               inspect={command => { pick('leaf01'); exec(command, 'leaf01'); }} />}
+            {uplinkSummary && <ShareDebrief kind="uplink" debrief={uplinkSummary} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {guide && <SharePracticeLink key={guide} guide={guide} />}
