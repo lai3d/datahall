@@ -5,6 +5,7 @@ import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
+import {challengeReview} from './lab-review.ts';
 import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
@@ -31,11 +32,13 @@ function noteText(key: NoteKey, arg: string): string{
 }
 
 // The three checks run the same commands a learner can enter. The return route is on the spine.
-function RepairExercise({sim, net, target, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; inspect(node: string, line: string): void; fill(node: string, line: string): void;
+function RepairExercise({sim, net, target, caseId, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; caseId?: string; inspect(node: string, line: string): void; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
-  const {session, prefix, returnRoute, replied, asMatch, complete} = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
+  const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
+  const {session, prefix, returnRoute, replied, asMatch, complete} = checks;
+  const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = sim.challenge && !complete;
   const goal = complete ? 'simFixed' : !asMatch ? 'simChangedAs' : !session ? 'simFault'
     : !session.up ? 'simIdle' : 'simNoPing';
@@ -45,9 +48,7 @@ function RepairExercise({sim, net, target, inspect, fill}: {
   const answer = hint === 'simRouteHint' ? `nv set ${REDISTRIBUTE}` : `nv set vrf default router bgp neighbor ${port} remote-as external`;
   return <>
     <p id="simGoal" role="status" data-complete={complete}>{tr(hidden ? 'simChallengeGoal' : goal, {leaf, spine})}</p>
-    {complete && sim.challenge && <p id="simReview">{tr(
-      sim.challenge.fault === 'repair' ? 'simReviewNeighbor' : sim.challenge.fault === 'as-mismatch' ? 'simReviewAs' : 'simReviewRoute',
-      {leaf, spine, port})}</p>}
+    {review && <p id="simReview">{review.cause}</p>}
     <div id={hidden ? 'simProbe' : 'simChecks'} className="row">
       <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, `nv show vrf default router bgp neighbor ${port}`)}>
         {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
@@ -60,6 +61,7 @@ function RepairExercise({sim, net, target, inspect, fill}: {
       </button>
     </div>
     <p className="sub">{tr('simInspect', {leaf, spine})}</p>
+    {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {!sim.challenge && !complete && asMatch && hint && <details key={hint}>
       <summary>{tr('simHint')}</summary>
       <p>{tr(hint, {leaf, port})}</p>
@@ -69,26 +71,45 @@ function RepairExercise({sim, net, target, inspect, fill}: {
   </>;
 }
 
-// Keyed by case number so an earlier clipboard request cannot update the next round.
-function ShareCase({id}: {id: string}){
+// Each button owns its clipboard state. Unmounting it also clears any manual copy field.
+function usePracticeCopy(){
   const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
-  const url = starterCaseUrl(location.href, getLang(), id);
-  async function copy(){
+  const [manual, setManual] = useState('');
+  async function copy(text: string){
     setStatus('copying');
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
       setStatus('copied');
     } catch {
+      setManual(text);
       setStatus('manual');
     }
   }
+  return {copy, status, manual};
+}
+
+function ShareDebrief({debrief}: {debrief(href: string): string}){
+  const {copy, status, manual} = usePracticeCopy();
+  return <div id="simDebrief">
+    <div className="row">
+      <button type="button" id="simCopyDebrief" disabled={status === 'copying'}
+        onClick={() => copy(debrief(location.href))}>{tr('simCopyDebrief')}</button>
+      <span className="sub" role="status">{tr(status === 'copied' ? 'simDebriefCopied' : status === 'manual' ? 'simDebriefManual' : 'simDebriefHint')}</span>
+    </div>
+    {status === 'manual' && <textarea id="simDebriefText" rows={7} readOnly value={manual} aria-label={tr('simCopyDebrief')}
+      onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
+  </div>;
+}
+
+function ShareCase({id}: {id: string}){
+  const {copy, status, manual} = usePracticeCopy();
   return <div id="simShare">
     <div className="row">
       <strong id="simCaseId">{tr('simCase', {id})}</strong>
-      <button type="button" id="simCopyCase" disabled={status === 'copying'} onClick={copy}>{tr('simCopyCase')}</button>
+      <button type="button" id="simCopyCase" disabled={status === 'copying'} onClick={() => copy(starterCaseUrl(location.href, getLang(), id))}>{tr('simCopyCase')}</button>
       <span className="sub" role="status">{tr(status === 'copied' ? 'simCaseCopied' : status === 'manual' ? 'simCaseManual' : 'simCaseHint')}</span>
     </div>
-    {status === 'manual' && <input type="text" id="simCaseUrl" readOnly value={url} aria-label={tr('simCopyCase')}
+    {status === 'manual' && <input type="text" id="simCaseUrl" readOnly value={manual} aria-label={tr('simCopyCase')}
       onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
   </div>;
 }
@@ -107,7 +128,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   });
   const [sim, setSim] = useState(() => buildSim(lab, mode === 'challenge' ? shared ?? drawChallenge(lab) : mode));
   const {devices, challenge} = sim;
-  const caseId = starter && challenge && starterCaseId(challenge);
+  const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
   const exercise = mode !== 'empty' && mode !== 'ready' && target;
   const [state, setState] = useState<SimState>(START);
@@ -215,7 +236,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
-            {exercise && <RepairExercise key={mode} sim={sim} net={net} target={exercise}
+            {exercise && <RepairExercise key={mode} sim={sim} net={net} target={exercise} caseId={caseId}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(cmd); }} />}
             {mode === 'empty' && <p id="simGoal" role="status">{tr('simBuildHint',
