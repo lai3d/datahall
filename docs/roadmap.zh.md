@@ -33,7 +33,7 @@ DataHall 面向想了解 AI 机房如何运行、如何做初步规划的人。�
 - ✅ [上联端口未启用](https://datahall.qfc.network/?lang=zh&lab=disabled-uplink)。对照两端的管理状态和运行状态，区分端口未启用与线缆断开。预览并应用脊交换机的端口配置，再验证 BGP 和 ping（2026-12-19）。
 - ✅ [去程路由缺失](https://datahall.qfc.network/?lang=zh&lab=forward-route)。BGP 和回程路由正常时，在叶交换机查去程路由，核对脊交换机的环回地址，预览并恢复脊交换机的直连路由发布，再验证 ping（2026-12-19）。
 - ✅ [检查去程路径](../samples/dsx-air/#中文速查)。当会话和回程路由正常但 ping 失败时，从「如何解读输出」查询叶交换机到脊交换机规划 /32 前缀的路由，再核对脊交换机的实际环回地址（2026-12-19）。
-- ✅ [EVPN 与 VXLAN 练习](https://datahall.qfc.network/?lang=zh&lab=evpn)。两台主机在 BGP 网络之上通过一个二层 VNI 共用子网。可配置接入 VLAN、VNI 映射、隧道源地址和 EVPN 地址族，并查看 VNI、MAC 表和 EVPN 路由。后端网络本身仍是纯三层，叠加网络只用于练习（2026-12-19）。
+- ✅ [EVPN 与 VXLAN 练习](https://datahall.qfc.network/?lang=zh&lab=evpn)。两台主机在 BGP 网络之上通过一个二层 VNI 共用子网。可配置接入 VLAN、VNI 映射、隧道源地址和 EVPN 地址族，并查看 VNI、MAC 表和 EVPN 路由。共五题，每题坏的地方不同。后端网络本身仍是纯三层，叠加网络只用于练习（2026-12-19）。
 - ✅ [追查缺失的回程路由](../samples/dsx-air/#中文速查)。会话已建立但脊交换机没有回程路由时，从「如何解读输出」核对叶交换机的环回地址和本机 BGP 表中的规划 /32 前缀，区分地址缺失和直连路由未发布（2026-12-19）。
 - ✅ [检查等待中的 BGP 对端](../samples/dsx-air/#中文速查)。会话报告 `Waiting for peer` 时，从「如何解读输出」查询脊交换机的对应端口，区分未配置邻居和已配置但处于 `idle` 的会话。缺少本地 AS 号时仍可核对两端的规划值（2026-12-19）。
 - ✅ [核对两端的 BGP 邻居](../samples/dsx-air/#中文速查)。会话报告 `Bad peer AS` 时，展开「如何解读输出」可分别检查目标链路两端的实际端口，对照 `remote-as` 的实际值与期望值。第一步提示保持通用（2026-12-19）。

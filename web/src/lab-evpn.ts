@@ -71,18 +71,44 @@ export function evpnCommands(lab: Lab, node: string): string[]{
     ...uplinks.map(u => `nv set vrf default router bgp neighbor ${u} address-family l2vpn-evpn ${f}`),
   ];
 }
-// The exercise starts with the overlay built, except that the second member's leaf maps the VLAN to another VNI
-export function evpnFault(lab: Lab): {leaf: string; vni: number} | undefined{
-  const plan = overlayPlan(lab), other = plan.members.find(m => m.leaf !== plan.members[0]?.leaf);
-  return other && {leaf: other.leaf, vni: plan.vni + 10};
+// The exercise starts with the overlay built except for one fault. Each case breaks a different piece, on one switch,
+// so the same checks (VNI active, remote VTEP seen, routes received, MAC learned) lead to a different place each time
+export type EvpnFault = 'vni' | 'source' | 'neighbors' | 'access' | 'disabled';
+export const EVPN_CASES: EvpnFault[] = ['vni', 'neighbors', 'access', 'source', 'disabled'];
+export function evpnFault(lab: Lab, variant = 0): {kind: EvpnFault; leaf: string} | undefined{
+  const plan = overlayPlan(lab), [first] = plan.members, other = plan.members.find(m => m.leaf !== first?.leaf);
+  const kind = EVPN_CASES[((variant % EVPN_CASES.length) + EVPN_CASES.length) % EVPN_CASES.length]!;
+  // Faults alternate between the two leaves, so the broken switch is not always the same one
+  return first && other && {kind, leaf: kind === 'access' || kind === 'disabled' ? first.leaf : other.leaf};
 }
-export function evpnStart(lab: Lab, node: string): string[]{
-  const plan = overlayPlan(lab), fault = evpnFault(lab);
+function broken(lab: Lab, kind: EvpnFault, lines: string[]): string[]{
+  const plan = overlayPlan(lab), swap = (l: string, value: string | number) => l.replace(/\S+$/, String(value));
+  // An address in the loopback range that no switch holds
+  const stray = `10.255.1.${lab.nodes.length + 100}`;
+  return lines.flatMap(l => {
+    if (kind === 'vni' && l.includes(` vlan ${plan.vlan} vni `)) return [swap(l, plan.vni + 10)];
+    if (kind === 'access' && l.includes(` bridge domain ${BRIDGE} access `)) return [swap(l, plan.vlan + 10)];
+    if (kind === 'source' && l.startsWith('nv set nve vxlan source address ')) return [swap(l, stray)];
+    if (kind === 'neighbors' && / neighbor \S+ address-family l2vpn-evpn /.test(l)) return [];
+    if (kind === 'disabled' && l.startsWith('nv set evpn ')) return [];
+    return [l];
+  });
+}
+export function evpnStart(lab: Lab, node: string, variant = 0): string[]{
+  const plan = overlayPlan(lab), fault = evpnFault(lab, variant);
   const ports = new Set(plan.members.filter(m => m.leaf === node).map(m => m.leafIface));
   // A bridge port carries no address: the member port gives up its /31
   const fabric = (lab.commands[node] ?? []).map(l => { const m = /^nv set interface (\S+) ip address /.exec(l); return m && ports.has(m[1]!) ? `nv set interface ${m[1]}` : l; });
-  const overlay = evpnCommands(lab, node).map(l => fault?.leaf === node && l.includes(` vlan ${plan.vlan} vni `) ? l.replace(/\d+$/, String(fault.vni)) : l);
+  const planned = evpnCommands(lab, node), overlay = fault?.leaf === node ? broken(lab, fault.kind, planned) : planned;
   return [...fabric.filter(l => !overlay.some(o => o.startsWith(l + ' '))), ...overlay];
+}
+// The host's netplan file with its overlay NIC moved into the shared subnet: one address, no routes of its own
+export function overlayNetplan(text: string, iface: string, ip: string): string{
+  const lines = text.split('\n'), at = lines.indexOf(`    ${iface}:`);
+  if (at < 0) return text;
+  let end = at + 1;
+  while (end < lines.length && /^ {5,}/.test(lines[end]!)) end++;
+  return [...lines.slice(0, at + 1), `      addresses: [${ip}]`, ...lines.slice(end)].join('\n');
 }
 
 // ---- edits ----
@@ -196,7 +222,7 @@ export function checkEvpn(sim: Sim, net: Net){
   if (!a || !b) return {complete: false};
   const ip = (m: OverlayMember) => m.ip.split('/')[0]!;
   const complete = overlayReach(sim, net, a.host, a.hostIface, ip(b)) === b.host && overlayReach(sim, net, b.host, b.hostIface, ip(a)) === a.host;
-  return {complete, from: a.host, to: b.host, dst: ip(b), leaves: [a.leaf, b.leaf]};
+  return {complete, from: a.host, to: b.host, dst: ip(b), leaves: [a.leaf, b.leaf], round: (sim.variant ?? 0) % EVPN_CASES.length + 1, rounds: EVPN_CASES.length};
 }
 
 // ---- show output, in the layouts of the Cumulus Linux 5.16 EVPN troubleshooting page ----
@@ -225,8 +251,8 @@ export function showVlanVniMap(d: SimDevice): string[]{
 }
 export function showMacTable(sim: Sim, net: Net, d: SimDevice, age: string): string[]{
   const st = evpnState(sim, net).vnis[d.name]!;
-  // Without EVPN the bridge still learns the hosts on its own access ports
-  const local = st.length ? st.flatMap(v => v.local) : [...new Set(Object.values(d.evpn?.access ?? {}))].flatMap(vlan => localMacs(sim, net, d, vlan));
+  // The bridge learns the hosts on its access ports whether or not their VLAN has a VNI
+  const local = [...new Set(Object.values(d.evpn?.access ?? {}))].sort((a, b) => a - b).flatMap(vlan => localMacs(sim, net, d, vlan));
   const rows = [
     ...local.map(m => [m.mac, String(m.vlan), m.iface, '', '', '']),
     ...st.flatMap(v => v.remote.flatMap(r => r.macs.map(m => [m.mac, String(m.vlan), VXLAN, '', '', 'extern_learn']))),

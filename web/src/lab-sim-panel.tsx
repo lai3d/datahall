@@ -306,9 +306,11 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     return {at, width};
   }, [lab]);
 
-  function restart(next: LabMode, redraw = false){
+  const [variant, setVariant] = useState(0);
+  function restart(next: LabMode, redraw = false, v = variant){
     const setup = next === 'challenge' ? (challenge && !redraw ? challenge : drawChallenge(lab, challenge)) : next;
-    const fresh = buildSim(lab, setup);
+    const fresh = buildSim(lab, setup, v);
+    setVariant(v);
     const id = fresh.challenge && starterCaseId(fresh.challenge);
     onParamChange?.(id ? caseParam(id) : next);
     setRound(n => n + 1);
@@ -406,7 +408,8 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               mode={mode} hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
-            {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
+            {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} next={() => restart('evpn', false, variant + 1)}
+              inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
             {mode === 'roce' && <RoceExercise key={round} sim={sim} inspect={cmd => {
               // These are switch commands: from a host terminal, run them on the first leaf
               const name = device.role === 'host' ? lab.nodes.find(n => n.role === 'leaf')!.name : node;

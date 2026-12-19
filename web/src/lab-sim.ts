@@ -5,7 +5,7 @@
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
-import {applyEvpn, editEvpn, evpnCommands, evpnYaml, overlayPlan, overlayReach, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, type EvpnConf, type Overlay} from './lab-evpn.ts';
+import {applyEvpn, editEvpn, evpnCommands, evpnYaml, overlayNetplan, overlayPlan, overlayReach, showEvpnRoutes, showMacTable, showVlanVniMap, showVni, showVniList, vniIds, type EvpnConf, type Overlay} from './lab-evpn.ts';
 import {configDiff, editCommands, editOptions, editRoce, initialCommands, REDISTRIBUTE, repairLink, type Challenge, type LabMode} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
@@ -39,7 +39,7 @@ export interface SimDevice {
   commands: string[];                       // the applied nv set commands
   mgmt: string;                             // eth0 address
 }
-export interface Sim {lab: Lab; overlay?: Overlay; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
+export interface Sim {lab: Lab; overlay?: Overlay; variant?: number; challenge?: Challenge; devices: Record<string, SimDevice>; names: string[]; version: string; pending: Record<string, string[]>}
 // Which links are disconnected and when each last changed (seconds on the lab clock); boot is 0
 export interface SimState {links: Record<number, {down: boolean; at: number}>}
 export const START: SimState = {links: {}};
@@ -81,7 +81,8 @@ function configuredDevice(d: SimDevice, commands: string[], changedAt: number): 
   return device;
 }
 
-export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challenge = 'ready'): Sim{
+// `variant` picks the case of an exercise that has several (EVPN)
+export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challenge = 'ready', variant = 0): Sim{
   const challenge = typeof setup === 'string' ? undefined : setup;
   const mode = typeof setup === 'string' ? setup : setup.fault;
   const target = challenge?.target ?? repairLink(lab);
@@ -105,7 +106,7 @@ export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challe
   });
   for (const d of Object.values(devices)){
     d.ports.sort((a, b) => +/\d+$/.exec(a.name)![0] - +/\d+$/.exec(b.name)![0]);
-    if (d.role !== 'host') devices[d.name] = configuredDevice(d, initialCommands(lab, d.name, mode, target), 0);
+    if (d.role !== 'host') devices[d.name] = configuredDevice(d, initialCommands(lab, d.name, mode, target, variant), 0);
   }
   // The EVPN exercise moves one NIC per host out of its /31 and into the overlay subnet
   const overlay = mode === 'evpn' ? overlayPlan(lab) : undefined;
@@ -114,7 +115,7 @@ export function buildSim(lab: Lab, setup: Exclude<LabMode, 'challenge'> | Challe
     h.addresses[m.hostIface] = [m.ip];
     h.statics = h.statics.filter(s => s.iface !== m.hostIface);
   }
-  return {lab, overlay, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
+  return {lab, overlay, variant: overlay && variant, challenge, devices, pending: {}, names: lab.nodes.map(n => n.name), version: /\d+\.\d+(\.\d+)?/.exec(lab.options.image)?.[0] ?? '5.16.1'};
 }
 
 // ---- derived network state ----
@@ -265,7 +266,7 @@ function lookup(net: Net, node: string, dst: string, iface?: string): Route | un
   }
   return hit;
 }
-export interface Trace {ok: boolean; hops: {node: string; ip: string}[]; source: string | null; fail?: 'noroute' | 'unreachable'}
+export interface Trace {ok: boolean; hops: {node: string; ip: string}[]; source: string | null; fail?: 'noroute' | 'unreachable' | 'nohost'}
 // Hop by hop from `from` to the device that owns `dst`, taking the first nexthop of each route. `iface` pins the first hop
 export function trace(sim: Sim, net: Net, from: string, dst: string, iface?: string): Trace{
   const faces = (d: SimDevice, port: string) => bare(d.addresses[port]?.[0] ?? d.addresses.lo?.[0] ?? '0.0.0.0');
@@ -281,7 +282,7 @@ export function trace(sim: Sim, net: Net, from: string, dst: string, iface?: str
     // An overlay NIC reaches its subnet through the leaves' bridge and tunnel, not hop by hop
     if (route.proto === 'connected' && sim.overlay?.members.some(m => m.host === cur && m.hostIface === out)){
       const node = overlayReach(sim, net, cur, out, dst);
-      return node ? {ok: true, hops: [...hops, {node, ip: dst}], source} : {ok: false, hops, source, fail: 'unreachable'};
+      return node ? {ok: true, hops: [...hops, {node, ip: dst}], source} : {ok: false, hops, source, fail: 'nohost'};
     }
     if (!port) return {ok: false, hops, source, fail: 'unreachable'};   // a connected network whose address nobody holds
     cur = port.peer.node;
@@ -614,6 +615,8 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
   if (route){
     const t = trace(sim, net, d.name, dst, iface);
     if (t.fail === 'noroute') return text(['traceroute: connect: Network is unreachable']);
+    // Nobody answers ARP on the local subnet: the host reports it itself
+    if (t.fail === 'nohost') return text([`traceroute to ${target} (${dst}), 30 hops max, 60 byte packets`, ` 1  ${t.source} (${t.source})  3067.12 ms !H  3067.09 ms !H  3067.06 ms !H`]);
     return text([`traceroute to ${target} (${dst}), 30 hops max, 60 byte packets`,
       ...t.hops.map((h, i) => ` ${i + 1}  ${h.ip} (${h.ip})  ${ms(i + 1, 0)} ms  ${ms(i + 1, 1)} ms  ${ms(i + 1, 2)} ms`),
       ...(t.ok ? [] : [` ${t.hops.length + 1}  * * *`, ` ${t.hops.length + 2}  * * *`])]);
@@ -623,13 +626,15 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
   const head = `PING ${target} (${dst})${iface ? ` from ${p.source} ${iface}:` : ''} 56(84) bytes of data.`;
   const tail = (got: number) => ['', `--- ${target} ping statistics ---`, `3 packets transmitted, ${got} received, ${got ? 0 : 100}% packet loss, time 2003ms`];
   if (p.replied) return text([head, ...[0, 1, 2].map(i => `64 bytes from ${dst}: icmp_seq=${i + 1} ttl=${64 - Math.max(0, p.hops.length - 1)} time=${ms(p.hops.length, i)} ms`), ...tail(3)]);
+  if (p.fail === 'nohost') return text([head, ...[1, 2, 3].map(i => `From ${p.source} icmp_seq=${i} Destination Host Unreachable`), '', `--- ${target} ping statistics ---`, '3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms']);
   const last = p.hops.at(-1);
   return text([head, ...(!p.ok && last ? [1, 2, 3].map(i => `From ${last.ip} icmp_seq=${i} Destination Net Unreachable`) : []), ...tail(0)]);
 }
 function catCommand({sim, d}: Ctx, [file]: string[]): Result{
   if (sim.challenge && (file === 'datahall/fabric.txt' || file === `${LAB_DIR}/fabric.txt`)) return note('challengeReference');
   const files: Record<string, string[] | undefined> = d.role === 'host'
-    ? {'/etc/netplan/60-datahall.yaml': sim.lab.netplan[d.name]?.trimEnd().split('\n')}
+    ? {'/etc/netplan/60-datahall.yaml': (sim.overlay?.members ?? []).filter(m => m.host === d.name)
+      .reduce((t, m) => t && overlayNetplan(t, m.hostIface, m.ip), sim.lab.netplan[d.name])?.trimEnd().split('\n')}
     : {[`${LAB_DIR}/fabric.txt`]: sim.lab.commands[d.name], [`${LAB_DIR}/roce-practice.txt`]: sim.lab.practice[d.name], 'datahall/fabric.txt': sim.lab.commands[d.name], 'datahall/roce-practice.txt': sim.lab.practice[d.name],
       [`${LAB_DIR}/evpn-practice.txt`]: evpnCommands(sim.lab, d.name), 'datahall/evpn-practice.txt': evpnCommands(sim.lab, d.name)};
   const lines = Object.hasOwn(files, file ?? '') ? files[file!] : undefined;

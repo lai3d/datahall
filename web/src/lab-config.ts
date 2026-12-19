@@ -69,12 +69,12 @@ export function repairLink(lab: Lab){
 
 const peer = 'vrf default router bgp neighbor ';
 export const REDISTRIBUTE = 'vrf default router bgp address-family ipv4-unicast redistribute connected';
-export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, 'challenge'>, target: LabLink | undefined): string[]{
+export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, 'challenge'>, target: LabLink | undefined, variant = 0): string[]{
   const reference = lab.commands[node] ?? [];
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
   if (mode === 'roce') return roceStart(lab, node);
-  if (mode === 'evpn') return evpnStart(lab, node);
+  if (mode === 'evpn') return evpnStart(lab, node, variant);
   if (!target) return reference;
 
   // An unnumbered uplink has a separate interface command and BGP neighbor.

@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {starterMode} from '../src/lab-config.ts';
-import {checkEvpn, evpnCommands, evpnFault, overlayPlan} from '../src/lab-evpn.ts';
+import {checkEvpn, EVPN_CASES, evpnCommands, evpnFault, overlayPlan} from '../src/lab-evpn.ts';
 import {starterLab} from '../src/lab-export.ts';
 import {buildSim, complete, run, solve, START, type SimState} from '../src/lab-sim.ts';
 
 const L = starterLab(CAT, CABLES)!;
-const session = (mode: Parameters<typeof buildSim>[1] = 'evpn') => {
-  let current = buildSim(L, mode), state: SimState = START;
+const session = (mode: Parameters<typeof buildSim>[1] = 'evpn', variant = 0) => {
+  let current = buildSim(L, mode, variant), state: SimState = START;
   return {
     get sim(){ return current; },
     get net(){ return solve(current, state); },
@@ -32,7 +32,7 @@ describe('EVPN exercise', () => {
       'nv set vrf default router bgp neighbor swp3 address-family l2vpn-evpn state enabled', 'nv set vrf default router bgp neighbor swp4 address-family l2vpn-evpn state enabled']);
     expect(evpnCommands(L, 'spine01')).toHaveLength(5);
     expect(evpnCommands(L, 'r04c01n1')).toEqual([]);
-    expect(evpnFault(L)).toEqual({leaf: 'leaf02', vni: 20});
+    expect(evpnFault(L)).toEqual({kind: 'vni', leaf: 'leaf02'});
     expect(starterMode('evpn')).toBe('evpn');
   });
 
@@ -41,7 +41,14 @@ describe('EVPN exercise', () => {
     expect(Object.values(s.net.sessions).flat().filter(x => x.up)).toHaveLength(16);
     expect(s.ok()).toBe(false);
     expect(s.send('ip -br addr', 'r04c01n1').out).toContain('eth1             UP             172.16.10.11/24');
-    expect(s.send('ping 172.16.10.12', 'r04c01n1').out.join(' ')).toContain('0 received');
+    // Nobody answers on the local subnet, which the host reports itself
+    expect(s.send('ping 172.16.10.12', 'r04c01n1').out.slice(1)).toEqual([1, 2, 3].map(i => `From 172.16.10.11 icmp_seq=${i} Destination Host Unreachable`)
+      .concat('', '--- 172.16.10.12 ping statistics ---', '3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms'));
+    expect(s.send('traceroute 172.16.10.12', 'r04c01n1').out.at(-1)).toMatch(/^ 1 {2}172\.16\.10\.11 .* !H$/);
+    // The netplan file follows the overlay NIC and leaves the routed ones alone
+    const plan = s.send('cat /etc/netplan/60-datahall.yaml', 'r04c01n1').out;
+    expect(plan.slice(3, 7)).toEqual(['    eth1:', '      addresses: [172.16.10.11/24]', '    eth2:', '      addresses: [10.1.0.3/31]']);
+    expect(session('ready').send('cat /etc/netplan/60-datahall.yaml', 'r04c01n1').out[4]).toBe('      addresses: [10.1.0.1/31]');
     // The routed NICs are untouched
     expect(s.send('ping r04c02n1', 'r04c01n1').out.join(' ')).toContain('3 received');
     expect(s.send('nv show evpn vni').out.at(-1)).toBe('10   1        1        0            default    br_default  10');
@@ -67,6 +74,33 @@ describe('EVPN exercise', () => {
     expect(routes).toContain('[10.255.1.2:2]:[3]:[0]:[10.255.1.2]                        10.255.1.2:2  3           2');
     expect(s.send('nv show vrf default router bgp address-family l2vpn-evpn route', 'spine01').out.filter(l => l.startsWith('['))).toHaveLength(6);
     expect(s.send('nv config show').out.join('\n')).toContain("    bridge:\n      domain:\n        br_default:\n          vlan:\n            '10':\n              vni:\n                '10': {}\n    evpn:\n      state: enabled\n    interface:");
+  });
+
+  it('offers five cases, each broken in one place on one leaf and repaired by that leaf\'s plan', () => {
+    expect(EVPN_CASES).toEqual(['vni', 'neighbors', 'access', 'source', 'disabled']);
+    const symptoms = EVPN_CASES.map((kind, v) => {
+      const s = session('evpn', v), fault = evpnFault(L, v)!;
+      expect(fault.kind).toBe(kind);
+      expect(s.ok(), kind).toBe(false);
+      expect(checkEvpn(s.sim, s.net)).toMatchObject({round: v + 1, rounds: 5});
+      // The underlay is healthy in every case
+      expect(Object.values(s.net.sessions).flat().filter(x => x.up), kind).toHaveLength(16);
+      const seen = ['leaf01', 'leaf02'].flatMap(n => ['nv show evpn vni', 'nv show bridge domain br_default mac-table', 'nv show vrf default router bgp address-family l2vpn-evpn route']
+        .map(c => s.send(c, n).out.join('\n').replace(/\d+:\d\d:\d\d/g, ''))).join('\n');
+      // Only the faulty leaf differs from its plan
+      for (const n of ['leaf01', 'leaf02', 'spine01']){
+        s.send('nv config patch /home/cumulus/datahall/evpn-practice.txt', n);
+        expect(s.send('nv config diff', n).out.length > 0, `${kind} ${n}`).toBe(n === fault.leaf);
+      }
+      s.send('nv config apply', fault.leaf);
+      expect(s.ok(), kind).toBe(true);
+      return seen;
+    });
+    // No two cases look the same from the show commands
+    expect(new Set(symptoms).size).toBe(5);
+    expect(evpnFault(L, 5)).toEqual(evpnFault(L, 0));
+    // With the access port in another VLAN the bridge still learns the host there
+    expect(session('evpn', 2).send('nv show bridge domain br_default mac-table').out[2]).toMatch(/^1 +48:b0:2d:06:00:01 +20 +swp1/);
   });
 
   it('breaks the overlay for each missing piece: tunnel source, address family, access VLAN and the underlay', () => {
