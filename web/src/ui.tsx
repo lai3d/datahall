@@ -388,7 +388,7 @@ const MethodLink = ({section, label = 'methodMore'}: {section: MethodSection; la
 // same dialog on the hall's own fabric
 function Practice(){
   const lab = useMemo(() => starterLab(CAT, CABLES), []);
-  return state.ui.practice && lab ? <LabSim lab={lab} starter onClose={() => actions.closePractice()} /> : null;
+  return state.ui.practice && lab ? <LabSim lab={lab} starter initialMode={state.ui.practice} onClose={() => actions.closePractice()} /> : null;
 }
 
 function Method(){

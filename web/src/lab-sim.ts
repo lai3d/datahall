@@ -5,8 +5,8 @@
 // connected, with the rules a real fabric follows (eBGP best path by AS path length, loop rejection on the own AS,
 // multipath over identical AS paths, longest-prefix forwarding). Output follows the column layout of the Cumulus
 // Linux 5.16 documentation; values such as counters and nexthop group ids are made up.
-import {configDiff, editCommands, editOptions, initialCommands, type LabMode} from './lab-config.ts';
-import {LAB_DIR, type Lab, type LabRole} from './lab-export.ts';
+import {configDiff, editCommands, editOptions, initialCommands, REDISTRIBUTE, type LabMode} from './lab-config.ts';
+import {LAB_DIR, type Lab, type LabLink, type LabRole} from './lab-export.ts';
 
 // ---- addresses ----
 const ipn = (s: string): number => s.split('.').reduce((a, b) => ((a << 8) | +b) >>> 0, 0);
@@ -50,7 +50,7 @@ function apply(d: SimDevice, line: string): void{
   else if ((m = /^router bgp autonomous-system (\d+)$/.exec(p))) d.asn = +m[1]!;
   else if ((m = /^router bgp router-id (\S+)$/.exec(p))) d.routerId = m[1]!;
   else if ((m = /^vrf default router bgp neighbor (\S+) remote-as (\S+)$/.exec(p))) d.neighbors[m[1]!] = m[2] === 'external' ? 'external' : +m[2]!;
-  else if (p === 'vrf default router bgp address-family ipv4-unicast redistribute connected') d.redistributeConnected = true;
+  else if (p === REDISTRIBUTE) d.redistributeConnected = true;
   else if (!/^system hostname \S+$/.test(p)) return;
   d.commands.push(line.trim());
 }
@@ -235,6 +235,20 @@ export function ping(sim: Sim, net: Net, from: string, dst: string, iface?: stri
   if (!out.ok || !out.source) return {...out, replied: false};
   const target = net.owner.get(dst)!, back = trace(sim, net, target.node, out.source, sim.devices[target.node]!.role === 'host' ? target.iface : undefined);
   return {...out, replied: back.ok};
+}
+
+// Check the intended uplink and both directions of the path. Changing the spine's local AS to
+// agree with a mistyped neighbor can make ping work while leaving the fabric off plan.
+export function checkRepair(sim: Sim, net: Net, target: LabLink){
+  const leaf = sim.devices[target.a.node], spine = sim.devices[target.b.node];
+  const plannedLeaf = sim.lab.nodes[leaf.index], plannedSpine = sim.lab.nodes[spine.index];
+  const session = net.sessions[leaf.name].find(s => s.iface === target.a.iface);
+  const prefix = plannedLeaf.loopback + '/32';
+  const returnRoute = net.rib[spine.name].some(r => r.prefix === prefix && r.proto === 'bgp');
+  const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
+  const asMatch = leaf.asn === plannedLeaf.asn && spine.asn === plannedSpine.asn;
+  const complete = !!session?.up && returnRoute && replied && asMatch;
+  return {session, prefix, returnRoute, replied, asMatch, complete};
 }
 
 // ---- output ----

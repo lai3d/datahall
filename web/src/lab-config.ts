@@ -3,19 +3,33 @@
 import type {Lab} from './lab-export.ts';
 import type {SimDevice} from './lab-sim.ts';
 
-export type LabMode = 'ready' | 'repair' | 'empty';
+export type LabMode = 'ready' | 'repair' | 'as-mismatch' | 'missing-route' | 'empty';
+
+// A bare ?lab and previously ignored query values still open the configured starter.
+export function starterMode(param: string | null): LabMode | null{
+  if (param === null) return null;
+  return param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' ? param : 'ready';
+}
 
 export function repairLink(lab: Lab){
   return lab.links.find(l => l.kind === 'trunk');
 }
 
 const peer = 'vrf default router bgp neighbor ';
+export const REDISTRIBUTE = 'vrf default router bgp address-family ipv4-unicast redistribute connected';
 export function initialCommands(lab: Lab, node: string, mode: LabMode): string[]{
   const reference = lab.commands[node] ?? [];
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
-  const target = mode === 'repair' && repairLink(lab)?.a;
-  return target && target.node === node
-    ? reference.filter(line => !line.startsWith(`nv set ${peer}${target.iface} `)) : reference;
+  if (mode === 'ready') return reference;
+  const target = repairLink(lab);
+  if (!target || target.a.node !== node) return reference;
+
+  // Change only the applied leaf configuration. The solver derives the fault on both ends.
+  if (mode === 'missing-route') return reference.filter(line => line !== 'nv set ' + REDISTRIBUTE);
+  const neighbor = `nv set ${peer}${target.a.iface} remote-as`;
+  if (mode === 'repair') return reference.filter(line => !line.startsWith(neighbor + ' '));
+  const spine = lab.nodes.find(n => n.name === target.b.node)!;
+  return reference.map(line => line.startsWith(neighbor + ' ') ? `${neighbor} ${spine.asn! + 1}` : line);
 }
 
 export function configDiff(applied: string[], pending: string[]): string[]{
@@ -60,7 +74,7 @@ export function editCommands(d: SimDevice, reference: string[], current: string[
     return unset || value ? change('nv set router bgp ' + field) : null;
   }
   if (path === 'system hostname ' + d.name && !unset) return current;
-  if (path === 'vrf default router bgp address-family ipv4-unicast redistribute connected') return change(line);
+  if (path === REDISTRIBUTE) return change(line);
   return null;
 }
 

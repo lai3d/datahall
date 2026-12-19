@@ -33,6 +33,17 @@ Before apply, only the candidate has the new neighbor. After apply, check for an
 
 Select **Start from scratch** to clear switch fabric settings. On each switch, type its planned commands or stage them with `nv config patch /home/cumulus/datahall/fabric.txt`. Apply on that switch before moving on. The starter plan has eight leaf–spine sessions. Changing exercises, restarting or closing the lab clears your work.
 
+### Compare two failed pings
+
+Open either exercise below. Select **BGP** to inspect the leaf neighbor, **Return route** to look up the leaf loopback on the spine and **Ping** to test the round trip from the leaf.
+
+| Starter exercise | Evidence | Repair on leaf01 |
+| --- | --- | --- |
+| [Link up, BGP down](https://datahall.qfc.network/?lang=en&lab=as-mismatch) | The interface is up. The neighbor is idle with `Bad peer AS`. The spine uses 65200 while the leaf expects 65201. | `nv set vrf default router bgp neighbor swp3 remote-as external` |
+| [BGP up, ping fails](https://datahall.qfc.network/?lang=en&lab=missing-route) | The neighbor is established but `sent-prefixes` is zero. Traffic reaches spine01, which has no route back to `10.255.1.1/32`. | `nv set vrf default router bgp address-family ipv4-unicast redistribute connected` |
+
+Use **Show hint** to insert the repair command in the leaf terminal. Press Enter to stage it, review `nv config diff` and run `nv config apply`. Verify all three checks and keep each switch’s original local AS number. A custom plane may use another port. The lab derives it from the first leaf–spine link.
+
 ## Export files
 
 | Open in DataHall | Download JSON | Switches | Hosts | Access + trunk links | vCPUs | GiB | Apply switch config at boot |
@@ -76,6 +87,13 @@ The first command after `cd` checks both committed files. The second compares a 
 4. 点击「恢复全部链路」，确认两条会话恢复，ping 再次收到 3 个回复。
 
 **修复邻居**　在同一窗口选择「修复缺失的邻居」，在 `leaf01` 上对照 `nv config show -o commands` 与 `cat /home/cumulus/datahall/fabric.txt`。输入 `nv set vrf default router bgp neighbor swp3 remote-as external`，用 `nv config diff` 检查，再执行 `nv config apply`。确认 `swp3` 会话已建立，并用 `ping spine01` 验证。
+
+**对比两次 ping 失败**　点击 BGP 查看叶交换机的邻居详情，点击「回程路由」在脊交换机上查找返回叶交换机的路由，再点击 Ping 检查往返连通性。
+
+- [上联正常，BGP 未建立](https://datahall.qfc.network/?lang=zh&lab=as-mismatch)。接口正常，邻居停在 `idle`。查看 `Bad peer AS` 和 `remote-as`，会发现对端使用 65200，叶交换机却配置了 65201。
+- [BGP 正常，ping 不通](https://datahall.qfc.network/?lang=zh&lab=missing-route)。会话已建立，但 `sent-prefixes` 为 0。请求能到达脊交换机，回复却找不到返回 `10.255.1.1/32` 的路由。需在叶交换机恢复直连路由发布。
+
+展开「查看提示」可把命令填入叶交换机终端。按回车暂存，用 `nv config diff` 检查并执行 `nv config apply`。确认三项检查均通过，同时保留两端原定的本地 AS 号。
 
 **从空白开始**　逐台选择交换机，输入该机的参考命令，或用 `nv config patch /home/cumulus/datahall/fabric.txt` 暂存整份参考配置。每台都要执行 `nv config apply`。两柜示例应建立 8 条 BGP 会话。切换练习、重新开始或关闭窗口都会清空本次改动。
 

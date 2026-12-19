@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
-import {buildSim, complete, HELP, ping, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
+import {repairLink, starterMode, type LabMode} from '../src/lab-config.ts';
+import {buildSim, checkRepair, complete, HELP, ping, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
 
 const row = (type: string, z: number, n: number): Item[] => Array.from({length: n}, (_, i) => ({type, x: i, z}));
@@ -177,7 +178,7 @@ describe('switch configuration practice', () => {
   const neighbor = 'vrf default router bgp neighbor swp3';
   const restore = `nv set ${neighbor} remote-as external`;
   const patch = 'nv config patch /home/cumulus/datahall/fabric.txt';
-  const session = (mode: 'empty' | 'repair' | 'ready' = 'ready', design = L) => {
+  const session = (mode: LabMode = 'ready', design = L) => {
     let current = buildSim(design, mode);
     return {
       get sim(){ return current; },
@@ -208,6 +209,68 @@ describe('switch configuration practice', () => {
     expect(solve(s.sim, cut(['leaf01', 'spine01'])).sessions.leaf01[0].up).toBe(false);
     expect(s.send('nv config diff').note?.key).toBe('noPending');
     expect(JSON.stringify(L)).toBe(original);
+  });
+
+  it('opens only supported exercise names and preserves bare and unknown lab links', () => {
+    expect(starterMode(null)).toBeNull();
+    for (const value of ['', 'ready', '1', 'constructor', 'unknown']) expect(starterMode(value)).toBe('ready');
+    for (const mode of ['as-mismatch', 'missing-route', 'repair', 'empty']) expect(starterMode(mode)).toBe(mode);
+  });
+
+  it('keeps the cable up but rejects the wrong remote AS until the leaf edit is applied', () => {
+    const s = session('as-mismatch'), target = repairLink(L)!;
+    const check = () => checkRepair(s.sim, s.net, target);
+    expect(s.net.portUp.leaf01.swp3).toBe(true);
+    expect(check()).toMatchObject({session: {up: false, reason: 'Bad peer AS'}, replied: false, complete: false});
+    expect(s.send('nv show vrf default router bgp neighbor swp3').out.join(' ')).toMatch(/remote-as +65200 +65201/);
+    expect(s.send('ping spine01').out.join(' ')).toContain('Network is unreachable');
+    expect(s.send('ping leaf02').out.join(' ')).toContain('3 received');
+    expect(s.send('cat datahall/fabric.txt').out).toContain(restore);
+    s.send(`nv set ${neighbor} remote-as 65200`);
+    expect(check().complete).toBe(false);
+    s.send('nv config apply');
+    expect(check()).toMatchObject({session: {up: true}, returnRoute: true, replied: true, complete: true});
+    expect(checkRepair(s.sim, solve(s.sim, cut(['leaf01', 'spine01'])), target).complete).toBe(false);
+  });
+
+  it('does not accept a change to the spine AS as a repair even when ping succeeds', () => {
+    const s = session('as-mismatch');
+    s.send('nv set router bgp autonomous-system 65201', 'spine01');
+    s.send('nv config apply', 'spine01');
+    expect(checkRepair(s.sim, s.net, repairLink(L)!)).toMatchObject({asMatch: false, replied: true, complete: false});
+  });
+
+  it('loses only the return path with established neighbors and recovers on redistribution', () => {
+    const s = session('missing-route'), target = repairLink(L)!;
+    const check = () => checkRepair(s.sim, s.net, target);
+    expect(Object.values(s.net.sessions).flat().every(n => n.up)).toBe(true);
+    expect(check()).toMatchObject({session: {up: true, sent: 0}, returnRoute: false, replied: false, complete: false});
+    expect(trace(s.sim, s.net, 'leaf01', '10.255.2.1').ok).toBe(true);
+    expect(s.send('ping spine01').out.join(' ')).toContain('100% packet loss');
+    const route = 'nv show vrf default router rib ipv4 route 10.255.1.1/32';
+    expect(s.send(route, 'spine01').note?.key).toBe('noRoute');
+    s.send('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+    expect(check().complete).toBe(false);
+    s.send('nv config apply');
+    expect(check()).toMatchObject({session: {up: true, sent: 3}, returnRoute: true, replied: true, complete: true});
+    expect(s.send(route, 'spine01').out.join(' ')).toContain('swp1');
+    s.send('nv unset vrf default router bgp address-family ipv4-unicast redistribute connected');
+    s.send('nv config apply');
+    expect(check().complete).toBe(false);
+  });
+
+  it.each(['as-mismatch', 'missing-route'] as const)('derives %s from this plane and leaves the exported configuration intact', mode => {
+    const design = lab(4, {hostsPerRack: 3}), before = JSON.stringify(design);
+    const target = repairLink(design)!;
+    expect(target.a.iface).not.toBe('swp3');
+    const s = session(mode, design);
+    expect(checkRepair(s.sim, s.net, target).complete).toBe(false);
+    s.send(patch, target.a.node);
+    s.send('nv config apply', target.a.node);
+    expect(checkRepair(s.sim, s.net, target).complete).toBe(true);
+    expect(JSON.stringify(design)).toEqual(before);
+    const restarted = buildSim(design, mode);
+    expect(checkRepair(restarted, solve(restarted, START), target).complete).toBe(false);
   });
 
   it('keeps candidates separate, cancels inverse edits and replaces AS settings', () => {
