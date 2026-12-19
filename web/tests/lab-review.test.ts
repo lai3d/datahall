@@ -4,7 +4,7 @@ import {DEFAULT_LANG, setLang} from '../src/i18n.ts';
 import {caseParam, readStarterCase, REDISTRIBUTE} from '../src/lab-config.ts';
 import {starterLab} from '../src/lab-export.ts';
 import {challengeHints, challengeReview, stagedChanges} from '../src/lab-review.ts';
-import {buildSim, checkRepair, run, solve, START} from '../src/lab-sim.ts';
+import {buildSim, checkRepair, previewSwitch, run, solve, START} from '../src/lab-sim.ts';
 
 const lab = starterLab(CAT, CABLES)!;
 afterEach(() => setLang(DEFAULT_LANG));
@@ -23,8 +23,12 @@ it.each(['en', 'zh'])('only offers a debrief for verified starter repairs in %s'
     expect(challengeReview(challenge, check(), id)).toBeUndefined();
     send(fault === 'missing-route' ? 'nv set ' + REDISTRIBUTE : `nv set vrf default router bgp neighbor ${iface} remote-as external`);
     expect(challengeReview(challenge, check(), id)).toBeUndefined();
+    const path = previewSwitch(sim, solve(sim, START), START, node, target).connectivity!;
+    expect(check()).toMatchObject(path.current);
+    expect(check().complete).toBe(false);
     send('nv config apply');
     const checks = check();
+    expect(checks).toMatchObject(path.projected);
     expect(challengeHints(target, checks)).toBeUndefined();
     const review = challengeReview(challenge, checks, id)!;
     const summary = review.debrief!('https://example.test/?campaign=private&lab=challenge#layout=personal');

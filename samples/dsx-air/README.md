@@ -12,7 +12,9 @@ Under **Resume work** above the terminal, **Draft** means a command is still in 
 
 Once you stage an edit, select **Review staged changes**. Each switch shows the same additions (`+`) and removals (`-`) as its own `nv config diff`. The comparison uses the current applied settings and excludes unfinished commands. Open a switch’s terminal from the overview to apply or discard its edits. The other switches keep their changes.
 
-On a switch with staged edits, choose **Preview BGP sessions** before applying them. Each row shows both ends of a session that would come up or go down. Other switches keep their applied settings and disconnected cables stay disconnected. The preview updates as you edit settings or toggle links. It leaves the exercise unchanged. A route can still change even if all sessions stay up.
+In an exercise, stage a switch edit and select **Preview BGP and connectivity**. Compare the current and projected results for the target path. Can the spine learn the route back to the leaf loopback? Does the leaf receive a ping reply from the spine? For example, restoring connected redistribution can fix both while BGP stays up. Only applied changes count toward the exercise.
+
+In configured and empty labs, choose **Preview BGP sessions**. Both previews list the ports at each end of sessions that would come up or go down. They use only the selected switch’s staged edits, keep the other switches’ applied settings and update as you edit settings or toggle links.
 
 Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
@@ -115,7 +117,9 @@ The first command after `cd` checks both committed files. The second compares a 
 
 **核对待应用配置**　暂存改动后，点击「核对待应用配置」。总览按交换机列出相对当前生效配置的新增项（`+`）和删除项（`-`），与逐台运行 `nv config diff` 的结果一致，不含未执行的草稿。从总览返回对应终端后，可单独应用或放弃这台交换机的改动。其他交换机的暂存配置会保留。
 
-**预览 BGP 会话**　在有暂存改动的交换机上点击「预览 BGP 会话」，即可查看预计建立或中断的会话及两端端口。其他交换机沿用已生效的配置，手动断开的链路仍保持断开。修改暂存配置或切换链路时，预览会更新。预览不会执行命令或改变判题结果。即使会话状态不变，路由和连通性也可能变化。
+**预览 BGP 和连通性**　在排障练习中，暂存配置后点击「预览 BGP 和连通性」，对比当前和预计的结果。目标脊交换机能否学到返回叶交换机环回地址的路由？叶交换机能否收到 ping 回包？例如，恢复直连路由重分发后，两项都可能恢复正常，而 BGP 会话始终保持连接。只有已应用的配置参与判题。
+
+在已配置或空白实验中，点击「预览 BGP 会话」。两种预览都会列出预计建立或中断的会话及两端端口。预览只代入当前交换机的暂存改动，其他交换机沿用生效配置。修改暂存配置或切换链路时，预览会更新。
 
 **免账号练习**　[打开两柜 GB300 练习环境](https://datahall.qfc.network/?lang=zh&lab)，在 `leaf01` 上分别运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。每一步都重新运行这两条命令。
 

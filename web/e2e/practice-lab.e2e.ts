@@ -744,6 +744,8 @@ test('BGP preview follows cables and staged edits without completing a challenge
   await expect(changes).toBeEmpty();
   await preview.press('Enter');
   await expect(changes).toContainText('only leaf01');
+  await expect(changes.locator('thead th')).toHaveText(['Check', 'Current', 'Projected']);
+  await expect(changes.locator('tbody td')).toHaveText(['missing', 'learned', 'failed', 'passed']);
   await expect(changes.locator('[data-session-change="up"] code')).toHaveText('leaf01 swp3 ↔ spine01 swp1');
   await expect(changes).not.toContainText('private draft');
   await expect(goal).toHaveAttribute('data-complete', 'false');
@@ -758,6 +760,7 @@ test('BGP preview follows cables and staged edits without completing a challenge
   const link = page.locator('[data-link="leaf01:swp3"]');
   await link.press('Enter');
   await expect(changes).toContainText('No BGP sessions');
+  await expect(changes.locator('tbody td')).toHaveText(['missing', 'missing', 'failed', 'failed']);
   await link.press('Enter');
   await expect(changes.locator('[data-session-change="up"]')).toHaveCount(1);
   await send('nv unset interface swp4');
@@ -785,6 +788,7 @@ test('Chinese preview isolates a switch from staged peer edits and resets on nav
   await send('nv unset vrf default router bgp address-family ipv4-unicast redistribute connected');
   await page.getByRole('button', {name: '预览 BGP 会话'}).click();
   await expect(changes).toContainText('路由和连通性仍可能变化');
+  await expect(changes.locator('table')).toHaveCount(0);
   await page.locator('[data-sim-node="spine01"]').click();
   await expect(preview).toHaveCount(0);
   await send('nv unset interface swp1');
@@ -808,5 +812,23 @@ test('Chinese preview isolates a switch from staged peer edits and resets on nav
   await expect(changes).toContainText('预计建立');
   await page.locator('#simRestart').click();
   await expect(changes).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('connectivity preview shows a route-only repair without grading staged changes', async ({page}) => {
+  const errors = await openApp(page, '/?lang=zh&lab=case-v1-02');
+  const input = page.locator('#simInput'), table = page.locator('#simConnectivity');
+  await input.fill('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+  await input.press('Enter');
+  await page.getByRole('button', {name: '预览 BGP 和连通性'}).click();
+  await expect(page.locator('#simSessionChanges')).toContainText('预计 BGP 会话状态不变。');
+  await expect(table.locator('thead th')).toHaveText(['检查项', '当前', '预计']);
+  await expect(table.locator('tbody th')).toHaveText(['回程路由 · spine01 · 10.255.1.1/32', 'Ping · leaf01 → spine01']);
+  await expect(table.locator('tbody td')).toHaveText(['缺失', '已学习', '不通', '通']);
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'false');
+  await expect(page.locator('#simReview, #simDebrief, #simChecks')).toHaveCount(0);
+  await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+  await expect(table).toHaveCount(0);
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
   expect(errors).toEqual([]);
 });
