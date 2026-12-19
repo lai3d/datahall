@@ -17,6 +17,22 @@ Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
 The first cut removes one path. A successful ping alone can hide that loss of redundancy. The browser exercise does not verify how DSX Air imports files or runs commands at boot.
 
+### Repair a missing neighbor
+
+Select **Repair a missing neighbor** in the same lab. On `leaf01`, compare `nv config show -o commands` with `cat /home/cumulus/datahall/fabric.txt`. Run these commands one at a time.
+
+```text
+nv set vrf default router bgp neighbor swp3 remote-as external
+nv config diff
+nv config apply
+nv show vrf default router bgp neighbor
+ping spine01
+```
+
+Before apply, only the candidate has the new neighbor. After apply, check for an established session on `swp3` and three replies. To repeat the fault, run `nv unset vrf default router bgp neighbor swp3` followed by `nv config apply`.
+
+Select **Start from scratch** to clear switch fabric settings. On each switch, type its planned commands or stage them with `nv config patch /home/cumulus/datahall/fabric.txt`. Apply on that switch before moving on. The starter plan has eight leaf–spine sessions. Changing exercises, restarting or closing the lab clears your work.
+
 ## Export files
 
 | Open in DataHall | Download JSON | Switches | Hosts | Access + trunk links | vCPUs | GiB | Apply switch config at boot |
@@ -58,6 +74,10 @@ The first command after `cd` checks both committed files. The second compares a 
 2. 点击 `leaf01` 到 `spine01` 的连线。此时 `swp3` 变为 `idle`，仍能通过 `spine02` 通信。只看 ping 会漏掉这次故障。
 3. 再断开 `leaf01` 到 `spine02` 的链路。两个邻居都变为 `idle`，ping 提示 `Network is unreachable`。
 4. 点击「恢复全部链路」，确认两条会话恢复，ping 再次收到 3 个回复。
+
+**修复邻居**　在同一窗口选择「修复缺失的邻居」，在 `leaf01` 上对照 `nv config show -o commands` 与 `cat /home/cumulus/datahall/fabric.txt`。输入 `nv set vrf default router bgp neighbor swp3 remote-as external`，用 `nv config diff` 检查，再执行 `nv config apply`。确认 `swp3` 会话已建立，并用 `ping spine01` 验证。
+
+**从空白开始**　逐台选择交换机，输入该机的参考命令，或用 `nv config patch /home/cumulus/datahall/fabric.txt` 暂存整份参考配置。每台都要执行 `nv config apply`。两柜示例应建立 8 条 BGP 会话。切换练习、重新开始或关闭窗口都会清空本次改动。
 
 **导出文件**　两份示例均通过离线检查，真实导入暂缓。点击上方导出表中的机房链接，进入「设计 → 动手实验」，选择第一个平面，每柜一台主机，保留默认镜像。GB300 保持默认设置，Vera Rubin 勾选启动时应用网络配置。下载后可用上面的命令在本地比对。
 
