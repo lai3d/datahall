@@ -192,7 +192,12 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 for (const lang of ['en', 'zh']){
   test(`route challenge keeps the direction hidden until both paths work in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
-    const errors = await openApp(page, `/?lang=${lang}&lab=route-challenge`);
+    const errors = await openApp(page, `/?lang=${lang}&lab=route-challenge&source=private` + HALL);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {value: {
+        writeText: async (text: string) => sessionStorage.setItem('routeReview', text),
+      }});
+    });
     const sim = page.locator('#sim'), goal = page.locator('#simGoal'), mode = page.locator('#simMode');
     const probe = page.locator('#simProbe button'), input = page.locator('#simInput'), log = page.locator('#simOut');
     const choice = page.locator('#simDiagnosis'), review = page.locator('#simReview');
@@ -237,7 +242,7 @@ for (const lang of ['en', 'zh']){
       await expect(input).toHaveValue(forward ? 'spine draft' : 'leaf draft');
       await input.fill('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
       await input.press('Enter');
-      await expect(page.locator('#simPreviewSessions, #simReview, #simConnectivity')).toHaveCount(0);
+      await expect(page.locator('#simPreviewSessions, #simReview, #simConnectivity, #simDebrief')).toHaveCount(0);
       await expect(goal).toHaveAttribute('data-complete', 'false');
       await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
       await expect(goal).toHaveAttribute('data-complete', 'true');
@@ -246,6 +251,22 @@ for (const lang of ['en', 'zh']){
       await expect(review).toContainText(forward ? 'Network is unreachable' : '100% packet loss');
       await expect(review).toContainText('10.255.1.1/32');
       await expect(review).toContainText('10.255.2.1/32');
+      await expect(page.locator('#simDebrief')).toContainText(zh ? '随机抽题' : 'random round');
+      expect(await page.evaluate(() => sessionStorage.getItem('routeReview'))).toBeNull();
+      await input.fill('private draft');
+      await page.locator('#simCopyDebrief').click();
+      await expect(input).toHaveValue('private draft');
+      await expect(page.locator('#simDebrief')).toContainText(zh ? '复盘摘要已复制' : 'Debrief copied');
+      const copied = await page.evaluate(() => {
+        const text = sessionStorage.getItem('routeReview');
+        sessionStorage.removeItem('routeReview');
+        return text!;
+      });
+      expect(copied).toContain(zh ? '你的判断' : 'Your diagnosis');
+      expect(copied).toContain(forward ? 'Network is unreachable' : '100% packet loss');
+      expect(copied).toContain(zh ? '随机抽题' : 'random round');
+      expect(copied.split('\n').at(-1)).toBe(new URL(`/?lang=${lang}&lab=route-challenge`, page.url()).href);
+      expect(copied).not.toMatch(/private|layout|case-v1|draft|nv set|nv config|cumulus@/);
       await page.locator('#simChecks button').last().click();
       await expect(log).toContainText('3 received');
     }
@@ -260,6 +281,7 @@ for (const lang of ['en', 'zh']){
   test(`Waiting for peer challenge hides both causes and reviews the original fault in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=peer-challenge`);
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
     const sim = page.locator('#sim'), mode = page.locator('#simMode'), goal = page.locator('#simGoal');
     const probe = page.locator('#simProbe button'), log = page.locator('#simOut'), input = page.locator('#simInput');
     const choice = page.locator('#simDiagnosis'), review = page.locator('#simReview');
@@ -300,12 +322,27 @@ for (const lang of ['en', 'zh']){
       await choice.selectOption(missingAs !== next ? 'missing-local-as' : 'missing-peer');
       await send(missingAs ? 'nv set router bgp autonomous-system 65200'
         : 'nv set vrf default router bgp neighbor swp1 remote-as external');
-      await expect(page.locator('#simPreviewSessions, #simReview, #simConnectivity')).toHaveCount(0);
+      await expect(page.locator('#simPreviewSessions, #simReview, #simConnectivity, #simDebrief')).toHaveCount(0);
       await expect(goal).toHaveAttribute('data-complete', 'false');
       await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
       await expect(goal).toHaveAttribute('data-complete', 'true');
       await expect(review).toContainText(next ? (zh ? '判断与原始故障不符' : 'differed from') : (zh ? '判断正确' : 'matched the fault'));
       await expect(review).toContainText(missingAs ? 'No local AS' : (zh ? '未配置 BGP 邻居' : 'no BGP neighbor'));
+      const field = page.locator('#simDebriefText');
+      await expect(field).toHaveCount(0);
+      await page.locator('#simCopyDebrief').click();
+      await expect(field).toBeVisible();
+      const manual = await field.inputValue();
+      expect(manual).toContain(zh ? '全部计划 BGP 会话' : 'All planned BGP sessions');
+      expect(manual).toContain(next ? (zh ? '判断与原始故障不符' : 'differed from') : (zh ? '判断正确' : 'matched the fault'));
+      expect(manual.split('\n').at(-1)).toBe(new URL(`/?lang=${lang}&lab=peer-challenge`, page.url()).href);
+      await field.click();
+      expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(manual);
+      await page.locator('[data-link="leaf04:swp3"]').press('Enter');
+      await expect(page.locator('#simDebrief')).toHaveCount(0);
+      await page.locator('#simReconnect').click();
+      await expect(page.locator('#simCopyDebrief')).toBeVisible();
+      await expect(field).toHaveCount(0);
       await expect(page.locator('#simSpineSessions')).toContainText('4/4');
       await page.locator('#simChecks button').last().click();
       await expect(log).toContainText('3 received');
@@ -741,6 +778,30 @@ test('invalid case links warn instead of drawing a different fault', async ({pag
   await page.locator('#simMode').selectOption('challenge');
   await expect(page.locator('#simInvalidCase')).toHaveCount(0);
   await expect(page.locator('#simCopyCase')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('blind debrief on a custom plane omits the design and an unanswered diagnosis', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&source=private' + HALL);
+  await openMode(page, 'design');
+  await page.locator('#simOpen').click();
+  await page.locator('#simMode').selectOption('route-challenge');
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+  const probes = page.locator('#simProbe button'), input = page.locator('#simInput');
+  await probes.last().click();
+  const forward = (await page.locator('#simOut').innerText()).includes('Network is unreachable');
+  if (forward) await probes.nth(1).click();
+  for (const line of ['private-note', 'nv set vrf default router bgp address-family ipv4-unicast redistribute connected', 'nv config apply']){
+    await input.fill(line);
+    await input.press('Enter');
+  }
+  await page.locator('#simCopyDebrief').click();
+  const text = await page.locator('#simDebriefText').inputValue();
+  expect(text).toContain(forward ? 'Network is unreachable' : '100% packet loss');
+  expect(text).not.toMatch(/Your diagnosis|private|layout|leaf01|spine01|swp|GB300|10\.255|nv set|nv config/);
+  expect(text.split('\n').at(-1)).toBe(new URL('/?lang=en&lab=route-challenge', page.url()).href);
+  await page.locator('#simRestart').click();
+  await expect(page.locator('#simDebrief')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

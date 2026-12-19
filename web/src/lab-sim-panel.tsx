@@ -7,7 +7,7 @@ import {caseParam, readStarterCase, repairLink, roundSetup, starterCaseId, start
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeHints, challengeReview, guidedRepair, linkProbe, neighborCommand, neighborProbe, routeCommand, stagedChanges} from './lab-review.ts';
+import {challengeHints, challengeReview, diagnosisOptions, guidedRepair, linkProbe, neighborCommand, neighborProbe, routeCommand, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
 import {adminUp, buildSim, checkRepair, complete, localAs, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
@@ -96,19 +96,19 @@ function PeerChecks({sim, net, target, inspect, hidden}: {
 }
 
 // Check each route on the switch that should learn it from its peer.
-function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; caseId?: string;
+function RepairExercise({sim, net, target, caseId, starter, hasDraft, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; caseId?: string; starter?: boolean;
   hasDraft(node: string): boolean; inspect: Inspect; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   const {mode} = sim;
   const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
   const {session, spineSessions, prefix, spinePrefix, returnRoute, forwardRoute, replied, asMatch, complete} = checks;
-  const review = sim.challenge && challengeReview(sim.challenge, checks, caseId);
   const hidden = !!sim.challenge && !complete;
   const routeRound = mode === 'route-challenge';
   const blind = mode === 'peer-challenge' || routeRound;
   const [diagnosis, setDiagnosis] = useState('');
+  const review = sim.challenge && challengeReview(sim.challenge, checks, {caseId, starter, diagnosis});
   const forwardExercise = mode === 'forward-route' || routeRound;
   const peerExercise = mode === 'peer-challenge' || mode === 'missing-peer' || mode === 'missing-local-as';
   const ports = mode === 'disabled-uplink' && [target.a, target.b].map(end => ({
@@ -140,7 +140,7 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
   return <>
     <p id="simGoal" role="status" data-complete={complete}>{tr(goal(), {leaf, spine})}</p>
     {review && <p id="simReview" role="status">
-      {diagnosis && tr(diagnosis === sim.challenge?.fault ? 'simDiagnosisRight' : 'simDiagnosisWrong') + ' '}
+      {review.feedback && review.feedback + ' '}
       {review.cause}
     </p>}
     <div id={hidden ? 'simProbe' : 'simChecks'} className="row">
@@ -178,17 +178,11 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
       <label htmlFor="simDiagnosis">{tr('simDiagnosis')}</label>
       <select id="simDiagnosis" value={diagnosis} onChange={e => setDiagnosis(e.target.value)}>
         <option value="">{tr('simUndecided')}</option>
-        {routeRound ? <>
-          <option value="forward-route">{tr('simForwardExercise')}</option>
-          <option value="missing-route">{tr('simMissingReturn')}</option>
-        </> : <>
-          <option value="missing-peer">{tr('simMissingPeer')}</option>
-          <option value="missing-local-as">{tr('simMissingLocalAs')}</option>
-        </>}
+        {diagnosisOptions(mode).map(({value, label}) => <option key={value} value={value}>{label}</option>)}
       </select>
     </div>}
     {(!blind && (hidden || (!asMatch && !peerExercise))) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
-    {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
+    {review?.debrief && <ShareDebrief key={caseId} blind={blind} debrief={review.debrief} />}
     {repair && <details key={repair.node + repair.command}>
       <summary>{tr('simHint')}</summary>
       <p>{repair.text}</p>
@@ -218,13 +212,13 @@ function usePracticeCopy(){
   return {copy, status, manual};
 }
 
-function ShareDebrief({debrief}: {debrief(href: string): string}){
+function ShareDebrief({debrief, blind}: {debrief(href: string): string; blind: boolean}){
   const {copy, status, manual} = usePracticeCopy();
   return <div id="simDebrief">
     <div className="row">
       <button type="button" id="simCopyDebrief" disabled={status === 'copying'}
         onClick={() => copy(debrief(location.href))}>{tr('simCopyDebrief')}</button>
-      <span className="sub" role="status">{tr(status === 'copied' ? 'simDebriefCopied' : status === 'manual' ? 'simDebriefManual' : 'simDebriefHint')}</span>
+      <span className="sub" role="status">{tr(status === 'copied' ? 'simDebriefCopied' : status === 'manual' ? 'simDebriefManual' : blind ? 'simBlindLink' : 'simDebriefHint')}</span>
     </div>
     {status === 'manual' && <textarea id="simDebriefText" rows={7} readOnly value={manual} aria-label={tr('simCopyDebrief')}
       onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
@@ -479,7 +473,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
-            {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
+            {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId} starter={starter}
               hasDraft={name => !!inputs[name]?.draft.trim()}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}

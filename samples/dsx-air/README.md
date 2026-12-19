@@ -49,6 +49,12 @@ The blind rounds hide hints, reference files, session colors and the connectivit
 2. Optionally record your prediction under **Your diagnosis**. The lab withholds hints, reference configuration, session colors and the connectivity preview. Review `nv config diff` and run `nv config apply` on the edited switch.
 3. Restore the planned local AS numbers, all sessions on the target spine, both routes and a successful ping. The review explains the original evidence and compares it with your prediction. A wrong prediction does not block a successful repair.
 
+### Copy a blind debrief
+
+After you repair either blind challenge, choose **Copy debrief**. The summary includes your prediction and whether it was correct if you made one, the original fault, the evidence and the checks that passed. Both challenges verify BGP, both routes, both local AS numbers and a round-trip ping. Waiting for peer also checks every planned session on the target spine.
+
+The link draws a random round on the starter fabric each time you open it. To replay a specific fault, use a numbered case below. The summary omits terminal history and drafts. On a custom plane, it describes the evidence by switch role and leaves out device names, ports, addresses and AS numbers. If the browser blocks copying, click the text box to select the summary and copy it manually. Restarting, advancing or breaking a check hides the copy controls.
+
 ### Random fault challenge
 
 [Start a challenge](https://datahall.qfc.network/?lang=en&lab=challenge) to investigate a failed ping. On a custom Spectrum-X plane with leaf–spine links, select **Random fault challenge** in the lab. Each new challenge picks a link and one fault. The topology hides session colors and the lab withholds the reference file.
@@ -71,7 +77,7 @@ To isolate a forward path failure in [case 19](https://datahall.qfc.network/?lan
 
 To work on the same problem, open [case 18](https://datahall.qfc.network/?lang=en&lab=case-v1-18) or choose **Copy case link** in any of the 24 starter challenges. If the browser blocks copying, select the link shown below the button. The link contains only the language and case number. Even after a repair, it opens the original fault without your commands, edits, disconnected links or hall layout. Custom planes keep their challenges local.
 
-After you solve a starter challenge, choose **Copy debrief** to share the original cause, the BGP session and return route checks, the ping result, the local AS check and the case link. The lab generates the text in the current UI language when you click. It omits commands, terminal history and personal hall details. If copying is blocked, click the text box to select the full debrief. Use **Copy case link** alone to let someone solve the case without seeing the answer.
+After you solve a numbered starter challenge, choose **Copy debrief** to share the original cause, the BGP session and return route checks, the ping result, the local AS check and the case link. The lab generates the text in the current UI language when you click. It omits commands, terminal history and personal hall details. If copying is blocked, click the text box to select the full debrief. Use **Copy case link** alone to let someone solve the case without seeing the answer.
 
 ### Repair a missing neighbor
 
@@ -178,6 +184,10 @@ The first command after `cd` checks both committed files. The second compares a 
 
 两端本地 AS 号符合规划、目标脊交换机的全部会话建立、双向路由和 ping 恢复后，复盘会解释原始故障并核对你的判断。判断错误不影响修复通过。「重新开始」保留原题，「下一题」切换原因，两者都会清空改动和判断。重新打开链接会随机抽题。
 
+**复制盲测复盘**　修好上述任一盲测后，点击「复制复盘摘要」即可分享原始故障、诊断依据和验证结果。如果选过「你的判断」，摘要还会列出所选答案和对错。两种盲测都验证 BGP、双向路由、两端本地 AS 号和 ping 往返。Waiting for peer 还会检查目标脊交换机的全部计划会话。
+
+摘要里的链接每次都会在示例网络中随机抽题。要让对方复现同一故障，可使用下方的固定题号。摘要不含终端历史和草稿。自定义网络只按设备角色描述证据，省略设备名、端口、地址和 AS 号。若浏览器阻止复制，点击文本框即可全选，手动复制。重新开始、进入下一题或验证再次失败时，复制按钮和文本框都会隐藏。
+
 **[随机故障挑战](https://datahall.qfc.network/?lang=zh&lab=challenge)**　从一次 ping 失败开始。点击「查看 BGP 邻居」「查回程路由」和 ping，在对应设备上收集证据。留意终端提示符，在叶交换机上暂存修复，用 `nv config diff` 核对，再执行 `nv config apply`。两端本地 AS 号应保持不变。挑战中隐藏会话颜色和参考文件。修复后会显示原因与验证结果。「重新开始」重试本题，「下一题」换一种故障。重新打开随机挑战会重新抽题。
 
 卡住时点击「查看提示」，先看要在哪台交换机上查哪个端口、哪些字段。再点「如何解读输出」，根据当前网络状态理解检查结果。断开或恢复链路、应用配置后，记得重新运行检查，查看最新输出。打开提示不会执行命令。重新开始或切题时，两步提示都会收起。
@@ -194,7 +204,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 想和别人练同一道题，可以直接打开[第 18 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-18)，也可以在双柜 GB300 示例的 24 道挑战中点击「复制本题链接」。如果浏览器阻止复制，点击按钮下方的链接框即可全选，手动复制。链接只带语言和题号。即使已经修好，打开时仍从原始故障开始，不带命令、配置改动、断链状态或机房布局。自定义网络的挑战仅供本地练习。
 
-修好示例挑战后，点击「复制复盘摘要」，即可分享原始故障原因、BGP 会话、回程路由、ping 往返和本地 AS 号的验证结果，以及同题链接。点击时按当前界面语言生成，不含命令、终端记录或个人机房信息。若浏览器阻止复制，点击文本框即可全选，手动复制。想让对方独立排查时，只需点击「复制本题链接」。
+修好带题号的示例挑战后，点击「复制复盘摘要」，即可分享原始故障原因、BGP 会话、回程路由、ping 往返和本地 AS 号的验证结果，以及同题链接。点击时按当前界面语言生成，不含命令、终端记录或个人机房信息。若浏览器阻止复制，点击文本框即可全选，手动复制。想让对方独立排查时，只需点击「复制本题链接」。
 
 **终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习、换题或关闭窗口时，所有草稿都会清空。
 
