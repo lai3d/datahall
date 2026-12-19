@@ -182,3 +182,47 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
   expect(page.url()).toContain('@f:1_rail_sx');
   expect(errors).toEqual([]);
 });
+
+for (const {mode, lang, state, evidence, answer} of [
+  {mode: 'as-mismatch', lang: 'en', state: 'idle', evidence: 'Bad peer AS',
+    answer: 'nv set vrf default router bgp neighbor swp3 remote-as external'},
+  {mode: 'missing-route', lang: 'zh', state: 'established', evidence: /sent-prefixes +0/,
+    answer: 'nv set vrf default router bgp address-family ipv4-unicast redistribute connected'},
+]){
+  test(`practice lab opens ${mode}, inspects both switches and verifies the applied fix`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=${mode}`);
+    const sim = page.locator('#sim'), checks = page.locator('#simChecks button'), log = page.locator('#simOut');
+    const goal = page.locator('#simGoal'), input = page.locator('#simInput');
+    await expect(page.locator('#simMode')).toHaveValue(mode);
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await expect(checks.first()).toContainText(state);
+    await checks.first().click();
+    await expect(log).toContainText(evidence);
+    await checks.nth(2).click();
+    await expect(log).toContainText(mode === 'as-mismatch' ? 'Network is unreachable' : '100% packet loss');
+    await checks.nth(1).click();
+    await expect(sim).toHaveAttribute('data-node', 'spine01');
+    await expect(log).toContainText('nv show vrf default router rib ipv4 route 10.255.1.1/32');
+    await expect(log).toContainText(lang === 'zh' ? '没有路由' : 'no route');
+    await page.locator('#sim details summary').click();
+    await page.locator('#simFill').click();
+    await expect(sim).toHaveAttribute('data-node', 'leaf01');
+    await expect(input).toHaveValue(answer);
+    await expect(page.locator('#simDiscard')).toHaveCount(0);
+    await input.press('Enter');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+    await expect(goal).toHaveAttribute('data-complete', 'true');
+    await expect(page.locator('#simChecks button[data-ok=true]')).toHaveCount(3);
+    await checks.nth(1).click();
+    await expect(log).toContainText('ResolvedViaIntf');
+    await checks.nth(2).click();
+    await expect(log).toContainText('3 received');
+    await page.locator('#simRestart').click();
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await page.locator('#simClose').click();
+    await expect(sim).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe(`?lang=${lang}`);
+    expect(errors).toEqual([]);
+  });
+}

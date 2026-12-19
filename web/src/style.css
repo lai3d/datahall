@@ -409,6 +409,10 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 .sim-exercise p,.sim-exercise details{margin:6px 0 0}
 .sim-exercise summary{cursor:pointer;color:var(--net)}
 .sim-exercise code{display:block;margin-top:6px;overflow-wrap:anywhere}
+#simChecks{margin-top:8px}
+#simChecks button{font-variant-numeric:tabular-nums}
+#simChecks button[data-ok=true]{color:var(--ok)}
+#simChecks button[data-ok=false]{color:var(--bad)}
 #simGoal[data-complete=true]{color:var(--ok);font-weight:600}
 .sim-pending{font-size:13px;overflow-wrap:anywhere;max-height:120px;overflow:auto;flex:none}
 .sim-pending .row{margin-top:5px}

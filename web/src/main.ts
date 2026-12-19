@@ -4,6 +4,7 @@ import {sameFabric, type FabricOptions} from './fabric.ts';
 import {phasesIn, MAX_PHASE} from './growth.ts';
 import {cleanInputs} from './energy.ts';
 import {cleanOwnership} from './ownership.ts';
+import {starterMode} from './lab-config.ts';
 import {planRepair} from './repair.ts';
 import {generateLayout} from './goal.ts';
 import {SCENARIOS, isDone, scenarioContext, startLayout} from './scenarios.ts';
@@ -727,7 +728,7 @@ async function saveImage(){
 // Closing it drops the parameter: a reload should then show the hall
 const LAB_PARAM = 'lab';
 function closePractice(){
-  state.ui.practice = false;
+  state.ui.practice = null;
   const url = new URL(location.href);
   if (url.searchParams.has(LAB_PARAM)){
     url.searchParams.delete(LAB_PARAM);
@@ -735,7 +736,7 @@ function closePractice(){
   }
   notify();
 }
-state.ui.practice = new URLSearchParams(location.search).has(LAB_PARAM);
+state.ui.practice = starterMode(new URLSearchParams(location.search).get(LAB_PARAM));
 
 // ---------- language ----------
 // English by default; the choice is stored in localStorage. ?lang=zh selects directly (not written into the share link hash)
@@ -845,7 +846,7 @@ const actions: Actions = {
   generateGoal,
   openMethod: section => { state.ui.method = section; notify(); },
   closeMethod: () => { state.ui.method = null; notify(); },
-  openPractice: () => { state.ui.practice = true; notify(); },
+  openPractice: () => { state.ui.practice = 'ready'; notify(); },
   closePractice,
   setItemPhase,
   setFeedChoice,

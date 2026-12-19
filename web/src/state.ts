@@ -1,3 +1,4 @@
+import type {LabMode} from './lab-config.ts';
 import type {DrillStep} from './drill.ts';
 import type {Group} from 'three';
 import {toItem, toEntry} from './edit.ts';
@@ -42,7 +43,7 @@ export interface UiState {
   panelCollapsed: boolean; // narrow screens: the panel is folded down to its status bar
   goal: GoalSummary | null;  // result of the last goal-based layout, shown under the form until the next change
   method: string | null;    // section of the methodology dialog to show; null when closed
-  practice: boolean;        // the practice lab opened from the header or ?lab, on the starter plan; view state
+  practice: LabMode | null; // initial starter exercise from the header or ?lab, null when closed
   lastPlaced: string | null; // device type placed by the last tap, for the stage bar's feedback; cleared when the tool changes
   mode: PanelMode;          // which panel group is open; view state, remembered in localStorage
   pinned: PinnedDesign | null;  // the design the current hall is compared with
@@ -95,7 +96,7 @@ export const state: AppState = {
   energy: {price: DEFAULT_PRICE, load: DEFAULT_LOAD},
   ownership: {years: DEFAULT_YEARS, maint: DEFAULT_MAINT},
   fabric: {...DEFAULT_FABRIC},
-  ui: {scene: 'loading', preview: null, share: {text: null, warnings: []}, usd: {text: null, warnings: []}, exportReady: false, exporting: false, canUndo: false, canRedo: false, tutorialOffer: false, panelCollapsed: false, goal: null, method: null, practice: false, lastPlaced: null, mode: 'learn', pinned: null, designs: {text: null, warnings: []}, dark: false},
+  ui: {scene: 'loading', preview: null, share: {text: null, warnings: []}, usd: {text: null, warnings: []}, exportReady: false, exporting: false, canUndo: false, canRedo: false, tutorialOffer: false, panelCollapsed: false, goal: null, method: null, practice: null, lastPlaced: null, mode: 'learn', pinned: null, designs: {text: null, warnings: []}, dark: false},
 };
 
 // All deep copies: snapshots go into undo history and localStorage and must not follow later state changes

@@ -3,9 +3,9 @@
 // the command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {tr} from './i18n.ts';
-import {repairLink, type LabMode} from './lab-config.ts';
-import {LAB_DIR, type Lab, type LabNode} from './lab-export.ts';
-import {buildSim, complete, ping, prompt, run, solve, START, type NoteKey, type SimState} from './lab-sim.ts';
+import {REDISTRIBUTE, repairLink, type LabMode} from './lab-config.ts';
+import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
+import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
 const W = 66, H = 30, GAP = 10, ROW = {spine: 34, leaf: 144, host: 254} as const;
@@ -29,16 +29,54 @@ function noteText(key: NoteKey, arg: string): string{
   }
 }
 
-export function LabSim({lab, starter, onClose}: {lab: Lab; starter?: boolean; onClose(): void}){
+// The three checks run the same commands a learner can enter. The return route is on the spine.
+function RepairExercise({sim, net, target, inspect, fill}: {
+  sim: Sim; net: Net; target: LabLink; inspect(node: string, line: string): void; fill(node: string, line: string): void;
+}){
+  const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
+  const {session, prefix, returnRoute, replied, asMatch, complete} = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
+  const goal = complete ? 'simFixed' : !asMatch ? 'simChangedAs' : !session ? 'simFault'
+    : !session.up ? 'simIdle' : 'simNoPing';
+  const hint = !session ? 'simRepairHint' : session.reason === 'Bad peer AS' ? 'simAsHint'
+    : !sim.devices[leaf].redistributeConnected ? 'simRouteHint' : null;
+
+  const answer = hint === 'simRouteHint' ? `nv set ${REDISTRIBUTE}` : `nv set vrf default router bgp neighbor ${port} remote-as external`;
+  return <>
+    <p id="simGoal" role="status" data-complete={complete}>{tr(goal, {leaf, spine})}</p>
+    <div id="simChecks" className="row">
+      <button type="button" data-ok={!!session?.up} onClick={() => inspect(leaf, `nv show vrf default router bgp neighbor ${port}`)}>
+        BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}
+      </button>
+      <button type="button" data-ok={returnRoute} onClick={() => inspect(spine, `nv show vrf default router rib ipv4 route ${prefix}`)}>
+        {tr('simReturnRoute')} · {tr(returnRoute ? 'simPresent' : 'simMissing')}
+      </button>
+      <button type="button" data-ok={replied} onClick={() => inspect(leaf, `ping ${spine}`)}>
+        Ping · {tr(replied ? 'simPingOk' : 'simPingFail')}
+      </button>
+    </div>
+    <p className="sub">{tr('simInspect', {leaf, spine})}</p>
+    {!complete && asMatch && hint && <details key={hint}>
+      <summary>{tr('simHint')}</summary>
+      <p>{tr(hint, {leaf, port})}</p>
+      <code>{answer}</code>
+      <button type="button" className="link" id="simFill" onClick={() => fill(leaf, answer)}>{tr('simFill', {name: leaf})}</button>
+    </details>}
+  </>;
+}
+
+export function LabSim({lab, starter, initialMode = 'ready', onClose}: {
+  lab: Lab; starter?: boolean; initialMode?: LabMode; onClose(): void;
+}){
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null), out = useRef<HTMLPreElement>(null);
   const started = useRef(Date.now());
-  const [mode, setMode] = useState<LabMode>('ready');
-  const [sim, setSim] = useState(() => buildSim(lab));
-  const {devices} = sim;
   const target = repairLink(lab);
+  const [mode, setMode] = useState<LabMode>(target || initialMode === 'empty' ? initialMode : 'ready');
+  const [sim, setSim] = useState(() => buildSim(lab, mode));
+  const {devices} = sim;
+  const exercise = mode !== 'empty' && mode !== 'ready' && target;
   const [state, setState] = useState<SimState>(START);
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
-  const [node, setNode] = useState(() => lab.nodes.find(n => n.role === 'leaf')!.name);
+  const [node, setNode] = useState(() => target?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
   const [logs, setLogs] = useState<Record<string, Line[]>>({});
   const [history, setHistory] = useState<Record<string, string[]>>({});
   const [draft, setDraft] = useState('');
@@ -63,15 +101,15 @@ export function LabSim({lab, starter, onClose}: {lab: Lab; starter?: boolean; on
     setLogs({}); setHistory({}); setDraft(''); setRecall(-1);
     input.current?.focus();
   }
-  const exec = (line: string) => {
-    const r = run(sim, net, node, line, now());
+  const exec = (line: string, deviceName = node) => {
+    const r = run(sim, net, deviceName, line, now());
     if (r.next) setSim(r.next);
-    const lines: Line[] = [{text: `${prompt(device)} ${line}`, kind: 'cmd'},
+    const lines: Line[] = [{text: `${prompt(devices[deviceName])} ${line}`, kind: 'cmd'},
       ...(r.note && r.note.key === 'help' ? [{text: noteText('help', ''), kind: 'note' as const}] : []),
       ...r.out.map(text => ({text, kind: 'out' as const})),
       ...(r.note && r.note.key !== 'help' && noteText(r.note.key, r.note.arg) ? [{text: noteText(r.note.key, r.note.arg), kind: 'note' as const}] : [])];
-    setLogs(l => ({...l, [node]: r.clear ? [] : [...(l[node] ?? []), ...lines].slice(-600)}));
-    if (line.trim()) setHistory(h => ({...h, [node]: [...(h[node] ?? []), line.trim()].slice(-50)}));
+    setLogs(l => ({...l, [deviceName]: r.clear ? [] : [...(l[deviceName] ?? []), ...lines].slice(-600)}));
+    if (line.trim()) setHistory(h => ({...h, [deviceName]: [...(h[deviceName] ?? []), line.trim()].slice(-50)}));
     setDraft(''); setRecall(-1);
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -103,14 +141,10 @@ export function LabSim({lab, starter, onClose}: {lab: Lab; starter?: boolean; on
     ? ['ip route', ...(other('host') ? [`ping ${other('host')!.name}`, `traceroute ${other('host')!.name}`] : []), 'cat /etc/netplan/60-datahall.yaml']
     : ['nv show interface', 'nv show vrf default router bgp neighbor', 'nv show vrf default router rib ipv4 route', 'nv config show -o commands',
       `cat ${LAB_DIR}/fabric.txt`, ...(mode === 'empty' ? [`nv config patch ${LAB_DIR}/fabric.txt`] : []),
-      ...(mode === 'repair' && target && target.a.node === node ? [`ping ${target.b.node}`] : []),
+      ...(exercise && target.a.node === node ? [`ping ${target.b.node}`] : []),
       ...(other('leaf') ? [`ping ${other('leaf')!.name}`] : [])];
 
   const up = Object.values(net.sessions).flat().filter(s => s.up).length;
-  const peerIp = target && devices[target.b.node].addresses.lo?.[0]?.split('/')[0];
-  const session = target && net.sessions[target.a.node].find(s => s.iface === target.a.iface);
-  const goal = !session ? 'simFault' : !session.up ? 'simIdle'
-    : mode === 'repair' && target && peerIp && ping(sim, net, target.a.node, peerIp).replied ? 'simFixed' : 'simNoPing';
   const pending = Object.keys(sim.pending);
 
   return (
@@ -127,21 +161,19 @@ export function LabSim({lab, starter, onClose}: {lab: Lab; starter?: boolean; on
               <label htmlFor="simMode">{tr('simMode')}</label>
               <select id="simMode" value={mode} onChange={e => restart(e.target.value as LabMode)}>
                 <option value="ready">{tr('simReady')}</option>
-                {target && <option value="repair">{tr('simRepair')}</option>}
+                {target && <>
+                  <option value="repair">{tr('simRepair')}</option>
+                  <option value="as-mismatch">{tr('simAsMismatch')}</option>
+                  <option value="missing-route">{tr('simMissingRoute')}</option>
+                </>}
                 <option value="empty">{tr('simEmpty')}</option>
               </select>
               <button type="button" id="simRestart" onClick={() => restart(mode)}>{tr('simRestart')}</button>
             </div>
             <p className="sub">{tr('simResetHint')}</p>
-            {mode === 'repair' && target && <>
-              <p id="simGoal" role="status" data-complete={goal === 'simFixed'}>{tr(goal,
-                {leaf: target.a.node, spine: target.b.node})}</p>
-              {!session && <details>
-                <summary>{tr('simHint')}</summary>
-                <p>{tr('simRepairHint', {leaf: target.a.node, port: target.a.iface})}</p>
-                <code>nv set vrf default router bgp neighbor {target.a.iface} remote-as external</code>
-              </details>}
-            </>}
+            {exercise && <RepairExercise key={mode} sim={sim} net={net} target={exercise}
+              inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
+              fill={(name, cmd) => { pick(name); setDraft(cmd); }} />}
             {mode === 'empty' && <p id="simGoal" role="status">{tr('simBuildHint',
               {up: up / 2, total: lab.links.filter(l => l.kind === 'trunk').length})}</p>}
           </div>
