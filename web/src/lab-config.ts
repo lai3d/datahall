@@ -7,8 +7,15 @@ import type {SimDevice} from './lab-sim.ts';
 
 const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
 type Fault = typeof FAULTS[number];
-export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | 'disabled-uplink' | 'missing-peer' | 'missing-local-as' | Fault | 'challenge';
-export interface Challenge {fault: Fault; target: LabLink}
+export type PeerFault = 'missing-peer' | 'missing-local-as';
+type ChallengeMode = 'challenge' | 'peer-challenge';
+export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | 'disabled-uplink' | PeerFault | Fault | ChallengeMode;
+export interface Challenge {fault: Fault | PeerFault; target: LabLink}
+export type LabSetup = Exclude<LabMode, ChallengeMode> | Challenge;
+
+export function challengeMode({fault}: Challenge): ChallengeMode{
+  return fault === 'missing-peer' || fault === 'missing-local-as' ? 'peer-challenge' : 'challenge';
+}
 
 // Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
 export function drawChallenge(lab: Lab, previous?: Challenge, random = Math.random): Challenge | undefined{
@@ -16,6 +23,18 @@ export function drawChallenge(lab: Lab, previous?: Challenge, random = Math.rand
   if (!links.length) return undefined;
   const faults = FAULTS.filter(f => f !== previous?.fault);
   return {fault: faults[Math.floor(random() * faults.length)], target: links[Math.floor(random() * links.length)]};
+}
+
+// Keep the same uplink for both causes so the target cannot give away the answer.
+export function roundSetup(lab: Lab, mode: LabMode, previous?: Challenge, redraw = false, random = Math.random): LabSetup{
+  if (mode !== 'challenge' && mode !== 'peer-challenge') return mode;
+  const current = previous && challengeMode(previous) === mode ? previous : undefined;
+  if (current && !redraw) return current;
+  if (mode === 'challenge') return drawChallenge(lab, current, random) ?? 'ready';
+  const target = repairLink(lab);
+  if (!target) return 'ready';
+  const missingPeer = current ? current.fault === 'missing-local-as' : random() < 0.5;
+  return {target, fault: missingPeer ? 'missing-peer' : 'missing-local-as'};
 }
 
 // Public v1 case numbers belong to the two-rack GB300 starter. Keep these assignments stable
@@ -58,7 +77,7 @@ export type StarterRequest = LabMode | {caseParam: string};
 export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
-  return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
+  return param === 'challenge' || param === 'peer-challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
     || param === 'forward-route' || param === 'disabled-uplink' || param === 'missing-peer' || param === 'missing-local-as'
     || param === 'empty' || param === 'roce' || param === 'evpn' ? param : 'ready';
 }
@@ -69,7 +88,7 @@ export function repairLink(lab: Lab){
 
 const peer = 'vrf default router bgp neighbor ';
 export const REDISTRIBUTE = 'vrf default router bgp address-family ipv4-unicast redistribute connected';
-export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, 'challenge'>, target: LabLink | undefined, variant = 0): string[]{
+export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, ChallengeMode>, target: LabLink | undefined, variant = 0): string[]{
   const reference = lab.commands[node] ?? [];
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;

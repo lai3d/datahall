@@ -16,6 +16,11 @@ export function stagedChanges({names, devices, pending}: Pick<Sim, 'names' | 'de
 export function challengeReview({fault, target}: Challenge, checks: ReturnType<typeof checkRepair>, caseId?: string){
   if (!checks.complete) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
+  if (fault === 'missing-peer' || fault === 'missing-local-as') return {
+    cause: tr(fault === 'missing-peer' ? 'simReviewMissingPeer' : 'simReviewMissingAs',
+      {leaf, spine, port: target.b.iface, spineAs: checks.spineAs}),
+    debrief: undefined,
+  };
   const cause = tr(fault === 'repair' ? 'simReviewNeighbor' : fault === 'as-mismatch' ? 'simReviewAs' : 'simReviewRoute',
     {leaf, spine, port});
   const debrief = caseId ? (href: string) => [
@@ -62,7 +67,7 @@ function neighborRepair({node, iface}: LabEnd, missing: boolean){
 export function guidedRepair(sim: Sim, target: LabLink, checks: ReturnType<typeof checkRepair>): GuidedRepair | undefined{
   const {session, complete, asMatch, spinePrefix} = checks;
   const {mode} = sim;
-  if (mode === 'challenge' || complete) return;
+  if (sim.challenge || complete) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   if (mode === 'missing-local-as' && sim.devices[spine].asn !== checks.spineAs) return {
     node: spine, command: `nv set router bgp autonomous-system ${checks.spineAs}`,
