@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
-import {drawChallenge, repairLink, REDISTRIBUTE, roceFaults, roundSetup, starterCaseId, starterMode, type Challenge} from '../src/lab-config.ts';
+import {drawChallenge, repairLink, REDISTRIBUTE, roceFaults, ROCE_ROUNDS, roundSetup, starterCaseId, starterMode, type Challenge} from '../src/lab-config.ts';
 import {challengeReview, guidedRepair} from '../src/lab-review.ts';
 import {buildSim, checkRepair, checkRoce, complete, HELP, ping, previewSwitch, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
@@ -181,8 +181,8 @@ describe('switch configuration practice', () => {
   const neighbor = 'vrf default router bgp neighbor swp3';
   const restore = `nv set ${neighbor} remote-as external`;
   const patch = 'nv config patch /home/cumulus/datahall/fabric.txt';
-  const session = (mode: Parameters<typeof buildSim>[1] = 'ready', design = L) => {
-    let current = buildSim(design, mode);
+  const session = (mode: Parameters<typeof buildSim>[1] = 'ready', design = L, variant = 0) => {
+    let current = buildSim(design, mode, variant);
     return {
       get sim(){ return current; },
       get net(){ return solve(current, START); },
@@ -594,7 +594,7 @@ describe('switch configuration practice', () => {
 
   it('starts the RoCE exercise with one lossy spine and one uplink outside adaptive routing, and completes when both match the plan', () => {
     const s = session('roce');
-    expect(roceFaults(L)).toEqual({lossy: 'spine02', port: {node: 'leaf02', iface: 'swp3'}});
+    expect(roceFaults(L)).toEqual([{node: 'spine02', kind: 'lossy'}, {node: 'leaf02', kind: 'port', iface: 'swp3'}]);
     expect(checkRoce(s.sim)).toMatchObject({lossless: 5, routed: 15, complete: false});
     expect(Object.values(s.net.sessions).flat().filter(x => x.up)).toHaveLength(16);
     expect(s.send('nv show qos roce', 'spine02').out.join('\n')).toMatch(/mode +lossy +lossy/);
@@ -614,6 +614,32 @@ describe('switch configuration practice', () => {
     expect(checkRoce(s.sim)).toMatchObject({lossless: 5, complete: false});
     expect(complete(s.sim, s.net, 'leaf01', 'nv set q').line).toBe('nv set qos ');
     expect(starterMode('roce')).toBe('roce');
+  });
+
+  it('offers five RoCE cases, each with two settings off the plan on two switches, fixed by that switch\'s plan', () => {
+    expect(ROCE_ROUNDS).toBe(5);
+    const seen = new Set<string>();
+    for (let v = 0; v < ROCE_ROUNDS; v++){
+      const s = session('roce', L, v), faults = roceFaults(L, v);
+      expect(faults, String(v)).toHaveLength(2);
+      expect(new Set(faults.map(f => f.node)).size).toBe(2);
+      seen.add(JSON.stringify(faults));
+      expect(checkRoce(s.sim)).toMatchObject({complete: false, round: v + 1, rounds: 5});
+      expect(Object.values(s.net.sessions).flat().filter(x => x.up)).toHaveLength(16);
+      for (const n of ['leaf01', 'leaf02', 'leaf03', 'leaf04', 'spine01', 'spine02']){
+        s.send('nv config patch /home/cumulus/datahall/roce-practice.txt', n);
+        const diff = s.send('nv config diff', n).out;
+        expect(diff.length > 0, `${v} ${n}`).toBe(faults.some(f => f.node === n));
+      }
+      for (const f of faults) s.send('nv config apply', f.node);
+      expect(checkRoce(s.sim), String(v)).toMatchObject({lossless: 6, routed: 16, complete: true});
+    }
+    expect(seen.size).toBe(5);
+    expect(roceFaults(L, 5)).toEqual(roceFaults(L, 0));
+    // Switch-wide adaptive routing off takes every port of that switch out, RoCE off takes the switch out
+    expect(checkRoce(session('roce', L, 2).sim)).toMatchObject({lossless: 5, routed: 12});
+    expect(session('roce', L, 1).send('nv show qos roce', 'leaf01').out.at(-1)).toMatch(/^state +disabled$/);
+    expect(session('roce', L, 4).send('nv show router adaptive-routing', 'leaf02').out.join('\n')).toMatch(/state +disabled +disabled/);
   });
 
   it('keeps the cable up but rejects the wrong remote AS until the leaf edit is applied', () => {

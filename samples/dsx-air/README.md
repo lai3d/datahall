@@ -156,7 +156,7 @@ nv config diff
 nv config apply
 ```
 
-Each command belongs on the switch where you found the difference. The exercise completes when all six switches run lossless RoCE and all sixteen planned uplinks use adaptive routing. In **Configured fabric**, RoCE starts off, and `nv config patch /home/cumulus/datahall/roce-practice.txt` stages the whole file. The lab checks settings only and sends no RoCE traffic.
+Each command belongs on the switch where you found the difference. The exercise completes when all six switches run lossless RoCE and all sixteen planned uplinks use adaptive routing. **Next case** hides two other settings: RoCE may be off altogether, or adaptive routing off switch-wide, which `nv show router adaptive-routing` shows. In **Configured fabric**, RoCE starts off, and `nv config patch /home/cumulus/datahall/roce-practice.txt` stages the whole file. The lab checks settings only and sends no RoCE traffic.
 
 ## Export files
 
@@ -278,7 +278,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 **EVPN 与 VXLAN**　打开 [EVPN 练习](https://datahall.qfc.network/?lang=zh&lab=evpn)。两台主机分别通过 `leaf01` 和 `leaf02` 接入 VLAN 10，共用 172.16.10.0/24。在 `r04c01n1` 上 `ping 172.16.10.12` 不通。在两台叶交换机上对比 `nv show evpn vni` 和 `nv show bridge domain br_default vlan-vni-map`，规划见 `cat /home/cumulus/datahall/evpn-practice.txt`。在 VNI 与规划不符的那台上执行 `nv set bridge domain br_default vlan 10 vni 10` 和 `nv config apply`，再用 `nv show evpn vni 10` 确认远端 VTEP 并重新 ping。「下一题」会换一处故障：到脊交换机的 EVPN 地址族、接入 VLAN、隧道源地址或 EVPN 开关。这时先用 `nv show vrf default router bgp address-family l2vpn-evpn route` 看对方的路由有没有收到，再把 `nv config show` 和规划对比。这层叠加网络只用于练习，GPU 后端网络本身是纯三层，`evpn-practice.txt` 不在导出文件里。
 
-**RoCE 与自适应路由**　打开 [RoCE 练习](https://datahall.qfc.network/?lang=zh&lab=roce)。除两处设置外，每台交换机都已应用 `roce-practice.txt`。逐台运行 `nv show qos roce` 比较 mode，再在叶交换机上对照 `nv config show -o commands` 和 `cat /home/cumulus/datahall/roce-practice.txt`。在发现差异的交换机上用 `nv set` 修正并执行 `nv config apply`。六台交换机全部为无损模式、十六个规划上联端口全部启用自适应路由时完成。练习只检查配置，不发送 RoCE 流量。
+**RoCE 与自适应路由**　打开 [RoCE 练习](https://datahall.qfc.network/?lang=zh&lab=roce)。除两处设置外，每台交换机都已应用 `roce-practice.txt`。逐台运行 `nv show qos roce` 比较 mode，再在叶交换机上对照 `nv config show -o commands` 和 `cat /home/cumulus/datahall/roce-practice.txt`。在发现差异的交换机上用 `nv set` 修正并执行 `nv config apply`。六台交换机全部为无损模式、十六个规划上联端口全部启用自适应路由时完成。「下一题」会换两处设置：可能整台没开 RoCE，或整机关闭了自适应路由，用 `nv show router adaptive-routing` 可以看到。练习只检查配置，不发送 RoCE 流量。
 
 **从空白开始**　逐台选择交换机，输入该机的参考命令，或用 `nv config patch /home/cumulus/datahall/fabric.txt` 暂存整份参考配置。每台都要执行 `nv config apply`。两柜示例应建立 8 条 BGP 会话。切换练习或重新开始会清空本次改动；关闭窗口会保留，直到刷新页面。
 

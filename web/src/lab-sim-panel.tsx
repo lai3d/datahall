@@ -415,7 +415,8 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     return {at, width};
   }, [lab]);
 
-  function restart(next: PracticeMode, action: 'reset' | 'next' | 'retry' = 'reset', v = variant){
+  // Restart keeps the case of a multi-case exercise; another exercise starts at its first case
+  function restart(next: PracticeMode, action: 'reset' | 'next' | 'retry' = 'reset', v = next === mode ? variant : 0){
     let session: MixedSession | undefined;
     if (next === 'mixed' && first){
       if (action === 'retry'){
@@ -541,7 +542,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {mode === 'evpn' && <EvpnExercise key={round} sim={sim} net={net} next={() => restart('evpn', 'reset', variant + 1)}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
-            {mode === 'roce' && <RoceExercise key={round} sim={sim} inspect={cmd => {
+            {mode === 'roce' && <RoceExercise key={round} sim={sim} next={() => restart('roce', 'reset', variant + 1)} inspect={cmd => {
               // These are switch commands: from a host terminal, run them on the first leaf
               const name = device.role === 'host' ? lab.nodes.find(n => n.role === 'leaf')!.name : node;
               pick(name); exec(cmd, name);

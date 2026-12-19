@@ -1973,7 +1973,7 @@ test('RoCE exercise: finding the lossy spine and the uplink outside adaptive rou
   await openApp(page, '/?lang=en&lab=roce');
   const sim = page.locator('#sim'), input = page.locator('#simInput'), goal = page.locator('#simGoal');
   await expect(sim).toHaveAttribute('data-mode', 'roce');
-  await expect(goal).toContainText('5/6 switches run lossless RoCE and 15/16 planned uplinks');
+  await expect(goal).toContainText('Case 1 of 5. 5/6 switches run lossless RoCE and 15/16 planned uplinks');
   await expect(goal).toHaveAttribute('data-complete', 'false');
   const send = async (node: string, cmd: string) => {
     await page.locator(`[data-sim-node="${node}"]`).click();
@@ -1992,6 +1992,22 @@ test('RoCE exercise: finding the lossy spine and the uplink outside adaptive rou
   expect(new URL(page.url()).searchParams.get('lab')).toBe('roce');
   // The exercise leaves the BGP fabric alone
   await expect(sim).toHaveAttribute('data-sessions', '16');
+  // Case 3 turns off adaptive routing switch-wide on spine01, which takes all four of its uplinks out
+  await page.locator('#simRoceNext').click();
+  await page.locator('#simRoceNext').click();
+  await expect(goal).toContainText('Case 3 of 5');
+  await expect(goal).toContainText('5/6 switches run lossless RoCE and 12/16 planned uplinks');
+  await send('spine01', 'nv show router adaptive-routing');
+  await expect(page.locator('#simOut')).toContainText(/state +disabled +disabled/);
+  await send('spine01', 'nv set router adaptive-routing state enabled');
+  await send('spine01', 'nv config apply');
+  await send('leaf03', 'nv set qos roce mode lossless');
+  await send('leaf03', 'nv config apply');
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  await expect(goal).toContainText('Case 3 of 5 done');
+  // Another exercise starts at its first case
+  await page.locator('#simMode').selectOption('evpn');
+  await expect(goal).toContainText('Case 1 of 5');
 });
 
 test('EVPN exercise: the overlay ping fails until both leaves map the VLAN to the same VNI', async ({page}) => {
