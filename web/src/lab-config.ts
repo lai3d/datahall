@@ -76,11 +76,15 @@ export function readStarterCase(lab: Lab, param: string): Challenge | undefined{
 }
 
 export function starterCaseUrl(href: string, lang: Lang, id: string): string{
+  return starterLabUrl(href, lang, caseParam(id));
+}
+
+export function starterLabUrl(href: string, lang: Lang, param: string): string{
   const url = new URL(href);
   url.username = url.password = '';
   url.hash = url.search = '';
   url.searchParams.set('lang', lang);
-  url.searchParams.set('lab', caseParam(id));
+  url.searchParams.set('lab', param);
   return url.href;
 }
 

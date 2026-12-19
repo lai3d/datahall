@@ -1,7 +1,7 @@
 import {afterEach, expect, it} from 'vitest';
 import {CAT, CABLES} from '../src/catalog.ts';
 import {DEFAULT_LANG, setLang} from '../src/i18n.ts';
-import {caseParam, readStarterCase, REDISTRIBUTE} from '../src/lab-config.ts';
+import {caseParam, readStarterCase, REDISTRIBUTE, repairLink, type Challenge} from '../src/lab-config.ts';
 import {starterLab} from '../src/lab-export.ts';
 import {challengeHints, challengeReview, stagedChanges} from '../src/lab-review.ts';
 import {buildSim, checkRepair, previewSwitch, run, solve, START} from '../src/lab-sim.ts';
@@ -20,9 +20,9 @@ it.each(['en', 'zh'])('only offers a debrief for verified starter repairs in %s'
     let sim = buildSim(lab, challenge);
     const check = () => checkRepair(sim, solve(sim, START), target);
     const send = (line: string) => { sim = run(sim, solve(sim, START), node, line, 700).next!; };
-    expect(challengeReview(challenge, check(), id)).toBeUndefined();
+    expect(challengeReview(challenge, check(), {caseId: id})).toBeUndefined();
     send(fault === 'missing-route' ? 'nv set ' + REDISTRIBUTE : `nv set vrf default router bgp neighbor ${iface} remote-as external`);
-    expect(challengeReview(challenge, check(), id)).toBeUndefined();
+    expect(challengeReview(challenge, check(), {caseId: id})).toBeUndefined();
     const path = previewSwitch(sim, solve(sim, START), START, node, target).connectivity!;
     expect(path.asMismatches).toEqual([]);
     expect(check()).toMatchObject(path.current);
@@ -31,7 +31,7 @@ it.each(['en', 'zh'])('only offers a debrief for verified starter repairs in %s'
     const checks = check();
     expect(checks).toMatchObject(path.projected);
     expect(challengeHints(target, checks)).toBeUndefined();
-    const review = challengeReview(challenge, checks, id)!;
+    const review = challengeReview(challenge, checks, {caseId: id})!;
     const summary = review.debrief!('https://example.test/?campaign=private&lab=challenge#layout=personal');
     const [title, cause, verification, link] = summary.split('\n');
     expect(title).toBe('DataHall · GB300 · ' + (zh ? `第 ${id} 题` : `Case ${id}`));
@@ -46,6 +46,62 @@ it.each(['en', 'zh'])('only offers a debrief for verified starter repairs in %s'
     expect(summary).not.toMatch(/private|layout|nv set|nv config|cumulus@/);
     // A custom fabric can have the same device names, but it never supplies a case ID.
     expect(challengeReview(challenge, checks)).toEqual({cause, debrief: undefined});
+  }
+});
+
+it.each(['en', 'zh'])('copies only verified blind diagnoses, evidence and clean random links in %s', lang => {
+  setLang(lang);
+  const zh = lang === 'zh';
+  const target = repairLink(lab)!;
+  const rounds: Challenge[] = [
+    {mode: 'route-challenge', fault: 'forward-route', target},
+    {mode: 'route-challenge', fault: 'missing-route', target},
+    {mode: 'peer-challenge', fault: 'missing-peer', target},
+    {mode: 'peer-challenge', fault: 'missing-local-as', target},
+  ];
+  const href = 'https://private:secret@example.test/editor/?campaign=private&lab=case-v1-02#layout=private';
+  const labels = zh ? ['去程路由缺失', '回程路由缺失', '脊交换机缺少邻居', '脊交换机缺少本地 AS 号']
+    : ['Missing forward route', 'Missing return route', 'Missing neighbor on the spine', 'Missing local AS on the spine'];
+  for (const [i, round] of rounds.entries()){
+    let sim = buildSim(lab, round);
+    const checks = () => checkRepair(sim, solve(sim, START), target);
+    const node = round.fault === 'missing-route' ? target.a.node : target.b.node;
+    const send = (line: string) => { sim = run(sim, solve(sim, START), node, line, 700).next!; };
+    const review = (diagnosis?: string, starter = true) => challengeReview(round, checks(), {starter, diagnosis});
+    expect(review(round.fault)).toBeUndefined();
+    send(round.fault === 'missing-peer' ? `nv set vrf default router bgp neighbor ${target.b.iface} remote-as external`
+      : round.fault === 'missing-local-as' ? `nv set router bgp autonomous-system ${checks().spineAs}` : 'nv set ' + REDISTRIBUTE);
+    expect(review(round.fault)).toBeUndefined();
+    send('nv config apply');
+    const link = `https://example.test/editor/?lang=${lang}&lab=${round.mode}`;
+    const original = review()!;
+    const without = original.debrief!(href).split('\n');
+    expect(without).toHaveLength(6);
+    expect(without[1]).toBe((zh ? '原始故障' : 'Original fault') + ' · ' + labels[i]);
+    expect(without[2]).toBe(original.cause);
+    expect(without[3]).toMatch(zh ? /BGP.*双向路由.*本地 AS.*ping 往返成功/ : /BGP.*Both routes.*local AS.*ping passed/);
+    if (round.mode === 'peer-challenge') expect(without[3]).toContain(zh ? '全部计划' : 'All planned');
+    expect(without[4]).toContain(zh ? '随机抽题' : 'random round');
+    expect(without[5]).toBe(link);
+    expect(without.join(' ')).not.toMatch(/private|secret|case-v1|campaign|layout|nv config|nv set|cumulus@/);
+    const other = rounds.findIndex(r => r.mode === round.mode && r.fault !== round.fault);
+    for (const guess of [i, other]){
+      const result = review(rounds[guess].fault)!;
+      const lines = result.debrief!(href).split('\n');
+      expect(lines[1]).toContain(labels[guess]);
+      expect(lines[1]).toContain(guess === i ? (zh ? '判断正确' : 'matched the fault') : (zh ? '判断与原始故障不符' : 'differed from'));
+      expect(lines[1]).toContain(result.feedback);
+      expect(lines.filter((_, n) => n !== 1)).toEqual(without);
+    }
+    expect(review('private draft')!.debrief!(href).split('\n')).toEqual(without);
+    // Same switches on a custom plane must never expose names, ports, addresses or AS numbers.
+    const custom = review(round.fault, false)!.debrief!(href);
+    expect(custom).not.toMatch(/leaf01|spine01|swp|10\.255|65\d{3}|private|secret|layout|GB300/);
+    expect(custom).toContain(['Network is unreachable', '100% packet loss', 'Waiting for peer', 'No local AS'][i]);
+    expect(custom.split('\n').at(-1)).toBe(link);
+    send('nv unset router bgp autonomous-system');
+    send('nv config apply');
+    expect(review(round.fault)).toBeUndefined();
   }
 });
 

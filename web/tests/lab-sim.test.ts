@@ -406,7 +406,7 @@ describe('switch configuration practice', () => {
     s.send('nv config apply', owner);
     expect(check()).toMatchObject({forwardRoute: true, returnRoute: true, replied: true, complete: true});
     const review = challengeReview(round, check())!;
-    expect(review.debrief).toBeUndefined();
+    expect(review.debrief!('https://example.test/')).toContain('lab=route-challenge');
     for (const value of [leaf, spine, check().prefix, check().spinePrefix, evidence]) expect(review.cause).toContain(value);
     s.send('nv unset ' + REDISTRIBUTE, owner);
     s.send('nv config apply', owner);
@@ -451,7 +451,7 @@ describe('switch configuration practice', () => {
     s.send('nv config apply', 'spine01');
     expect(status()).toMatchObject({complete: true, replied: true, spineSessions: {up: 4, total: 4}});
     expect(review()?.cause).toContain(fault === 'missing-peer' ? 'no BGP neighbor' : 'No local AS');
-    expect(review()?.debrief).toBeUndefined();
+    expect(review()?.debrief!('https://example.test/')).toContain('lab=peer-challenge');
     const partial = status(cut(['leaf04', 'spine01']));
     expect(partial).toMatchObject({complete: false, replied: true});
     expect(challengeReview(round, partial)).toBeUndefined();

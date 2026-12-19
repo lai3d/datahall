@@ -1,5 +1,5 @@
 import {getLang, tr} from './i18n.ts';
-import {configDiff, REDISTRIBUTE, starterCaseUrl, type Challenge} from './lab-config.ts';
+import {configDiff, REDISTRIBUTE, starterCaseUrl, starterLabUrl, type Challenge} from './lab-config.ts';
 import type {LabEnd, LabLink} from './lab-export.ts';
 import {adminUp, type checkRepair, type Sim} from './lab-sim.ts';
 
@@ -11,21 +11,47 @@ export function stagedChanges({names, devices, pending}: Pick<Sim, 'names' | 'de
   }));
 }
 
-// Keep the on-screen explanation and the copied debrief tied to the same verified repair.
-// Only the starter supplies a public case number. Build the text on demand from these fields alone.
-export function challengeReview({mode, fault, target}: Challenge, checks: ReturnType<typeof checkRepair>, caseId?: string){
+// Only these localized choices can enter a blind debrief. Never copy raw input or terminal output.
+export function diagnosisOptions(mode: 'route-challenge' | 'peer-challenge'){
+  return mode === 'route-challenge' ? [
+    {value: 'forward-route', label: tr('simForwardExercise'), evidence: tr('simBlindForward')},
+    {value: 'missing-route', label: tr('simMissingReturn'), evidence: tr('simBlindReturn')},
+  ] : [
+    {value: 'missing-peer', label: tr('simMissingPeer'), evidence: tr('simBlindPeer')},
+    {value: 'missing-local-as', label: tr('simMissingLocalAs'), evidence: tr('simBlindAs')},
+  ];
+}
+
+interface ReviewOptions {caseId?: string; starter?: boolean; diagnosis?: string}
+
+// A numbered case links to the exact fault. Blind rounds always link to a fresh draw.
+export function challengeReview({mode, fault, target}: Challenge, checks: ReturnType<typeof checkRepair>,
+  {caseId, starter, diagnosis}: ReviewOptions = {}){
   if (!checks.complete) return;
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
-  if (mode === 'route-challenge') return {
-    cause: tr(fault === 'forward-route' ? 'simReviewForward' : 'simReviewReturn',
-      {leaf, spine, prefix: checks.prefix, spinePrefix: checks.spinePrefix}),
-    debrief: undefined,
-  };
-  if (mode === 'peer-challenge') return {
-    cause: tr(fault === 'missing-peer' ? 'simReviewMissingPeer' : 'simReviewMissingAs',
-      {leaf, spine, port: target.b.iface, spineAs: checks.spineAs}),
-    debrief: undefined,
-  };
+  if (mode === 'route-challenge' || mode === 'peer-challenge'){
+    const route = mode === 'route-challenge';
+    const cause = route
+      ? tr(fault === 'forward-route' ? 'simReviewForward' : 'simReviewReturn',
+          {leaf, spine, prefix: checks.prefix, spinePrefix: checks.spinePrefix})
+      : tr(fault === 'missing-peer' ? 'simReviewMissingPeer' : 'simReviewMissingAs',
+          {leaf, spine, port: target.b.iface, spineAs: checks.spineAs});
+    const choices = diagnosisOptions(mode);
+    const original = choices.find(c => c.value === fault)!;
+    const prediction = choices.find(c => c.value === diagnosis);
+    const feedback = prediction && tr(prediction.value === fault ? 'simDiagnosisRight' : 'simDiagnosisWrong');
+    // Custom designs share only role-level evidence, without names, addresses, ports or fabric size.
+    const debrief = (href: string) => [
+      'DataHall · ' + tr(route ? 'simRouteChallenge' : 'simPeerChallenge'),
+      ...(prediction ? [[tr('simDiagnosis'), prediction.label, feedback].join(' · ')] : []),
+      `${tr('simOriginalFault')} · ${original.label}`,
+      starter ? cause : original.evidence,
+      tr(route ? 'simBlindRouteChecks' : 'simBlindPeerChecks'),
+      tr('simBlindLink'),
+      starterLabUrl(href, getLang(), mode),
+    ].join('\n');
+    return {cause, feedback, debrief};
+  }
   const cause = tr(fault === 'repair' ? 'simReviewNeighbor' : fault === 'as-mismatch' ? 'simReviewAs' : 'simReviewRoute',
     {leaf, spine, port});
   const debrief = caseId ? (href: string) => [
