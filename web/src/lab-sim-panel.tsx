@@ -8,6 +8,7 @@ import {mixedProgress, recordPrediction, startMixed, type MixedSession, type Pre
 import {mixedDebrief} from './lab-mixed-review.ts';
 import {MixedDiagnosis, MixedResults} from './lab-mixed-panel.tsx';
 import {firstNetwork, observeFirstWalk, syncFirstWalk, type FirstWalk} from './lab-first-checks.ts';
+import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
 import {ExerciseMenu} from './lab-exercise-menu.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
@@ -342,7 +343,7 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
 // A closed lab keeps its session in memory until the page reloads, one per lab, so closing the dialog by mistake loses
 // nothing. Restart and switching exercises still clear it. `elapsed` keeps the lab's clock where it stopped
 interface Kept {sim: Sim; state: SimState; round: number; node: string; logs: Record<string, Line[]>; inputs: Record<string, TerminalInput>;
-  variant: number; invalidCase: boolean; elapsed: number; mixed?: MixedSession; walk?: FirstWalk}
+  variant: number; invalidCase: boolean; elapsed: number; mixed?: MixedSession; walk?: FirstWalk | UplinkDrill}
 const kept = new Map<string, Kept>();
 const keptKey = (lab: Lab, starter?: boolean) => JSON.stringify([starter ? 'starter' : 'hall', lab.name, lab.nodes.map(n => n.name), lab.commands]);
 const keptParam = ({sim, mixed}: Kept) => {
@@ -382,10 +383,11 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const [round, setRound] = useState(saved?.round ?? 0);
   const [variant, setVariant] = useState(saved?.variant ?? 0);
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
-  const [savedWalk, setWalk] = useState<FirstWalk | undefined>(saved?.walk);
+  const [savedWalk, setWalk] = useState<FirstWalk | UplinkDrill | undefined>(saved?.walk);
   const network = useMemo(() => starter && sim.mode === 'ready' ? firstNetwork(sim, net, state) : undefined,
     [starter, sim, net, state]);
-  const walk = savedWalk && network && syncFirstWalk(savedWalk, network);
+  const walk = savedWalk && network && ('rows' in savedWalk
+    ? syncUplinks(savedWalk, network) : syncFirstWalk(savedWalk, network));
   useEffect(() => { if (savedWalk !== walk) setWalk(walk); }, [savedWalk, walk]);
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
@@ -452,7 +454,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   }
   const exec = (line: string, deviceName = node, source: 'submit' | 'shortcut' = 'shortcut') => {
     const r = run(sim, net, deviceName, line, now());
-    if (walk && network && r.observation) setWalk(observeFirstWalk(walk, network, deviceName, r.observation));
+    if (walk && !('rows' in walk) && network && r.observation) setWalk(observeFirstWalk(walk, network, deviceName, r.observation));
     if (r.next) setSim(r.next);
     const lines: Line[] = [{text: `${prompt(devices[deviceName])} ${line}`, kind: 'cmd'},
       ...(r.note && r.note.key === 'help' ? [{text: noteText('help', ''), kind: 'note' as const}] : []),

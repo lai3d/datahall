@@ -414,11 +414,18 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simOtherGoals{margin:6px 0;padding:8px 10px;background:var(--panel);border-left:3px solid var(--net);font-size:13px}
 #simOtherGoals div+div{margin-top:6px}
 #simOtherGoals dd{margin:2px 0 0;color:var(--muted)}
-#simFirstStart,#simFirst{margin-top:8px}
-#simFirst{border-left:3px solid var(--net);padding:8px 10px;background:var(--panel)}
-#simFirst[data-step=done]{border-color:var(--ok)}
-#simFirst[data-step=blocked]{border-color:var(--warn)}
-#simFirst .row{margin-top:8px}
+#simGuides,#simFirst,#simUplinks{margin-top:8px}
+#simFirst,#simUplinks{border-left:3px solid var(--net);padding:8px 10px;background:var(--panel)}
+#simFirst[data-step=done],#simUplinks[data-phase=done]{border-color:var(--ok)}
+#simFirst[data-step=blocked],#simUplinks[data-phase=blocked],#simUplinks[data-phase=outage]{border-color:var(--warn)}
+#simFirst .row,#simUplinks .row{margin-top:8px}
+#simUplinks .sub{margin:0}
+#simUplinks .link{padding:3px 0}
+#simUplinks table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+#simUplinks caption{text-align:left;padding:8px 0 4px;color:var(--muted)}
+#simUplinks th,#simUplinks td{padding:4px;border-bottom:1px solid var(--line)}
+#simUplinks tbody tr:last-child{background:var(--bg)}
+#simUplinks td[data-ok=false]{color:var(--bad);font-weight:600}
 #simFirstProbe,#simFirstTrace{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
 #simFirstExit,#simFirstTrace{padding:3px 0}
 #simFirstPaths{font-size:13px;overflow-wrap:anywhere}
