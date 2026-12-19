@@ -286,10 +286,11 @@ export function ping(sim: Sim, net: Net, from: string, dst: string, iface?: stri
 function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   const leaf = sim.devices[target.a.node], spine = sim.devices[target.b.node];
   const plannedLeaf = sim.lab.nodes[leaf.index], plannedSpine = sim.lab.nodes[spine.index];
-  const prefix = plannedLeaf.loopback + '/32';
-  const returnRoute = net.rib[spine.name].some(r => r.prefix === prefix && r.proto === 'bgp');
+  const prefix = plannedLeaf.loopback + '/32', spinePrefix = plannedSpine.loopback + '/32';
+  const learned = (node: string, dst: string) => net.rib[node].some(r => r.prefix === dst && r.proto === 'bgp');
+  const returnRoute = learned(spine.name, prefix), forwardRoute = learned(leaf.name, spinePrefix);
   const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
-  return {prefix, spinePrefix: plannedSpine.loopback + '/32', returnRoute, replied};
+  return {prefix, spinePrefix, returnRoute, forwardRoute, replied};
 }
 
 function localAs(sim: Sim, node: string){

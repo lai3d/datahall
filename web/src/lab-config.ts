@@ -6,7 +6,7 @@ import type {SimDevice} from './lab-sim.ts';
 
 const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
 type Fault = typeof FAULTS[number];
-export type LabMode = 'ready' | 'empty' | 'roce' | Fault | 'challenge';
+export type LabMode = 'ready' | 'empty' | 'roce' | 'forward-route' | Fault | 'challenge';
 export interface Challenge {fault: Fault; target: LabLink}
 
 // Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
@@ -57,7 +57,8 @@ export type StarterRequest = LabMode | {caseParam: string};
 export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
-  return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' || param === 'roce' ? param : 'ready';
+  return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
+    || param === 'forward-route' || param === 'empty' || param === 'roce' ? param : 'ready';
 }
 
 export function repairLink(lab: Lab){
@@ -71,10 +72,14 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, '
   if (mode === 'empty') return reference.filter(line => line.startsWith('nv set system hostname '));
   if (mode === 'ready') return reference;
   if (mode === 'roce') return roceStart(lab, node);
-  if (!target || target.a.node !== node) return reference;
+  if (!target) return reference;
 
-  // Change only the applied leaf configuration. The solver derives the fault on both ends.
-  if (mode === 'missing-route') return reference.filter(line => line !== 'nv set ' + REDISTRIBUTE);
+  // Withdraw connected routes at the origin of the missing prefix, leaving the plan intact.
+  if (mode === 'missing-route' || mode === 'forward-route'){
+    const origin = mode === 'forward-route' ? target.b : target.a;
+    return node === origin.node ? reference.filter(line => line !== 'nv set ' + REDISTRIBUTE) : reference;
+  }
+  if (target.a.node !== node) return reference;
   const neighbor = `nv set ${peer}${target.a.iface} remote-as`;
   if (mode === 'repair') return reference.filter(line => !line.startsWith(neighbor + ' '));
   const spine = lab.nodes.find(n => n.name === target.b.node)!;
