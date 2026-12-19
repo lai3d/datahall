@@ -6,7 +6,7 @@ import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {RoceExercise} from './lab-roce-panel.tsx';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeHints, challengeReview, neighborCommand, stagedChanges} from './lab-review.ts';
+import {challengeHints, challengeReview, neighborCommand, routeCommand, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
 import {buildSim, checkRepair, complete, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
@@ -91,7 +91,7 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
       <button type="button" data-ok={hidden ? undefined : !!session?.up} onClick={() => inspect(leaf, neighborCommand(port))}>
         {hidden ? tr('simInspectBgp') : <>BGP · {session ? session.up ? 'established' : 'idle' : tr('simMissing')}</>}
       </button>
-      <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, `nv show vrf default router rib ipv4 route ${prefix}`)}>
+      <button type="button" data-ok={hidden ? undefined : returnRoute} onClick={() => inspect(spine, routeCommand(prefix))}>
         {hidden ? tr('simInspectRoute') : <>{tr('simReturnRoute')} · {tr(returnRoute ? 'simPresent' : 'simMissing')}</>}
       </button>
       <button type="button" data-ok={hidden ? undefined : replied} onClick={() => inspect(leaf, `ping ${spine}`)}>

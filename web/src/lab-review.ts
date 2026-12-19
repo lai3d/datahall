@@ -28,11 +28,16 @@ export function challengeReview({fault, target}: Challenge, checks: ReturnType<t
 }
 
 export const neighborCommand = (port: string) => `nv show vrf default router bgp neighbor ${port}`;
+export const routeCommand = (prefix: string) => `nv show vrf default router rib ipv4 route ${prefix}`;
 
 interface ExerciseHint {
   inspect: string;
   explain: string;
   probes?: {node: string; command: string; label: string}[];
+}
+
+function loopbackProbe(node: string){
+  return {node, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: node})};
 }
 
 function neighborProbe({node, iface}: LabEnd){
@@ -73,10 +78,17 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
     inspect,
     explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix}),
     probes: [
-      {node: leaf, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: leaf})},
+      loopbackProbe(leaf),
       {node: leaf, command: `nv show vrf default router bgp address-family ipv4-unicast route ${prefix}`,
         label: tr('simInspectBgpPrefix', {name: leaf, prefix})},
     ],
   };
-  return {inspect, explain: tr('simHintReadPing', {leaf, spine})};
+  const {spinePrefix} = checks;
+  return {
+    inspect, explain: tr('simHintReadPing', {leaf, spine, prefix: spinePrefix}),
+    probes: [
+      {node: leaf, command: routeCommand(spinePrefix), label: tr('simInspectForwardRoute', {name: leaf, prefix: spinePrefix})},
+      loopbackProbe(spine),
+    ],
+  };
 }

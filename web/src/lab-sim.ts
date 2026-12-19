@@ -289,7 +289,7 @@ function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   const prefix = plannedLeaf.loopback + '/32';
   const returnRoute = net.rib[spine.name].some(r => r.prefix === prefix && r.proto === 'bgp');
   const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
-  return {prefix, returnRoute, replied};
+  return {prefix, spinePrefix: plannedSpine.loopback + '/32', returnRoute, replied};
 }
 
 function localAs(sim: Sim, node: string){
@@ -303,10 +303,10 @@ function localAs(sim: Sim, node: string){
 export function checkRepair(sim: Sim, net: Net, target: LabLink){
   const leaf = localAs(sim, target.a.node), spine = localAs(sim, target.b.node);
   const session = net.sessions[target.a.node].find(s => s.iface === target.a.iface);
-  const {prefix, returnRoute, replied} = checkConnectivity(sim, net, target);
+  const path = checkConnectivity(sim, net, target);
   const asMatch = leaf.matches && spine.matches;
-  const complete = !!session?.up && returnRoute && replied && asMatch;
-  return {session, prefix, returnRoute, replied, asMatch, complete, leafAs: leaf.planned, spineAs: spine.planned};
+  const complete = !!session?.up && path.returnRoute && path.replied && asMatch;
+  return {session, ...path, asMatch, complete, leafAs: leaf.planned, spineAs: spine.planned};
 }
 
 // ---- output ----

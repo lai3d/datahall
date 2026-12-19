@@ -198,6 +198,47 @@ it('traces the planned leaf prefix through missing redistribution, missing addre
   expect(inspect(bgp).out.join(' ')).toMatch(/local +incomplete +bestpath/);
 });
 
+it.each(['en', 'zh'])('checks the planned forward route and applied spine loopback on every uplink in %s', lang => {
+  setLang(lang);
+  for (const target of lab.links.filter(l => l.kind === 'trunk')){
+    const leaf = target.a.node, spine = target.b.node;
+    const prefix = lab.nodes.find(n => n.name === spine)!.loopback + '/32';
+    for (const remove of [REDISTRIBUTE, 'interface lo ip address']){
+      let sim = buildSim(lab, {target, fault: 'missing-route'});
+      const send = (node: string, line: string) => { sim = run(sim, solve(sim, START), node, line, 700).next!; };
+      const check = () => checkRepair(sim, solve(sim, START), target);
+      const inspect = ({node, command}: {node: string; command: string}) => {
+        const result = run(sim, solve(sim, START), node, command, 800);
+        expect(result.next).toBeUndefined();
+        return result;
+      };
+      send(spine, 'nv unset ' + remove);
+      send(spine, 'nv config apply');
+      expect(challengeHints(target, check())!.probes!.every(p => p.node === leaf)).toBe(true);
+      send(leaf, 'nv set ' + REDISTRIBUTE);
+      send(leaf, 'nv config apply');
+      expect(check()).toMatchObject({session: {up: true}, returnRoute: true, replied: false, complete: false, spinePrefix: prefix});
+      const {inspect: first, explain, probes} = challengeHints(target, check())!;
+      expect(first).not.toContain(prefix);
+      expect(explain).toContain(prefix);
+      expect(probes).toMatchObject([
+        {node: leaf, command: 'nv show vrf default router rib ipv4 route ' + prefix},
+        {node: spine, command: 'nv show interface lo ip address'},
+      ]);
+      const [route, address] = probes!;
+      send(spine, 'nv set ' + remove + (remove === REDISTRIBUTE ? '' : ' ' + prefix));
+      expect(inspect(route).note).toEqual({key: 'noRoute', arg: prefix});
+      expect(inspect(address).out.includes(prefix)).toBe(remove === REDISTRIBUTE);
+      expect(challengeHints(target, check())?.probes).toEqual(probes);
+      send(spine, 'nv config apply');
+      expect(check().complete).toBe(true);
+      expect(challengeHints(target, check())).toBeUndefined();
+      expect(inspect(route).out.join(' ')).toContain(target.a.iface);
+      expect(inspect(address).out).toContain(prefix);
+    }
+  }
+});
+
 it('follows applied changes and distinguishes a working ping from a correct local AS', () => {
   const challenge = readStarterCase(lab, caseParam('18'))!;
   const {target} = challenge;
