@@ -744,6 +744,7 @@ export default {
   simTitle: ({name}: {name: string}) => `Practice lab: ${name}`,
   simIntro: 'One plane of the fabric: spines on top, leaves in the middle, hosts below. Choose a device to open its terminal.',
   simTopology: 'Lab topology',
+  simDevices: 'Devices',
   simNode: ({name, role}: {name: string; role: string}) => `${name}, ${role}`,
   simLink: ({from, to}: {from: string; to: string}) => `Disconnect the link from ${from} to ${to}`,
   simLinkHint: 'Click a link to disconnect it, and again to reconnect it. Green links carry an established BGP session. Then look at the neighbors and routes on the switches at both ends.',
