@@ -90,6 +90,8 @@ for (const lang of ['en', 'zh']){
     const step = (name: string) => expect(guide).toHaveAttribute('data-step', name);
     const cable = page.locator('[data-link="leaf01:swp3"]');
     const probe = page.locator('#simFirstProbe'), link = page.locator('#simFirstLink');
+    const trace = guide.locator('#simFirstTrace'), paths = guide.locator('#simFirstPaths');
+    const initial = paths.locator('[data-phase="before"]'), remaining = paths.locator('[data-phase="after"]');
     await expect(guide).toHaveCount(0);
     await input.fill('nv unset interface swp1');
     await input.press('Enter');
@@ -110,6 +112,13 @@ for (const lang of ['en', 'zh']){
     await probe.click();
     await step('cut');
     await expect(log).toContainText('3 received');
+    await expect(paths).toHaveCount(0);
+    await trace.press('Enter');
+    await step('cut');
+    await expect(log).toContainText('traceroute to leaf02');
+    await expect(initial).toContainText('leaf01 → spine01 (10.255.2.1) → leaf02 (10.255.1.2)');
+    await expect(initial).toContainText('spine01, spine02');
+    await expect(remaining).toHaveCount(0);
     await link.click();
     await expect(cable).toHaveAttribute('data-down', 'true');
     await expect(sim).toHaveAttribute('data-sessions', '14');
@@ -118,6 +127,7 @@ for (const lang of ['en', 'zh']){
     await expect(sim).toHaveCount(0);
     await page.locator('#practiceOpen').click();
     await step('compare');
+    await expect(initial).toContainText('spine01, spine02');
     await expect(input).toHaveValue('leaf draft');
     await probe.click();
     await step('repeat');
@@ -129,13 +139,23 @@ for (const lang of ['en', 'zh']){
     await expect(guide).toContainText('spine02');
     await expect(guide).toContainText(zh ? '没有备用路径' : 'no backup');
     expect((await log.innerText()).match(/3 received/g)).toHaveLength(2);
+    await trace.click();
+    await step('restore');
+    await expect(remaining).toContainText('leaf01 → spine02 (10.255.2.2) → leaf02 (10.255.1.2)');
+    await expect(remaining).not.toContainText('spine01');
+    await expect(paths).toContainText(zh ? '本次探测' : 'only the path this probe took');
     await link.press('Space');
     await step('done');
+    await expect(trace).toHaveCount(0);
+    await expect(initial).toContainText('spine01, spine02');
+    await expect(remaining).toContainText(zh ? '路由表中的下一跳 · spine02' : 'Routing table next hops · spine02');
     await expect(guide).toContainText(zh ? '两条路径均已恢复' : 'Both paths are back');
     await expect(cable).toHaveAttribute('data-down', 'false');
     await expect(sim).toHaveAttribute('data-sessions', '16');
     await page.locator('#simFirstExit').click();
     await expect(start).toBeVisible();
+    await start.click();
+    await expect(paths).toHaveCount(0);
     await expect(input).toHaveValue('leaf draft');
     await expect(page.locator('#simDiscard')).toBeVisible();
     await page.locator('[data-sim-node="spine02"]').click();
@@ -143,6 +163,20 @@ for (const lang of ['en', 'zh']){
     expect(errors).toEqual([]);
   });
 }
+
+test('the six first checks still finish without traceroute', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab');
+  await page.locator('#simFirstStart').click();
+  for (let round = 0; round < 2; round++){
+    await page.locator('#simFirstProbe').click();
+    await page.locator('#simFirstProbe').click();
+    await page.locator('#simFirstLink').click();
+  }
+  await expect(page.locator('#simFirst')).toHaveAttribute('data-step', 'done');
+  await expect(page.locator('#simFirstPaths')).toHaveCount(0);
+  await expect(page.locator('#simOut')).not.toContainText('traceroute to');
+  expect(errors).toEqual([]);
+});
 
 test('first checks accept terminal commands and reject unrelated probes or premature reconnection', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
@@ -168,8 +202,13 @@ test('first checks accept terminal commands and reject unrelated probes or prema
   await step('compare');
   await run('nv show vrf default router bgp neighbor');
   await step('repeat');
+  await run('traceroute 10.255.1.2');
+  await step('repeat');
+  await expect(guide.locator('[data-phase="after"]')).toContainText('spine02');
+  await expect(guide.locator('[data-phase="before"]')).toHaveCount(0);
   await primary.press('Enter');
   await step('cut');
+  await expect(guide.locator('#simFirstPaths')).toHaveCount(0);
   await primary.press('Enter');
   await step('compare');
   await page.locator('#simFirstExit').click();

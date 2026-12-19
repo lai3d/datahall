@@ -1,14 +1,32 @@
 import {tr} from './i18n.ts';
-import {FIRST_PING, NEIGHBORS, type FirstNetwork, type FirstStep} from './lab-first-checks.ts';
+import {FIRST_PING, FIRST_TRACE, NEIGHBORS, type FirstNetwork, type FirstWalk} from './lab-first-checks.ts';
 
 const steps = ['neighbors', 'ping', 'cut', 'compare', 'repeat', 'restore'] as const;
 
-export function FirstChecks({network, step, change, inspect, toggle}: {
-  network: FirstNetwork; step?: FirstStep; change(step?: FirstStep): void;
+function TraceComparison({walk}: {walk: FirstWalk}){
+  if (!walk.before && !walk.after) return null;
+  return <div id="simFirstPaths" role="status">
+    <dl>
+      {(['before', 'after'] as const).map(phase => {
+        const sample = walk[phase];
+        return sample && <div key={phase} data-phase={phase}>
+          <dt>{tr(phase === 'before' ? 'simFirstBefore' : 'simFirstAfter')}</dt>
+          <dd>leaf01{sample.hops.map((hop, i) => <span key={i}> → <strong>{hop.node}</strong> ({hop.ip})</span>)}</dd>
+          <dd>{tr('simFirstPeers')} · {sample.peers.join(', ')}</dd>
+        </div>;
+      })}
+    </dl>
+    <p>{tr('simFirstTraceHint')}</p>
+  </div>;
+}
+
+export function FirstChecks({network, walk, change, inspect, toggle}: {
+  network: FirstNetwork; walk?: FirstWalk; change(walk?: FirstWalk): void;
   inspect(command: string): void; toggle(link: number): void;
 }){
-  if (!step) return <button type="button" id="simFirstStart" onClick={() => change('neighbors')}>{tr('simFirstStart')}</button>;
+  if (!walk) return <button type="button" id="simFirstStart" onClick={() => change({step: 'neighbors'})}>{tr('simFirstStart')}</button>;
 
+  const {step} = walk;
   const {primaryPort, backupPort, cut} = network;
   const blocked = step === 'neighbors' && !network.both;
   const done = step === 'done';
@@ -30,6 +48,11 @@ export function FirstChecks({network, step, change, inspect, toggle}: {
       <strong id="simFirstTitle">{tr('simFirstTitle')}{!done && !blocked && ` · ${steps.indexOf(step) + 1}/${steps.length}`}</strong>
       <p>{message()}</p>
     </div>
+    {(step === 'cut' || step === 'restore') && <div className="row">
+      <span>{tr(step === 'cut' ? 'simFirstTraceBefore' : 'simFirstTraceAfter')}</span>
+      <button type="button" className="link" id="simFirstTrace" onClick={() => inspect(FIRST_TRACE)}>{FIRST_TRACE}</button>
+    </div>}
+    <TraceComparison walk={walk} />
     <div className="row">
       {(step === 'cut' || step === 'restore' || (blocked && cut)) ?
         <button type="button" id="simFirstLink" onClick={() => toggle(network.link)}>

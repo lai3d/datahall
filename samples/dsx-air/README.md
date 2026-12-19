@@ -27,6 +27,8 @@ On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), c
 2. Disconnect `leaf01 swp3` from `spine01` using the guide or the topology. Run both checks again. The first session is now `idle`. Ping still succeeds via `spine02`, the only remaining path.
 3. Reconnect that link. The guide checks that both paths and round-trip connectivity have recovered. A successful ping on its own cannot tell you whether a backup path exists.
 
+**Optional path comparison.** After each successful ping, before you change the cable, click `traceroute leaf02` or run it on `leaf01`. The first trace goes through `spine01`, even though the routing table also lists `spine02`. With the link down, the trace goes through `spine02` and the table lists only that next hop. Each trace shows one probe. Compare the next hops saved alongside it to check for alternatives. You can skip either trace and still finish all six steps.
+
 Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or changing exercises clears the guide and your edits.
 
 ### Using the terminal
@@ -234,6 +236,8 @@ The first command after `cd` checks both committed files. The second compares a 
 1. 在 `leaf01` 运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。点击引导中的命令可保留终端草稿。此时两条上联都应显示 `established`。
 2. 用引导按钮或拓扑图断开 `leaf01 swp3` 到 `spine01` 的链路，再做两项检查。第一条会话变成 `idle`。ping 仍能成功，但只剩经过 `spine02` 的一条路径。
 3. 恢复这条上联。引导会核对两条路径和 ping 往返是否恢复。仅凭 ping 成功，无法判断是否还有备用路径。
+
+**可选的路径对比**　每次 ping 成功后，先点击 `traceroute leaf02` 或在 `leaf01` 输入这条命令，再断开或恢复上联。断链前，探测经过 `spine01`，路由表里还列有 `spine02`。断链后，探测经过 `spine02`，路由表里也只剩这一个下一跳。每次探测只能看到本次经过的路径，可对照旁边记录的路由表下一跳判断是否还有其他选择。跳过任一次探测都能完成六步引导。
 
 关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或切换练习会清空引导进度和改动。
 

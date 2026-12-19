@@ -419,8 +419,14 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simFirst[data-step=done]{border-color:var(--ok)}
 #simFirst[data-step=blocked]{border-color:var(--warn)}
 #simFirst .row{margin-top:8px}
-#simFirstProbe{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
-#simFirstExit{padding:3px 0}
+#simFirstProbe,#simFirstTrace{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+#simFirstExit,#simFirstTrace{padding:3px 0}
+#simFirstPaths{font-size:13px;overflow-wrap:anywhere}
+#simFirstPaths dl{margin:6px 0;padding:6px 8px;background:var(--bg)}
+#simFirstPaths div+div{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+#simFirstPaths dt{font-weight:600;color:var(--net)}
+#simFirstPaths dd{margin:2px 0 0}
+#simFirstPaths dd+dd{color:var(--muted)}
 #simChecks,#simProbe,.sim-debrief{margin-top:8px}
 #simShare{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 #simShare .sub,.sim-debrief .sub{margin:0}

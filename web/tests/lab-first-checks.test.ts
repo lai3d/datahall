@@ -2,7 +2,8 @@ import {expect, it} from 'vitest';
 import {CAT, CABLES} from '../src/catalog.ts';
 import {starterLab} from '../src/lab-export.ts';
 import {REDISTRIBUTE} from '../src/lab-config.ts';
-import {FIRST_PING, firstNetwork, NEIGHBORS, observeFirstStep, syncFirstStep, type FirstStep} from '../src/lab-first-checks.ts';
+import {FIRST_PING, FIRST_TRACE, firstNetwork, NEIGHBORS, observeFirstStep, observeFirstWalk,
+  syncFirstStep, syncFirstWalk, type FirstStep, type FirstWalk} from '../src/lab-first-checks.ts';
 import {buildSim, run, solve, START, type SimState} from '../src/lab-sim.ts';
 
 const lab = starterLab(CAT, CABLES)!;
@@ -71,4 +72,46 @@ it('targets the same starter cable when the lab links are reordered', () => {
   const network = firstNetwork(reordered, solve(reordered, START), START)!;
   expect(reordered.lab.links[network.link]).toEqual(lab.links[read().link]);
   expect(network.both).toBe(true);
+});
+
+const inspect = (walk: FirstWalk, state: SimState, command = FIRST_TRACE, node = 'leaf01') => {
+  const result = run(sim, solve(sim, state), node, command, 700);
+  return observeFirstWalk(walk, read(state), node, result.observation);
+};
+
+it('retains actual traceroute hops and the installed alternatives at each probe through recovery', () => {
+  const before = inspect({step: 'cut'}, START, 'traceroute 10.255.1.2');
+  expect(before).toEqual({step: 'cut', before: {
+    hops: [{node: 'spine01', ip: '10.255.2.1'}, {node: 'leaf02', ip: '10.255.1.2'}],
+    peers: ['spine01', 'spine02'],
+  }});
+  const after = inspect(syncFirstWalk(before, read(single)), single);
+  expect(after).toEqual({...before, step: 'compare', after: {
+    hops: [{node: 'spine02', ip: '10.255.2.2'}, {node: 'leaf02', ip: '10.255.1.2'}],
+    peers: ['spine02'],
+  }});
+  const repeat = inspect(after, single, NEIGHBORS);
+  const restore = inspect(repeat, single, FIRST_PING);
+  const done = syncFirstWalk(restore, read());
+  expect(done).toEqual({...after, step: 'done'});
+  expect(inspect(done, START)).toBe(done);
+  expect(syncFirstWalk(repeat, read())).toEqual(before);
+  expect(syncFirstWalk(restore, read(cut('spine01', 'spine02')))).toEqual({step: 'neighbors'});
+});
+
+it('records only successful leaf01 to leaf02 probes in the active phase and never fills in a skipped trace', () => {
+  const walk: FirstWalk = {step: 'ping'};
+  expect(inspect(walk, START, FIRST_TRACE, 'spine01')).toBe(walk);
+  expect(inspect(walk, START, 'traceroute spine02')).toBe(walk);
+  expect(inspect(walk, START, 'traceroute -i swp1 leaf02')).toBe(walk);
+  expect(inspect(walk, cut('spine02'))).toBe(walk);
+  expect(inspect({step: 'neighbors'}, single)).toEqual({step: 'neighbors'});
+  const cutStep = inspect(walk, START, FIRST_PING);
+  expect(cutStep).toEqual({step: 'cut'});
+  const onlyAfter = inspect(syncFirstWalk(cutStep, read(single)), single);
+  expect(onlyAfter.before).toBeUndefined();
+  expect(onlyAfter.after?.peers).toEqual(['spine02']);
+  const early = inspect({step: 'neighbors'}, START);
+  expect(early.before).toBeDefined();
+  expect(syncFirstWalk(early, read(single))).toEqual({step: 'neighbors'});
 });

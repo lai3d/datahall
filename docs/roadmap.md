@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (compare paths before and after a cut)
+## Now (losing redundancy and losing connectivity)
 
-Offer an optional traceroute comparison during the first network checks. Show the observed hops from leaf01 to leaf02 before and after the cut and identify the spine used by each probe. Explain why one trace shows only the chosen path and how the routing table reveals alternatives. Keep the six-step guide and free exploration available.
+Offer an optional exercise on the starter fabric that disconnects both leaf01 uplinks in sequence. Compare BGP neighbors, the route to leaf02 and ping results after each cut. Restore the links one at a time to show when connectivity returns and when redundancy returns. Keep the six-step guide and terminal drafts intact.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Offer an optional traceroute comparison during the first network checks. Show th
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Compare paths before and after a cut](../samples/dsx-air/#first-network-checks). Optional traceroutes in the first network checks show each hop and its address alongside the installed next hops at probe time. The six steps also work without tracing (2026-12-19).
 - ✅ [First network checks](../samples/dsx-air/#first-network-checks). Inspect BGP and ping on the starter fabric, disconnect one uplink, repeat the checks and restore it. The guide verifies the remaining path, accepts terminal or button probes and resumes after closing (2026-12-19).
 - ✅ [Choose an exercise by learning goal](../samples/dsx-air/#choose-an-exercise). Compare the available groups without changing the current case or drafts. The menu keeps its keyboard controls and adapts to the available uplinks and hosts (2026-12-19).
 - ✅ [Copy a mixed practice summary](../samples/dsx-air/#four-mixed-troubleshooting-rounds). After all repairs pass, copy diagnoses, faults, checks and scores for the original and follow-up sets separately from a single round. The link starts a new random set. The summary omits hall and terminal details (2026-12-19).
