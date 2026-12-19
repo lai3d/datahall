@@ -321,7 +321,7 @@ export function checkRepair(sim: Sim, net: Net, target: LabLink){
   const session = net.sessions[target.a.node].find(s => s.iface === target.a.iface);
   const path = checkConnectivity(sim, net, target);
   const asMatch = leaf.matches && spine.matches;
-  const complete = !!session?.up && path.returnRoute && path.replied && asMatch;
+  const complete = !!session?.up && path.returnRoute && path.forwardRoute && path.replied && asMatch;
   return {session, ...path, asMatch, complete, leafAs: leaf.planned, spineAs: spine.planned};
 }
 
