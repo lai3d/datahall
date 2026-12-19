@@ -245,8 +245,8 @@ describe('switch configuration practice', () => {
     const preview = previewSwitch(s.sim, s.net, START, 'spine01', target);
     expect(preview.sessions).toEqual([]);
     expect(preview.connectivity).toEqual({
-      current: {prefix: '10.255.1.1/32', returnRoute: true, replied: true},
-      projected: {prefix: '10.255.1.1/32', returnRoute: true, replied: false},
+      current: {prefix: '10.255.1.1/32', spinePrefix: '10.255.2.1/32', returnRoute: true, replied: true},
+      projected: {prefix: '10.255.1.1/32', spinePrefix: '10.255.2.1/32', returnRoute: true, replied: false},
       asMismatches: [],
     });
     expect(checkRepair(s.sim, s.net, target).complete).toBe(true);

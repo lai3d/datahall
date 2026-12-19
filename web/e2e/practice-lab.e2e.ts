@@ -548,6 +548,57 @@ test('return route hints check the planned leaf prefix while an address repair i
   expect(errors).toEqual([]);
 });
 
+for (const {lang, id, leaf, spine, prefix} of [
+  {lang: 'zh', id: '02', leaf: 'leaf01', spine: 'spine01', prefix: '10.255.2.1/32'},
+  {lang: 'en', id: '19', leaf: 'leaf04', spine: 'spine02', prefix: '10.255.2.2/32'},
+]){
+  test(`forward path hints check the leaf route and spine loopback without applying edits in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=case-v1-${id}`);
+    const url = page.url(), sim = page.locator('#sim'), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const steps = page.locator('#simHintSteps'), reading = page.locator('#simHintReading');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const redistribute = 'vrf default router bgp address-family ipv4-unicast redistribute connected';
+    const missingAddress = id === '19';
+    await page.locator(`[data-sim-node="${spine}"]`).click();
+    await send('nv unset ' + (missingAddress ? 'interface lo ip address' : redistribute));
+    await send('nv config apply');
+    await send('nv set ' + (missingAddress ? 'interface lo ip address ' + prefix : redistribute));
+    await input.fill('spine draft');
+    await page.locator(`[data-sim-node="${leaf}"]`).click();
+    await send('nv set ' + redistribute);
+    await send('nv config apply');
+    await input.fill('leaf draft');
+    await page.locator('#simProbe button').nth(1).click();
+    await expect(log).toContainText('ResolvedViaIntf');
+    const before = await log.innerText();
+    await page.locator('#simHints > button').click();
+    await expect(steps).not.toContainText(prefix);
+    await expect(reading).toBeEmpty();
+    await steps.locator('button[aria-controls="simHintReading"]').click();
+    await expect(reading).toContainText(lang === 'zh' ? '回程路由已存在' : 'The return route is present');
+    await expect(reading).not.toContainText(/nv set|nv config|fabric\.txt/);
+    expect(await log.innerText()).toBe(before);
+    const route = lang === 'zh' ? `查 ${leaf} 的去程路由 · ${prefix}` : `Route on ${leaf} · ${prefix}`;
+    await reading.getByRole('button', {name: route}).press('Enter');
+    await expect(sim).toHaveAttribute('data-node', leaf);
+    await expect(input).toHaveValue('leaf draft');
+    await expect(log).toContainText('nv show vrf default router rib ipv4 route ' + prefix);
+    await expect(log).toContainText((lang === 'zh' ? '没有路由 ' : 'no route ') + prefix);
+    await reading.getByRole('button', {name: lang === 'zh' ? `查看 ${spine} 的环回地址` : `Check loopback on ${spine}`}).click();
+    await expect(sim).toHaveAttribute('data-node', spine);
+    await expect(input).toHaveValue('spine draft');
+    if (missingAddress) await expect(log).toContainText(/nv show interface lo ip address\s+-+\s+127\.0\.0\.1\/8/);
+    else await expect(log).toContainText(prefix + ' 127.0.0.1/8');
+    await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'false');
+    await expect(page.locator('#simReview, #simFill, #simChecks')).toHaveCount(0);
+    expect(page.url()).toBe(url);
+    await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+    await expect(page.locator('#simHints')).toHaveCount(0);
+    await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
+    expect(errors).toEqual([]);
+  });
+}
+
 test('terminal drafts and history stay with each device across checks and shortcuts', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab=case-v1-18');
   const input = page.locator('#simInput'), log = page.locator('#simOut');
