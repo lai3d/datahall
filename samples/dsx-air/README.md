@@ -16,6 +16,8 @@ In an exercise, stage a switch edit and select **Preview BGP and connectivity**.
 
 If either endpoint has a missing or incorrect local AS number now or after the proposed change, the preview adds a row for that switch. Compare **Current** and **Projected** with the planned number in the row label. **Not set** means the switch has no local AS. Ping can succeed even with the wrong AS, so the exercise checks both switches against the plan.
 
+If you already applied an incorrect local AS or removed it, open **Show hint** in a guided exercise or challenge. Select a switch’s AS check button to run `nv show router bgp` in its terminal. Read the **applied** column of `autonomous-system`. A blank value means the local AS is unset. Select **How to read the output** for the two planned numbers. Each check preserves drafts and staged settings.
+
 In configured and empty labs, choose **Preview BGP sessions**. Both previews list the ports at each end of sessions that would come up or go down. They use only the selected switch’s staged edits, keep the other switches’ applied settings and update as you edit settings or toggle links.
 
 Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
@@ -122,6 +124,8 @@ The first command after `cd` checks both committed files. The second compares a 
 **预览 BGP 和连通性**　在排障练习中，暂存配置后点击「预览 BGP 和连通性」，对比当前和预计的结果。目标脊交换机能否学到返回叶交换机环回地址的路由？叶交换机能否收到 ping 回包？例如，恢复直连路由重分发后，两项都可能恢复正常，而 BGP 会话始终保持连接。只有已应用的配置参与判题。
 
 如果目标链路任一端当前或预计的本地 AS 号与规划不符，预览会为该交换机增加一行。行标题标明规划值，可与「当前」「预计」两列对照。「未配置」表示该交换机没有本地 AS 号。即使 ping 已通，两端的本地 AS 号也要符合规划才能过关。
+
+如果已应用的本地 AS 号有误或被删除，在引导练习或挑战题中展开「查看提示」。点击对应交换机的 AS 号检查按钮，在该设备终端运行 `nv show router bgp`。查看 `autonomous-system` 行的 `applied` 列，空白表示未配置。点「如何解读输出」可查看两端的规划值。检查会保留草稿和暂存改动。
 
 在已配置或空白实验中，点击「预览 BGP 会话」。两种预览都会列出预计建立或中断的会话及两端端口。预览只代入当前交换机的暂存改动，其他交换机沿用生效配置。修改暂存配置或切换链路时，预览会更新。
 

@@ -32,7 +32,11 @@ function noteText(key: NoteKey, arg: string): string{
   }
 }
 
-function ChallengeHints({target, checks}: {target: LabLink; checks: ReturnType<typeof checkRepair>}){
+type Inspect = (node: string, line: string) => void;
+
+function ExerciseHints({target, checks, inspect}: {
+  target: LabLink; checks: ReturnType<typeof checkRepair>; inspect: Inspect;
+}){
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const hints = step ? challengeHints(target, checks) : undefined;
   return <div id="simHints">
@@ -41,6 +45,12 @@ function ChallengeHints({target, checks}: {target: LabLink; checks: ReturnType<t
     <div id="simHintSteps" hidden={!step}>
       {hints && <>
         <p>{hints.inspect}</p>
+        {!checks.asMatch && <div className="row">
+          {[target.a, target.b].map(({node}) =>
+            <button key={node} type="button" onClick={() => inspect(node, 'nv show router bgp')}>
+              {tr('simInspectLocalAs', {name: node})}
+            </button>)}
+        </div>}
         <button type="button" className="link" aria-expanded={step === 2} aria-controls="simHintReading"
           onClick={() => setStep(step === 2 ? 1 : 2)}>{tr(step === 2 ? 'simHideReading' : 'simReadOutput')}</button>
         <p id="simHintReading" aria-live="polite" hidden={step !== 2}>{step === 2 && hints.explain}</p>
@@ -51,7 +61,7 @@ function ChallengeHints({target, checks}: {target: LabLink; checks: ReturnType<t
 
 // The three checks run the same commands a learner can enter. The return route is on the spine.
 function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
-  sim: Sim; net: Net; target: LabLink; caseId?: string; hasDraft: boolean; inspect(node: string, line: string): void; fill(node: string, line: string): void;
+  sim: Sim; net: Net; target: LabLink; caseId?: string; hasDraft: boolean; inspect: Inspect; fill(node: string, line: string): void;
 }){
   const {a: {node: leaf, iface: port}, b: {node: spine}} = target;
   const checks = useMemo(() => checkRepair(sim, net, target), [sim, net, target]);
@@ -79,7 +89,7 @@ function RepairExercise({sim, net, target, caseId, hasDraft, inspect, fill}: {
       </button>
     </div>
     <p className="sub">{tr('simInspect', {leaf, spine})}</p>
-    {hidden && <ChallengeHints target={target} checks={checks} />}
+    {(hidden || !asMatch) && <ExerciseHints target={target} checks={checks} inspect={inspect} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {!sim.challenge && !complete && asMatch && hint && <details key={hint}>
       <summary>{tr('simHint')}</summary>
