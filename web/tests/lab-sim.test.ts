@@ -143,6 +143,7 @@ describe('commands', () => {
       else if (h.startsWith('nv set ') || h.startsWith('nv config patch ')) expect(r.note?.key, h).toBe('unchanged');
       else if (h.startsWith('nv unset ')) expect(r.note?.key, h).toBe('staged');
       else if (h === 'nv config diff' || h === 'nv config apply') expect(r.note?.key, h).toBe('noPending');
+      else if (h.includes(' qos roce ')) expect(r.note?.key, h).toBe('noRoce');   // RoCE is off on the configured fabric
       else expect(r.note, h).toBeUndefined();
       if (h !== 'clear' && !r.note) expect(r.out.length, h).toBeGreaterThan(0);
     }
@@ -394,6 +395,24 @@ describe('switch configuration practice', () => {
     // A port follows the switch: turning the feature off leaves the port applied but not operational
     s.send('nv set router adaptive-routing state disabled'); s.send('nv config apply');
     expect(s.send('nv show interface swp3 router adaptive-routing').out.at(-1)).toMatch(/^state +disabled +enabled$/);
+  });
+
+  it('shows RoCE status and counters per port once RoCE is on, with PFC following the mode and no traffic counted', () => {
+    const s = session('roce');
+    const status = s.send('nv show interface swp3 qos roce status').out;
+    expect(status.slice(0, 3)).toEqual(['                    operational    applied  description',
+      '------------------  -------------  -------  ---------------------------------------------------', 'congestion-control']);
+    expect(status).toContain('  rx-enabled        yes                     PFC Rx Enabled status');
+    expect(status).toContain('mode                lossless                Roce Mode');
+    expect(status).toContain('    1  roce-reserved-ingress  DYNAMIC  3        3                  -              15.16 MB  0 Bytes        0 Bytes');
+    const lossy = s.send('nv sh int swp1 qos roce status', 'spine02').out;
+    expect(lossy).toContain('  tx-enabled        no                      PFC Tx Enabled status');
+    expect(lossy.join('\n')).not.toContain('roce-reserved-ingress');
+    const counters = s.send('nv show interface swp3 qos roce counters').out;
+    expect(counters).toContain('    pause-packets              0                     Tx PFC pause packets for RoCE traffic');
+    expect(counters.filter(l => /^ {4}\S/.test(l)).every(l => / 0( Bytes)? /.test(l))).toBe(true);
+    expect(s.send('nv show interface lo qos roce status').note?.key).toBe('noInterface');
+    expect(session().send('nv show interface swp3 qos roce status').note).toEqual({key: 'noRoce', arg: 'leaf01'});
   });
 
   it('starts the RoCE exercise with one lossy spine and one uplink outside adaptive routing, and completes when both match the plan', () => {

@@ -27,6 +27,7 @@ function noteText(key: NoteKey, arg: string): string{
     case 'noRoute': return tr('simNoRoute', {name: arg});
     case 'noFile': return tr('simNoFile', {name: arg});
     case 'noHost': return tr('simNoHost', {name: arg});
+    case 'noRoce': return tr('simNoRoce', {name: arg});
     case 'incomplete': return tr('simIncomplete');
     case 'ambiguous': return '';
     case 'help': return tr('simHelp');
