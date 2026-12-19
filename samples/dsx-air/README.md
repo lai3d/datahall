@@ -1,6 +1,23 @@
 # DSX Air lab examples
 
-These two Spectrum-X labs have passed offline checks. Their first import into NVIDIA DSX Air is pending.
+Both Spectrum-X exports passed offline checks. Live import is on hold until DSX Air access is available. [中文速查](#中文速查)
+
+## Practice without an account
+
+[Open the two-rack GB300 lab](https://datahall.qfc.network/?lang=en&lab) and stay on `leaf01`. The browser starts with a configured teaching model. No JSON upload is needed.
+
+Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
+
+| Action | BGP on swp3 / swp4 | Ping result |
+| --- | --- | --- |
+| Start with both uplinks connected | established / established | 3 replies |
+| Click the link from leaf01 to spine01 | idle / established | 3 replies via spine02 |
+| Also disconnect leaf01 from spine02 | idle / idle | Network is unreachable |
+| Select **Reconnect all links** | established / established | 3 replies |
+
+The first cut removes one path. A successful ping alone can hide that loss of redundancy. The browser exercise does not verify how DSX Air imports files or runs commands at boot.
+
+## Export files
 
 | Open in DataHall | Download JSON | Switches | Hosts | Access + trunk links | vCPUs | GiB | Apply switch config at boot |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -35,6 +52,13 @@ The first command after `cd` checks both committed files. The second compares a 
 
 ## 中文速查
 
-两份示例均通过离线检查，尚待首次导入 DSX Air。点击表中机房链接，进入「设计 → 动手实验」，选择第一个平面，每柜一台主机，保留默认镜像。GB300 保持默认设置，Vera Rubin 勾选启动时应用网络配置。下载后可用上面的命令在本地比对。
+**免账号练习**　[打开两柜 GB300 练习环境](https://datahall.qfc.network/?lang=zh&lab)，在 `leaf01` 上分别运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。每一步都重新运行这两条命令。
+
+1. 初始两条上联均为 `established`，能收到 3 个回复。
+2. 点击 `leaf01` 到 `spine01` 的连线。此时 `swp3` 变为 `idle`，仍能通过 `spine02` 通信。只看 ping 会漏掉这次故障。
+3. 再断开 `leaf01` 到 `spine02` 的链路。两个邻居都变为 `idle`，ping 提示 `Network is unreachable`。
+4. 点击「恢复全部链路」，确认两条会话恢复，ping 再次收到 3 个回复。
+
+**导出文件**　两份示例均通过离线检查，真实导入暂缓。点击上方导出表中的机房链接，进入「设计 → 动手实验」，选择第一个平面，每柜一台主机，保留默认镜像。GB300 保持默认设置，Vera Rubin 勾选启动时应用网络配置。下载后可用上面的命令在本地比对。
 
 导入时保留带外管理和 DHCP，核对表中数量时排除管理节点和管理链路。启动后检查主机的 Netplan 文件和交换机的两个命令文件。GB300 只保存交换机命令。Vera Rubin 还需核对配置是否应用成功、BGP 邻居是否建立、主机之间能否互通。
