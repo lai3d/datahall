@@ -1317,6 +1317,8 @@ test('EVPN exercise: the overlay ping fails until both leaves map the VLAN to th
   await page.locator('#simChecks button').first().click();
   await expect(sim).toHaveAttribute('data-node', 'r04c01n1');
   await expect(out).toContainText('3 packets transmitted, 0 received');
+  await expect(out).toContainText('Destination Host Unreachable');
+  await expect(goal).toContainText('Case 1 of 5');
   await page.locator('[data-sim-node="leaf02"]').click();
   await input.fill('nv show evpn vni'); await input.press('Enter');
   await expect(out).toContainText(/20 +1 +1 +0 +default +br_default +10/);
@@ -1325,5 +1327,19 @@ test('EVPN exercise: the overlay ping fails until both leaves map the VLAN to th
   await expect(goal).toHaveAttribute('data-complete', 'true');
   await page.locator('#simChecks button').first().click();
   await expect(out).toContainText('3 packets transmitted, 3 received');
+  // The next case is broken somewhere else: here leaf02 does not send EVPN routes to its spines
+  await page.locator('#simEvpnNext').click();
+  await expect(goal).toHaveAttribute('data-complete', 'false');
+  await expect(goal).toContainText('Case 2 of 5');
+  await page.locator('[data-sim-node="leaf02"]').click();
+  await input.fill('nv config patch /home/cumulus/datahall/evpn-practice.txt'); await input.press('Enter');
+  await input.fill('nv config diff'); await input.press('Enter');
+  await expect(out).toContainText('+ nv set vrf default router bgp neighbor swp3 address-family l2vpn-evpn state enabled');
+  await input.fill('nv config apply'); await input.press('Enter');
+  await expect(goal).toHaveAttribute('data-complete', 'true');
+  // Restart keeps the case
+  await page.locator('#simRestart').click();
+  await expect(goal).toContainText('Case 2 of 5');
+  await expect(goal).toHaveAttribute('data-complete', 'false');
   expect(new URL(page.url()).searchParams.get('lab')).toBe('evpn');
 });
