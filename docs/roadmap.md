@@ -10,16 +10,15 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (first DSX Air import)
+## Now (network configuration practice in the browser)
 
-With an NGC account, follow the [first import checklist](../samples/dsx-air/#first-import-checklist) for both labs. Record image availability, node instruction results and whether Vera Rubin's switch configuration takes effect at boot. Live verification is pending.
+The [practice lab](https://datahall.qfc.network/?lang=en&lab) already supports inspecting routes and [troubleshooting disconnected links](../samples/dsx-air/#practice-without-an-account) without an account. Configuration is read-only today. Next, let learners stage changes with `nv set` and `nv unset` on an unconfigured fabric. After `nv config apply`, update BGP sessions, routes and reachability. Include an exercise where learners restore a missing neighbor and verify the repair.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Configuration in the practice lab: `nv set`, `nv unset` and `nv config apply` on a fabric that starts unconfigured, with BGP state that follows, and a few troubleshooting exercises. The lab is read-only today.
 - Defer other vendors’ Ethernet, front-end and storage networks, congestion and user-editable device parameters. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
@@ -109,4 +108,4 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - Record a GIF or short video. The material is ready: scenarios, one-click repair, layout from a goal, and the flow along the links.
 - Pick distribution channels (HN, X, Zhihu, WeChat) and write the launch copy.
 - Review analytics after a meaningful period before deciding whether to add a third language.
-- Import an exported lab into NVIDIA DSX Air. It needs an NGC organization that is eligible for the free trial; two attempts on 2026-12-19, one with a Gmail address and one with a custom domain, were both refused as not eligible. Check the three open points at the end of the [Spectrum-X note](spectrum-x-review-2026-12-19.md).
+- **DSX Air import (on hold)** — When access is available, use the [first import checklist](../samples/dsx-air/#first-import-checklist) to verify images, node instructions and boot configuration for both examples. Browser practice and offline export checks can proceed independently.
