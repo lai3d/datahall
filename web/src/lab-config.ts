@@ -1,5 +1,6 @@
 // The per-switch fabric.txt is both the answer key and the vocabulary of the exercise.
 // Keep names and address assignments tied to the plan. AS numbers may be changed to practice mismatches.
+import type {Lang} from './i18n.ts';
 import type {Lab, LabLink} from './lab-export.ts';
 import type {SimDevice} from './lab-sim.ts';
 
@@ -16,9 +17,46 @@ export function drawChallenge(lab: Lab, previous?: Challenge, random = Math.rand
   return {fault: faults[Math.floor(random() * faults.length)], target: links[Math.floor(random() * links.length)]};
 }
 
-// A bare ?lab and previously ignored query values still open the configured starter.
-export function starterMode(param: string | null): LabMode | null{
+// Public v1 case numbers belong to the two-rack GB300 starter. Keep these assignments stable
+// across link reordering and UI changes. The URL need not spell out the answer.
+const CASES = [
+  {leaf: 'leaf01', spine: 'spine01', repair: '07', 'as-mismatch': '18', 'missing-route': '02'},
+  {leaf: 'leaf01', spine: 'spine02', repair: '12', 'as-mismatch': '03', 'missing-route': '21'},
+  {leaf: 'leaf02', spine: 'spine01', repair: '16', 'as-mismatch': '08', 'missing-route': '23'},
+  {leaf: 'leaf02', spine: 'spine02', repair: '01', 'as-mismatch': '15', 'missing-route': '10'},
+  {leaf: 'leaf03', spine: 'spine01', repair: '24', 'as-mismatch': '04', 'missing-route': '13'},
+  {leaf: 'leaf03', spine: 'spine02', repair: '06', 'as-mismatch': '20', 'missing-route': '09'},
+  {leaf: 'leaf04', spine: 'spine01', repair: '14', 'as-mismatch': '11', 'missing-route': '17'},
+  {leaf: 'leaf04', spine: 'spine02', repair: '05', 'as-mismatch': '22', 'missing-route': '19'},
+].flatMap(row => FAULTS.map(fault => ({leaf: row.leaf, spine: row.spine, fault, id: row[fault]})));
+
+export function starterCaseId({target, fault}: Challenge): string | undefined{
+  return CASES.find(c => c.leaf === target.a.node && c.spine === target.b.node && c.fault === fault)?.id;
+}
+
+export const caseParam = (id: string) => 'case-v1-' + id;
+
+export function readStarterCase(lab: Lab, param: string): Challenge | undefined{
+  const c = CASES.find(c => param === caseParam(c.id));
+  if (!c) return undefined;
+  const target = lab.links.find(l => l.kind === 'trunk' && l.a.node === c.leaf && l.b.node === c.spine);
+  return target && {fault: c.fault, target};
+}
+
+export function starterCaseUrl(href: string, lang: Lang, id: string): string{
+  const url = new URL(href);
+  url.username = url.password = '';
+  url.hash = url.search = '';
+  url.searchParams.set('lang', lang);
+  url.searchParams.set('lab', caseParam(id));
+  return url.href;
+}
+
+export type StarterRequest = LabMode | {caseParam: string};
+// A bare ?lab and unrelated query values still open the configured starter.
+export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
+  if (param.startsWith('case-')) return {caseParam: param};
   return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route' || param === 'empty' ? param : 'ready';
 }
 

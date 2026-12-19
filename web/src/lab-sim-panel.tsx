@@ -2,8 +2,8 @@
 // Everything here is view state of the open dialog: which links are disconnected, the scrollback of every device and
 // the command history. Closing the dialog discards it, and nothing reaches the hall, the layout or the exports
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
-import {tr} from './i18n.ts';
-import {drawChallenge, REDISTRIBUTE, repairLink, type LabMode} from './lab-config.ts';
+import {getLang, tr} from './i18n.ts';
+import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
@@ -69,15 +69,45 @@ function RepairExercise({sim, net, target, inspect, fill}: {
   </>;
 }
 
-export function LabSim({lab, starter, initialMode = 'ready', onClose}: {
-  lab: Lab; starter?: boolean; initialMode?: LabMode; onClose(): void;
+// Keyed by case number so an earlier clipboard request cannot update the next round.
+function ShareCase({id}: {id: string}){
+  const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
+  const url = starterCaseUrl(location.href, getLang(), id);
+  async function copy(){
+    setStatus('copying');
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus('copied');
+    } catch {
+      setStatus('manual');
+    }
+  }
+  return <div id="simShare">
+    <div className="row">
+      <strong id="simCaseId">{tr('simCase', {id})}</strong>
+      <button type="button" id="simCopyCase" disabled={status === 'copying'} onClick={copy}>{tr('simCopyCase')}</button>
+      <span className="sub" role="status">{tr(status === 'copied' ? 'simCaseCopied' : status === 'manual' ? 'simCaseManual' : 'simCaseHint')}</span>
+    </div>
+    {status === 'manual' && <input type="text" id="simCaseUrl" readOnly value={url} aria-label={tr('simCopyCase')}
+      onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
+  </div>;
+}
+
+export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onClose}: {
+  lab: Lab; starter?: boolean; initialMode?: StarterRequest; onParamChange?(param: string): void; onClose(): void;
 }){
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null), out = useRef<HTMLPreElement>(null);
   const started = useRef(Date.now());
   const first = repairLink(lab);
-  const [mode, setMode] = useState<LabMode>(first || initialMode === 'empty' ? initialMode : 'ready');
-  const [sim, setSim] = useState(() => buildSim(lab, mode === 'challenge' ? drawChallenge(lab) : mode));
+  const [shared] = useState(() => typeof initialMode === 'object' ? readStarterCase(lab, initialMode.caseParam) : undefined);
+  const [invalidCase, setInvalidCase] = useState(typeof initialMode === 'object' && !shared);
+  const [mode, setMode] = useState<LabMode>(() => {
+    if (typeof initialMode === 'object') return shared ? 'challenge' : 'ready';
+    return first || initialMode === 'empty' ? initialMode : 'ready';
+  });
+  const [sim, setSim] = useState(() => buildSim(lab, mode === 'challenge' ? shared ?? drawChallenge(lab) : mode));
   const {devices, challenge} = sim;
+  const caseId = starter && challenge && starterCaseId(challenge);
   const target = challenge?.target ?? first;
   const exercise = mode !== 'empty' && mode !== 'ready' && target;
   const [state, setState] = useState<SimState>(START);
@@ -104,7 +134,9 @@ export function LabSim({lab, starter, initialMode = 'ready', onClose}: {
   function restart(next: LabMode, redraw = false){
     const setup = next === 'challenge' ? (challenge && !redraw ? challenge : drawChallenge(lab, challenge)) : next;
     const fresh = buildSim(lab, setup);
-    setMode(next); setSim(fresh); setState(START);
+    const id = fresh.challenge && starterCaseId(fresh.challenge);
+    onParamChange?.(id ? caseParam(id) : next);
+    setInvalidCase(false); setMode(next); setSim(fresh); setState(START);
     setNode(fresh.challenge?.target.a.node ?? first?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
     setLogs({}); setHistory({}); setDraft(''); setRecall(-1);
     input.current?.focus();
@@ -181,6 +213,8 @@ export function LabSim({lab, starter, initialMode = 'ready', onClose}: {
               {challenge && <button type="button" id="simNext" onClick={() => restart('challenge', true)}>{tr('simNext')}</button>}
             </div>
             <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>
+            {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
+            {caseId && <ShareCase key={caseId} id={caseId} />}
             {exercise && <RepairExercise key={mode} sim={sim} net={net} target={exercise}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(cmd); }} />}

@@ -69,6 +69,10 @@ test('practice lab: inspection commands answer from the fabric, and a cut link s
   await page.locator('#simOpen').click();
   await expect(log).toContainText('Connected to leaf01');
   await expect(log).not.toContainText('swp3');
+  // Custom planes can have the same switch names as the starter.
+  await page.locator('#simMode').selectOption('challenge');
+  await expect(page.locator('#simProbe')).toBeVisible();
+  await expect(page.locator('#simShare, #simCopyCase')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -273,5 +277,89 @@ test('random challenge hides the answer, repeats the same case and explains each
   await page.locator('#simMode').selectOption('repair');
   await expect(page.locator('#sim details')).toHaveCount(1);
   await expect(page.locator('#simNext')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('copying a starter challenge shares only the original case across tabs', async ({page, context}) => {
+  const errors = await openApp(page, '/?lang=zh&lab=challenge&campaign=private' + HALL);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {value: {
+      writeText: async (url: string) => sessionStorage.setItem('caseUrl', url),
+    }});
+  });
+  const goal = await page.locator('#simGoal').innerText();
+  const id = (await page.locator('#simCaseId').innerText()).match(/\d{2}/)![0];
+  const input = page.locator('#simInput');
+  for (const line of ['hostname', 'nv set router bgp autonomous-system 65300', 'nv config apply', 'nv unset interface swp1']){
+    await input.fill(line);
+    await input.press('Enter');
+  }
+  await page.locator('[data-link]').first().press('Enter');
+  await page.locator('#simCopyCase').click();
+  await expect(page.locator('#simShare')).toContainText('链接已复制');
+  const link = await page.evaluate(() => sessionStorage.getItem('caseUrl')!);
+  expect(link).toBe(new URL('/?lang=zh&lab=case-v1-' + id, page.url()).href);
+  await expect(page.locator('#simDiscard')).toBeVisible();
+  expect(page.url()).toContain('campaign=private');
+
+  const saved = await page.evaluate(() => localStorage.getItem('dchall.v1'));
+  const recipient = await context.newPage();
+  recipient.on('pageerror', error => errors.push(error.message));
+  await recipient.goto(link);
+  await recipient.waitForFunction(() => !!window.__datahall);
+  expect(recipient.url()).toBe(link);
+  await expect(recipient.locator('#simCaseId')).toContainText(id);
+  await expect(recipient.locator('#simGoal')).toHaveText(goal);
+  await expect(recipient.locator('#sim')).toHaveAttribute('data-links-down', '0');
+  await expect(recipient.locator('#simDiscard, #simReview, #simChecks')).toHaveCount(0);
+  await expect(recipient.locator('#simOut')).not.toContainText('hostname');
+  await recipient.locator('#simInput').fill('nv show router bgp');
+  await recipient.locator('#simInput').press('Enter');
+  await expect(recipient.locator('#simOut')).not.toContainText('65300');
+  await recipient.locator('#simNext').click();
+  await expect(recipient.locator('#simCaseId')).not.toContainText(id);
+  const next = await recipient.locator('#simCaseId').innerText();
+  expect(recipient.url()).toBe(new URL('/?lang=zh&lab=case-v1-' + next.match(/\d{2}/)![0], link).href);
+  await recipient.reload();
+  await expect(recipient.locator('#simCaseId')).toHaveText(next);
+  await recipient.waitForFunction(() => !!window.__datahall);
+  await recipient.locator('#simClose').click();
+  await expect(recipient.locator('#sim')).toHaveCount(0);
+  expect(new URL(recipient.url()).search).toBe('?lang=zh');
+  expect(new URL(recipient.url()).hash).toContain('gb200:4.3');
+  expect(await recipient.evaluate(() => localStorage.getItem('dchall.v1'))).toBe(saved);
+  expect(errors).toEqual([]);
+});
+
+test('copying a solved case offers a clean selectable link when the clipboard is blocked', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=case-v1-18');
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+  await page.locator('#simProbe button').first().click();
+  await expect(page.locator('#simOut')).toContainText('Bad peer AS');
+  for (const line of ['nv set vrf default router bgp neighbor swp3 remote-as external', 'nv config apply']){
+    await page.locator('#simInput').fill(line);
+    await page.locator('#simInput').press('Enter');
+  }
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'true');
+  await page.locator('#simCopyCase').click();
+  const manual = page.locator('#simCaseUrl');
+  await expect(manual).toHaveValue(page.url());
+  await manual.click();
+  expect(await manual.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!))).toBe(page.url());
+  await page.reload();
+  await expect(page.locator('#simReview, #simCaseUrl')).toHaveCount(0);
+  await page.locator('#simProbe button').first().click();
+  await expect(page.locator('#simOut')).toContainText('Bad peer AS');
+  expect(errors).toEqual([]);
+});
+
+test('invalid case links warn instead of drawing a different fault', async ({page}) => {
+  const errors = await openApp(page, '/?lab=case-v2-99&lang=en');
+  await expect(page.locator('#simInvalidCase')).toContainText('Unknown case');
+  await expect(page.locator('#simMode')).toHaveValue('ready');
+  await expect(page.locator('#simShare')).toHaveCount(0);
+  await page.locator('#simMode').selectOption('challenge');
+  await expect(page.locator('#simInvalidCase')).toHaveCount(0);
+  await expect(page.locator('#simCopyCase')).toBeVisible();
   expect(errors).toEqual([]);
 });

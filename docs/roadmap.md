@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (repeatable challenge links)
+## Now (troubleshooting debrief)
 
-Let instructors share a specific two-rack GB300 challenge so learners can compare how they diagnosed it. Reproduce only the initial case. Keep terminal history, edits and personal halls out of the link. Retain the random entry point.
+After a two-rack GB300 challenge passes, let learners copy a short debrief in the current UI language. Include the case link, original cause and verification results. Generate it on request and exclude commands, terminal history and personal hall details.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Let instructors share a specific two-rack GB300 challenge so learners can compar
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Repeatable challenge links](https://datahall.qfc.network/?lang=en&lab=case-v1-18). The two-rack GB300 starter has 24 numbered cases. **Copy case link** shares only the language and case number. Everyone starts with the original fault and keeps their own hall (2026-12-19).
 - ✅ [Random fault challenge](https://datahall.qfc.network/?lang=en&lab=challenge). Start with a failed ping on a randomly selected uplink. After the repair, review the cause and verify the neighbor, return route and round trip. Retry the case or draw a different fault (2026-12-19).
 - ✅ [Link up, BGP down](https://datahall.qfc.network/?lang=en&lab=as-mismatch) and [BGP up, ping fails](https://datahall.qfc.network/?lang=en&lab=missing-route). Inspect the neighbor, return route and ping on the relevant switches. The repair check also verifies the planned local AS numbers (2026-12-19).
 - ✅ [Switch configuration practice](../samples/dsx-air/#repair-a-missing-neighbor). Start with blank switches or repair a missing BGP neighbor. Stage, inspect and apply edits per switch. The repair check verifies the session and a ping round trip. Closing the lab discards changes (2026-12-19).

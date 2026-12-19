@@ -1,4 +1,4 @@
-import type {LabMode} from './lab-config.ts';
+import type {StarterRequest} from './lab-config.ts';
 import type {DrillStep} from './drill.ts';
 import type {Group} from 'three';
 import {toItem, toEntry} from './edit.ts';
@@ -43,7 +43,7 @@ export interface UiState {
   panelCollapsed: boolean; // narrow screens: the panel is folded down to its status bar
   goal: GoalSummary | null;  // result of the last goal-based layout, shown under the form until the next change
   method: string | null;    // section of the methodology dialog to show; null when closed
-  practice: LabMode | null; // initial starter exercise from the header or ?lab, null when closed
+  practice: StarterRequest | null; // initial starter exercise from the header or ?lab, null when closed
   lastPlaced: string | null; // device type placed by the last tap, for the stage bar's feedback; cleared when the tool changes
   mode: PanelMode;          // which panel group is open; view state, remembered in localStorage
   pinned: PinnedDesign | null;  // the design the current hall is compared with
