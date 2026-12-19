@@ -30,6 +30,15 @@ html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4;
   display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #stage{position:relative;flex:1;min-height:42vh;background:var(--hall)}
+/* An article owns the page scroll. Reserve a line below the canvas for the caption. */
+[data-embed] #panel{display:none}
+[data-embed] #stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0}
+#embedViewport{width:100%;flex:1;min-height:0}
+[data-embed] #stage canvas{cursor:grab}
+[data-embed] #stage canvas:active{cursor:grabbing}
+#embedCaption{width:100%;margin:0;padding:9px 14px;text-align:center;font-size:clamp(14px,2vw,17px);
+  font-weight:500;font-variant-numeric:tabular-nums;background:var(--panel);border-top:1px solid var(--line)}
+#embedCode{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:6px}
 #pendingEditor{min-width:0;margin:0;padding:0;border:0;pointer-events:none}
 #sceneStatus{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;overflow:auto}
 #sceneStatus p{max-width:34ch;margin:0;font-size:17px;font-weight:600}

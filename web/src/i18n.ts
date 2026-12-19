@@ -19,7 +19,7 @@ export const LANGS: {id: Lang; label: string; html: string}[] = [{id: 'en', labe
 export const DEFAULT_LANG: Lang = 'en';
 let lang: Lang = DEFAULT_LANG;
 
-const isLang = (id: string): id is Lang => id in MESSAGES;
+const isLang = (id: string): id is Lang => Object.hasOwn(MESSAGES, id);
 export const getLang = (): Lang => lang;
 export function setLang(id: string): Lang{ if (isLang(id)) lang = id; return lang; }
 export const htmlLang = (): string => LANGS.find(l => l.id === lang)!.html;

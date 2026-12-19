@@ -4,11 +4,13 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {FabricBundle, SwitchAnchor} from './fabric-links.ts';
 import {clearFaces, faceMaps, sideMaps, METER_X} from './rack-faces.ts';
 import {CAT} from './catalog.ts';
-import {GRID, clamp, keyOf, centerX, newWidth} from './grid.ts';
+import {GRID, clamp, keyOf, centerX, newWidth, fits, occupiedCells} from './grid.ts';
+import {toItem} from './edit.ts';
+import {DEFAULT_FABRIC} from './fabric.ts';
 import {supplyLoads} from './supply.ts';
 import {state, isActive, inView} from './state.ts';
 import type {PlacedItem} from './state.ts';
-import type {FeedField, Item, Pos} from './types.ts';
+import type {FeedField, Item, Layout, Pos} from './types.ts';
 import type {Loads} from './supply.ts';
 import {METER_SEGMENTS, flowPositions, meterFor, pathLength, pointAlong} from './viz.ts';
 import type {Meter, Vec} from './viz.ts';
@@ -156,11 +158,27 @@ function makeMesh(key: string, it: Item): THREE.Group{
   return g;
 }
 
-// The model is built before it goes into state.items, so mesh may not exist yet in the parameter type
-export function addMesh(key: string, it: Item & {mesh?: THREE.Group}): void{
+function addMesh(key: string, it: Item): THREE.Group{
   dirty = true;
-  it.mesh = makeMesh(key, it);
-  itemRoot.add(it.mesh);
+  const mesh = makeMesh(key, it);
+  itemRoot.add(mesh);
+  return mesh;
+}
+
+export function placeItem(it: Item): void{
+  if (!Object.hasOwn(CAT, it.type) || !fits(it, occupiedCells(state.items.values()), GRID)) return;
+  const key = keyOf(it.x, it.z);
+  state.items.set(key, {...it, mesh: addMesh(key, it)});
+}
+
+// Editor and article views use the same layout, including legacy footprints and manual feeds.
+export function replaceLayout(p: Layout): void{
+  state.items.forEach(removeMesh);
+  state.items.clear();
+  state.selected = null;
+  state.utility = p.u;
+  state.fabric = {...(p.fabric ?? DEFAULT_FABRIC)};
+  for (const entry of p.list) placeItem(toItem(entry));
 }
 // Drag move: the device already has its new position and key in state; only move the model here
 export function moveMesh(it: PlacedItem, key: string): void{
@@ -400,7 +418,7 @@ export function retheme(): void{
   dirty = true;
   buildHall();
   clearFaces();
-  state.items.forEach((it, key) => { removeMesh(it); addMesh(key, it); });
+  state.items.forEach((it, key) => { removeMesh(it); it.mesh = addMesh(key, it); });
   ghosts.splice(0).forEach(g => { scene.remove(g); g.geometry.dispose(); });
   rebuildLinks(); setOutline();
 }

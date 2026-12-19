@@ -20,7 +20,13 @@
 <meta property="og:image:alt" content="A row of Vera Rubin NVL72 racks with CDUs, power panels and network racks in a 3D data hall">
 <meta name="twitter:card" content="summary_large_image">
 <!-- A theme chosen with the panel's switch (main.ts) applies before the first paint; without one the page follows the system -->
-<script>try{var t=localStorage.getItem('datahall.theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>
+if (new URLSearchParams(location.search).has('embed')) document.documentElement.dataset.embed = '';
+else try {
+  const t = localStorage.getItem('datahall.theme');
+  if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+} catch {}
+</script>
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
@@ -29,6 +35,6 @@
 <div id="stage"></div>
 <main id="panel"></main>
 
-<script type="module" src="./src/main.ts"></script>
+<script type="module" src="./src/entry.ts"></script>
 </body>
 </html>

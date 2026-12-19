@@ -14,6 +14,16 @@ export default {
   hudIt: 'IT load',
   hudPue: 'Estimated PUE',
   // The 3D view is focusable: label and keyboard cursor readout (main.ts)
+  embedTitle: '3D GPU data hall',
+  embedControls: 'Drag or use the arrow keys to rotate the hall. Use plus and minus to zoom.',
+  embedCaption: ({n, gpus, load}: {n: number; gpus: number; load: string}) =>
+    `This hall has ${plural(n, 'device', 'devices')} and ${plural(gpus, 'GPU', 'GPUs')}, with an estimated IT load of ${load}.`,
+  embedEmpty: 'This hall has no equipment yet.',
+  embedPartial: 'Some details of the shared layout could not be loaded.',
+  embedInvalid: 'This shared layout could not be loaded.',
+  embedCopy: 'Copy embed code',
+  embedCopied: 'Embed code copied. Paste it into the HTML of your article.',
+  embedManual: 'Select and copy the embed code below.',
   sceneLoading: 'Loading the 3D hall…',
   sceneLoadFailed: 'The 3D view could not load. Check your connection and try again.',
   sceneInitFailed: 'The 3D view could not start. Check that your browser supports WebGL 2 and try again.',
