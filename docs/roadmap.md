@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (inspect applied local AS numbers from a hint)
+## Now (inspect both BGP neighbors)
 
-When an applied local AS differs from the plan, let learners run `nv show router bgp` on either target switch from the exercise hint and compare the output with the plan. Preserve each terminal’s draft and staged changes. In challenges, keep the mismatch hidden until the learner requests a hint or preview.
+When a session reports `Bad peer AS`, offer checks for both endpoints under **How to read the output** in challenges. Query the actual port at each end of the target link so learners can compare the observed and expected remote AS numbers. Keep the first hint generic and preserve drafts and staged edits.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ When an applied local AS differs from the plan, let learners run `nv show router
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Inspect applied local AS numbers from a hint](../samples/dsx-air/#practice-without-an-account). When an applied local AS differs from the plan, run `nv show router bgp` on either endpoint. The second hint shows the planned values. Both terminals retain their drafts and staged edits (2026-12-19).
 - ✅ [Preview local AS mismatches](../samples/dsx-air/#practice-without-an-account). See the planned, current and projected local AS for either endpoint with a missing or incorrect value. The preview explains why a successful ping can still leave an exercise incomplete (2026-12-19).
 - ✅ [Preview return routes and ping](../samples/dsx-air/#practice-without-an-account). Compare current and projected results for the exercise path, even when BGP sessions stay up. Only applied settings count toward the exercise (2026-12-19).
 - ✅ [Preview BGP sessions](../samples/dsx-air/#practice-without-an-account). See which sessions would come up or go down if only the selected switch applied its edits. The preview lists both ports, respects disconnected cables and leaves history and grading unchanged (2026-12-19).
