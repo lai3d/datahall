@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (choose practice by learning goal)
+## Now (first network checks)
 
-Group the exercise menu into configuration basics, guided troubleshooting, blind and mixed challenges, and EVPN and RoCE. Add brief descriptions to help beginners choose a starting point without revealing blind answers. Preserve existing links, case numbers, keyboard controls and session recovery.
+Offer an optional walkthrough on the configured starter fabric. Guide learners through inspecting BGP neighbors, testing ping, disconnecting one uplink, repeating the checks and reconnecting it. Use the observed results to explain how ping can still work after redundancy decreases. Preserve free exploration and terminal drafts.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Group the exercise menu into configuration basics, guided troubleshooting, blind
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Choose an exercise by learning goal](../samples/dsx-air/#choose-an-exercise). Compare the available groups without changing the current case or drafts. The menu keeps its keyboard controls and adapts to the available uplinks and hosts (2026-12-19).
 - ✅ [Copy a mixed practice summary](../samples/dsx-air/#four-mixed-troubleshooting-rounds). After all repairs pass, copy diagnoses, faults, checks and scores for the original and follow-up sets separately from a single round. The link starts a new random set. The summary omits hall and terminal details (2026-12-19).
 - ✅ [Retry missed diagnoses](https://datahall.qfc.network/?lang=en&lab=mixed). After four verified repairs, retry only incorrect and skipped diagnoses. Keep the original score visible, score the follow-up separately and compare both tables on completion (2026-12-19).
 - ✅ [Four mixed troubleshooting rounds](https://datahall.qfc.network/?lang=en&lab=mixed). Practice both route faults, a missing spine neighbor and a missing spine local AS once each. Verify repairs before advancing, then review first diagnoses, accuracy, skips and repair results (2026-12-19).

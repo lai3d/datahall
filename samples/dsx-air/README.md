@@ -6,6 +6,21 @@ Both Spectrum-X exports passed offline checks. Live import is on hold until DSX 
 
 [Open the two-rack GB300 lab](https://datahall.qfc.network/?lang=en&lab) and stay on `leaf01`. The browser starts with a configured teaching model. No JSON upload is needed.
 
+### Choose an exercise
+
+The **Exercise** menu groups activities by learning goal. **Compare other goals** lets you read the other group descriptions while keeping the current case, command drafts and staged changes. Selecting a different exercise clears them.
+
+| Learning goal | Where to begin |
+| --- | --- |
+| Configuration basics | Inspect neighbors and routes on **Configured fabric**. Try **Start from scratch** when you want to configure the switches yourself. |
+| Guided troubleshooting | Choose [Repair a missing neighbor](https://datahall.qfc.network/?lang=en&lab=repair) and use the hints to check your work. |
+| Blind and mixed challenges | Diagnose a symptom in a [single round](https://datahall.qfc.network/?lang=en&lab=route-challenge) or try [four mixed rounds](https://datahall.qfc.network/?lang=en&lab=mixed). |
+| EVPN and RoCE | Check [host connectivity over VXLAN](https://datahall.qfc.network/?lang=en&lab=evpn) or [lossless mode and adaptive routing](https://datahall.qfc.network/?lang=en&lab=roce). |
+
+On a custom plane, the menu and guide show only available groups. Guided troubleshooting and challenges need a leaf–spine uplink. EVPN needs at least two hosts. The menu still offers RoCE with one host.
+
+### Using the terminal
+
 Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting and changing exercises or cases clear all drafts. Closing the lab keeps them until the page reloads.
 
 Under **Resume work** above the terminal, **Draft** means a command is still in the input field. **Staged** means a switch has configuration changes waiting for you to apply or discard. A device can show both. Select its name to focus its terminal and return to the draft, even if you were browsing history. Selecting a device never runs a command.
@@ -192,6 +207,17 @@ The first command after `cd` checks both committed files. The second compares a 
 [Export assumptions and limits](../../docs/spectrum-x-review-2026-12-19.md#lab-export)
 
 ## 中文速查
+
+**[按学习目标选择练习](https://datahall.qfc.network/?lang=zh&lab)**　点击「对比其他练习目标」可查看其他分组的说明，当前题目、草稿和暂存配置都会保留。切换练习会清空这些内容。
+
+| 学习目标 | 建议起点 |
+| --- | --- |
+| 基础配置 | 先在「已配置网络」查看邻居和路由，熟悉后选择「从空白开始」自行配置交换机。 |
+| 引导排障 | 从[修复缺失的邻居](https://datahall.qfc.network/?lang=zh&lab=repair)入手，按提示逐项检查。 |
+| 盲测与混合练习 | 根据症状独立判断，可先做[单题盲测](https://datahall.qfc.network/?lang=zh&lab=route-challenge)，再试[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)。 |
+| EVPN 与 RoCE | 检查 [VXLAN 上的主机连通性](https://datahall.qfc.network/?lang=zh&lab=evpn)，或核对[无损模式与自适应路由](https://datahall.qfc.network/?lang=zh&lab=roce)。 |
+
+自定义网络的菜单和指南只显示可用的练习。引导排障和挑战需要叶交换机与脊交换机之间的上联。EVPN 至少需要两台主机，只有一台主机时仍可练习 RoCE。
 
 **[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)**　也可在自定义网络的练习窗口选择「四题混合排障」。系统随机排列四种故障，每种出现一次。先看症状，再按下方说明检查路由或 BGP 邻居。
 

@@ -4,6 +4,83 @@ import {openApp, openMode} from './helpers.ts';
 
 const HALL = '#layout=4,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,cdu:8.5,rpp:9.5,@f:1_rail_sx';
 
+for (const lang of ['en', 'zh']){
+  test(`exercise guide compares goals without changing a numbered case in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=case-v1-18`);
+    const names = lang === 'zh' ? ['基础配置', '引导排障', '盲测与混合练习', 'EVPN 与 RoCE']
+      : ['Configuration basics', 'Guided troubleshooting', 'Blind and mixed challenges', 'EVPN and RoCE'];
+    const mode = page.locator('#simMode'), description = page.locator('#simModeDescription');
+    const compare = page.locator('#simCompareGoals'), guide = page.locator('#simOtherGoals');
+    const input = page.locator('#simInput'), id = page.locator('#simCaseId');
+    const url = page.url();
+    await expect(mode).toHaveAccessibleName(lang === 'zh' ? '练习' : 'Exercise');
+    await expect(mode).toHaveValue('challenge');
+    expect(await mode.locator('optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')))).toEqual(names);
+    await expect(mode.locator('option')).toHaveCount(15);
+    await expect(description.locator('strong')).toHaveText(names[2]);
+    await expect(mode).toHaveAccessibleDescription(await description.innerText());
+    await expect(id).toContainText('18');
+    await input.fill('unfinished command');
+    await expect(guide).toBeHidden();
+    await compare.press('Enter');
+    await expect(compare).toHaveAttribute('aria-expanded', 'true');
+    await expect(guide).toBeVisible();
+    await expect(guide.locator('dt')).toHaveText([names[0], names[1], names[3]]);
+    await expect(guide.locator('dd')).toHaveCount(3);
+    await expect(guide).not.toContainText(/Bad peer AS|remote-as|对端 AS|nv set|leaf01|spine01/);
+    await expect(page.locator('#simReview, #simChecks, #simDebrief')).toHaveCount(0);
+    await compare.press('Space');
+    await expect(guide).toBeHidden();
+    await expect(input).toHaveValue('unfinished command');
+    expect(page.url()).toBe(url);
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    await expect(mode).toHaveValue('challenge');
+    await expect(id).toContainText('18');
+    await expect(input).toHaveValue('unfinished command');
+    await expect(description.locator('strong')).toHaveText(names[2]);
+    await compare.click();
+    await mode.selectOption('repair');
+    await expect(guide).toBeHidden();
+    await expect(description.locator('strong')).toHaveText(names[1]);
+    await expect(input).toHaveValue('');
+    await mode.press('Home');
+    await expect(mode).toHaveValue('ready');
+    await expect(description.locator('strong')).toHaveText(names[0]);
+    await mode.press('ArrowDown');
+    await expect(mode).toHaveValue('empty');
+    await expect(input).toBeFocused();
+    await mode.press('End');
+    await expect(mode).toHaveValue('roce');
+    await expect(description.locator('strong')).toHaveText(names[3]);
+    await expect(page.locator('#simRoceNext')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the menu and guide offer EVPN only when the plane has two hosts', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en' + HALL.replace('0.3-1.3', '0.3'));
+  await openMode(page, 'design');
+  const open = page.locator('#simOpen'), mode = page.locator('#simMode'), guide = page.locator('#simOtherGoals');
+  await open.click();
+  await expect(page.locator('#lab')).toHaveAttribute('data-hosts', '1');
+  await expect(mode.locator('option[value=evpn]')).toHaveCount(0);
+  await expect(mode.locator('option[value=roce]')).toHaveCount(1);
+  await page.locator('#simCompareGoals').click();
+  await expect(guide).not.toContainText('EVPN');
+  await expect(guide.locator('dt').last()).toHaveText('RoCE');
+  await mode.selectOption('roce');
+  await expect(page.locator('#simModeDescription')).not.toContainText('EVPN');
+  await page.locator('#simClose').click();
+  await page.locator('#labHosts').selectOption('2');
+  await open.click();
+  await expect(page.locator('#lab')).toHaveAttribute('data-hosts', '2');
+  await mode.selectOption('evpn');
+  await expect(page.locator('#simModeDescription strong')).toHaveText('EVPN and RoCE');
+  await expect(page.locator('#simEvpnNext')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('practice lab: inspection commands answer from the fabric, and a cut link shows in the neighbors', async ({page}) => {
   const errors = await openApp(page, `/?lang=en${HALL}`);
   await openMode(page, 'design');
