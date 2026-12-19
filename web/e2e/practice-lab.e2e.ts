@@ -428,6 +428,73 @@ for (const lang of ['en', 'zh']){
   });
 }
 
+for (const lang of ['en', 'zh']){
+  test(`continue from first checks to the dual uplink drill in place in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=first-checks`);
+    const zh = lang === 'zh', source = page.url();
+    const target = new URL(`/?lang=${lang}&lab=dual-uplink`, source).href;
+    const next = page.locator('#simFirstNext'), drill = page.locator('#simUplinks');
+    const input = page.locator('#simInput'), log = page.locator('#simOut');
+    const copy = page.locator('#simCopyGuide'), manual = page.locator('#simGuideUrl');
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+    for (let round = 0; round < 2; round++){
+      await expect(next).toHaveCount(0);
+      await page.locator('#simFirstProbe').click();
+      await page.locator('#simFirstProbe').click();
+      if (zh) await page.locator('#simFirstTrace').click();
+      await expect(next).toHaveCount(0);
+      await page.locator('#simFirstLink').click();
+    }
+    await expect(next).toHaveAccessibleName(zh ? '开始双上联中断练习' : 'Start dual uplink outage drill');
+    await expect(page.locator('#simFirstExit')).toBeVisible();
+    await expect(page.locator('#simFirstDebrief')).toBeVisible();
+
+    // Leave a separate cable disconnected and a different pending edit on each switch.
+    const other = page.locator('[data-link="leaf03:swp3"]');
+    await other.press('Enter');
+    await input.fill('nv unset interface swp1');
+    await input.press('Enter');
+    await input.fill('leaf draft');
+    const leafLog = await log.innerText();
+    await page.locator('[data-sim-node="spine02"]').click();
+    const command = 'nv set router bgp autonomous-system 65201';
+    await input.fill(command);
+    await input.press('Enter');
+    await input.fill('spine draft');
+    await input.press('ArrowUp');
+    const spineLog = await log.innerText();
+    await copy.click();
+    await expect(manual).toHaveValue(source);
+
+    await next.press('Enter');
+    await expect(drill).toHaveAttribute('data-phase', 'baseline');
+    await expect(drill.locator('tbody td')).toHaveText(['established', 'established', 'spine01, spine02', zh ? '通' : 'passed']);
+    await expect(page.locator('#simFirst, #simFirstDebrief, #simGuideUrl, #simUplinkDebrief')).toHaveCount(0);
+    expect(page.url()).toBe(target);
+    await copy.click();
+    await expect(manual).toHaveValue(target);
+    await expect(other).toHaveAttribute('data-down', 'true');
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(2);
+    await expect(page.locator('#sim')).toHaveAttribute('data-node', 'spine02');
+    expect(await log.innerText()).toBe(spineLog);
+    await expect(input).toHaveValue(command);
+    await input.press('ArrowDown');
+    await expect(input).toHaveValue('spine draft');
+    await page.locator('[data-sim-node="leaf01"]').click();
+    expect(await log.innerText()).toBe(leafLog);
+    await expect(input).toHaveValue('leaf draft');
+    await input.press('ArrowUp');
+    await expect(input).toHaveValue('nv unset interface swp1');
+    await input.press('ArrowDown');
+    await page.locator('#simUplinkLink').click();
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    await expect(drill).toHaveAttribute('data-phase', 'degraded');
+    await expect(input).toHaveValue('leaf draft');
+    expect(errors).toEqual([]);
+  });
+}
+
 test('the six first checks still finish without traceroute', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
   await page.locator('#simFirstStart').click();
