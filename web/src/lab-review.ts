@@ -27,6 +27,8 @@ export function challengeReview({fault, target}: Challenge, checks: ReturnType<t
   return {cause, debrief};
 }
 
+export const neighborCommand = (port: string) => `nv show vrf default router bgp neighbor ${port}`;
+
 // The learner may have changed the configuration or cut a link. Read the current checks,
 // keeping the original fault exclusively for the post-repair review.
 export function challengeHints(target: LabLink, checks: ReturnType<typeof checkRepair>){
@@ -40,10 +42,18 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
 
   const inspect = tr('simHintInspect', {leaf, port, spine, prefix});
   if (!session) return {inspect, explain: tr('simHintReadMissing', {leaf, port})};
-  if (session.reason === 'Interface down') return {inspect, explain: tr('simHintReadLink', {leaf, spine})};
+  if (session.reason === 'Interface down') return {
+    inspect, explain: tr('simHintReadLink', {leaf, spine}),
+    probes: [target.a, target.b].map(({node, iface}) => ({
+      node, command: `nv show interface ${iface} link`, label: tr('simInspectLink', {name: node, port: iface}),
+    })),
+  };
   if (session.reason === 'Waiting for peer') return {inspect, explain: tr('simHintReadPeer', {spine, port: target.b.iface})};
   if (session.reason === 'Bad peer AS') return {
-    inspect, explain: tr('simHintReadAs', {leaf, spine}), neighbors: [target.a, target.b],
+    inspect, explain: tr('simHintReadAs', {leaf, spine}),
+    probes: [target.a, target.b].map(({node, iface}) => ({
+      node, command: neighborCommand(iface), label: tr('simInspectNeighbor', {name: node, port: iface}),
+    })),
   };
   if (!returnRoute) return {inspect, explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix})};
   return {inspect, explain: tr('simHintReadPing', {leaf, spine})};

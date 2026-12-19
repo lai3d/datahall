@@ -5,7 +5,7 @@ import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeHints, challengeReview, stagedChanges} from './lab-review.ts';
+import {challengeHints, challengeReview, neighborCommand, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
 import {buildSim, checkRepair, complete, previewSwitch, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
@@ -33,7 +33,6 @@ function noteText(key: NoteKey, arg: string): string{
 }
 
 type Inspect = (node: string, line: string) => void;
-const neighborCommand = (port: string) => `nv show vrf default router bgp neighbor ${port}`;
 
 function ExerciseHints({target, checks, inspect}: {
   target: LabLink; checks: ReturnType<typeof checkRepair>; inspect: Inspect;
@@ -57,11 +56,9 @@ function ExerciseHints({target, checks, inspect}: {
         <div id="simHintReading" aria-live="polite" hidden={step !== 2}>
           {step === 2 && <>
             {hints.explain}
-            {hints.neighbors && <div className="row">
-              {hints.neighbors.map(({node, iface}) =>
-                <button key={node} type="button" onClick={() => inspect(node, neighborCommand(iface))}>
-                  {tr('simInspectNeighbor', {name: node, port: iface})}
-                </button>)}
+            {hints.probes && <div className="row">
+              {hints.probes.map(({node, command, label}) =>
+                <button key={node} type="button" onClick={() => inspect(node, command)}>{label}</button>)}
             </div>}
           </>}
         </div>

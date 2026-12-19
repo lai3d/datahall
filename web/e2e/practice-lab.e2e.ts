@@ -956,6 +956,45 @@ test('guided AS hints explain an unset value and return to the original exercise
   expect(errors).toEqual([]);
 });
 
+test('interface checks distinguish an applied port shutdown from a staged change', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=case-v1-20');
+  const url = page.url(), input = page.locator('#simInput'), log = page.locator('#simOut');
+  const steps = page.locator('#simHintSteps'), reading = page.locator('#simHintReading');
+  const leaf = reading.getByRole('button', {name: 'Check interface on leaf03 swp4'});
+  const spine = reading.getByRole('button', {name: 'Check interface on spine02 swp3'});
+  const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+  await page.locator('[data-sim-node="spine02"]').click();
+  await send('nv unset interface swp3');
+  await send('nv config apply');
+  await send('nv set interface swp3');
+  await input.fill('spine draft');
+  const before = await log.innerText();
+  await page.getByRole('button', {name: 'Show hint', exact: true}).click();
+  await expect(reading).toBeEmpty();
+  await expect(steps).not.toContainText(/Interface down|admin-status|oper-status/);
+  await page.getByRole('button', {name: 'How to read the output'}).click();
+  await expect(reading).toContainText(/Interface down.*admin-status.*oper-status/);
+  expect(await log.innerText()).toBe(before);
+  await leaf.press('Enter');
+  await expect(page.locator('#sim')).toHaveAttribute('data-node', 'leaf03');
+  await expect(log).toContainText('nv show interface swp4 link');
+  await expect(log).toContainText(/admin-status +up\s+oper-status +down/);
+  await spine.click();
+  await expect(page.locator('#sim')).toHaveAttribute('data-node', 'spine02');
+  await expect(log).toContainText('nv show interface swp3 link');
+  await expect(log).toContainText(/admin-status +down\s+oper-status +down/);
+  await expect(input).toHaveValue('spine draft');
+  await expect(page.locator('#simPending .sim-staged')).toHaveCount(1);
+  await expect(page.locator('#simReview, #simFill, #simChecks')).toHaveCount(0);
+  await page.locator('.sim-pending button', {hasText: 'nv config apply'}).click();
+  await expect(leaf).toHaveCount(0);
+  await expect(spine).toHaveCount(0);
+  await expect(reading).toContainText('Bad peer AS');
+  await expect(page.locator('#simGoal')).toHaveAttribute('data-complete', 'false');
+  expect(page.url()).toBe(url);
+  expect(errors).toEqual([]);
+});
+
 test('neighbor checks follow the two live ports and keep staged edits separate from applied evidence', async ({page}) => {
   const errors = await openApp(page, '/?lang=zh&lab=case-v1-15');
   const sim = page.locator('#sim'), input = page.locator('#simInput'), log = page.locator('#simOut');
@@ -993,8 +1032,18 @@ test('neighbor checks follow the two live ports and keep staged edits separate f
   const link = page.locator('[data-link="leaf02:swp4"]');
   await link.press('Enter');
   await expect(reading).toContainText('Interface down');
-  await expect(reading.locator('button')).toHaveCount(0);
+  await expect(leaf).toHaveCount(0);
+  await expect(spine).toHaveCount(0);
+  await reading.getByRole('button', {name: '查看 leaf02 swp4 的接口状态'}).click();
+  await expect(log).toContainText('nv show interface swp4 link');
+  await expect(log).toContainText(/admin-status +up\s+oper-status +down/);
+  await expect(input).toHaveValue('leaf draft');
+  await reading.getByRole('button', {name: '查看 spine02 swp2 的接口状态'}).click();
+  await expect(log).toContainText('nv show interface swp2 link');
+  await expect(log).toContainText(/admin-status +up\s+oper-status +down/);
+  await expect(input).toHaveValue('spine draft');
   await link.press('Enter');
+  await expect(reading).toContainText('Bad peer AS');
   const apply = page.locator('.sim-pending button', {hasText: 'nv config apply'});
   await apply.click();
   await leaf.click();

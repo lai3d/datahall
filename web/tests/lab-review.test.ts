@@ -57,8 +57,11 @@ it.each(['en', 'zh'])('starts with the same inspection for each uplink and expla
     const {target, fault} = challenge;
     const sim = buildSim(lab, challenge);
     const checks = checkRepair(sim, solve(sim, START), target);
-    const {inspect, explain, neighbors} = challengeHints(target, checks)!;
-    expect(neighbors).toEqual(fault === 'as-mismatch' ? [target.a, target.b] : undefined);
+    const {inspect, explain, probes} = challengeHints(target, checks)!;
+    if (fault === 'as-mismatch'){
+      expect(probes).toMatchObject([target.a, target.b].map(({node, iface}) =>
+        ({node, command: 'nv show vrf default router bgp neighbor ' + iface})));
+    } else expect(probes).toBeUndefined();
     for (const field of [target.a.node, target.a.iface, 'session-state', target.b.node, checks.prefix]){
       expect(inspect).toContain(field);
     }
@@ -76,22 +79,47 @@ it('offers neighbor checks only for a live peer AS mismatch, even in a different
   const challenge = readStarterCase(lab, caseParam('02'))!;
   const {target} = challenge, {node, iface} = target.b;
   let sim = buildSim(lab, challenge);
-  const neighbors = () => challengeHints(target, checkRepair(sim, solve(sim, START), target))?.neighbors;
+  const probes = () => challengeHints(target, checkRepair(sim, solve(sim, START), target))?.probes;
+  const expected = [target.a, target.b].map(({node, iface}) => ({node, command: 'nv show vrf default router bgp neighbor ' + iface}));
   const send = (cmd: string) => { sim = run(sim, solve(sim, START), node, cmd, 700).next!; };
   const setPeer = 'nv set vrf default router bgp neighbor ' + iface + ' remote-as ';
   send(setPeer + '65300');
-  expect(neighbors()).toBeUndefined();
+  expect(probes()).toBeUndefined();
   send('nv config apply');
-  expect(neighbors()).toEqual([target.a, target.b]);
+  expect(probes()).toMatchObject(expected);
   send('nv set router bgp autonomous-system 65201');
   send('nv config apply');
-  expect(neighbors()).toBeUndefined();
+  expect(probes()).toBeUndefined();
   send('nv set router bgp autonomous-system 65200');
   send('nv config apply');
-  expect(neighbors()).toEqual([target.a, target.b]);
+  expect(probes()).toMatchObject(expected);
   send(setPeer + 'external');
   send('nv config apply');
-  expect(neighbors()).toBeUndefined();
+  expect(probes()).toBeUndefined();
+});
+
+it.each(['en', 'zh'])('offers the actual interface checks for a disconnected cable on every uplink in %s', lang => {
+  setLang(lang);
+  const links = lab.links.filter(l => l.kind === 'trunk');
+  expect(links).toHaveLength(8);
+  for (const target of links){
+    const sim = buildSim(lab, {target, fault: 'missing-route'});
+    const net = solve(sim, {links: {[lab.links.indexOf(target)]: {down: true, at: 700}}});
+    const hints = challengeHints(target, checkRepair(sim, net, target))!;
+    expect(hints.inspect).not.toContain('Interface down');
+    expect(hints.explain).toMatch(/Interface down.*admin-status.*oper-status/);
+    expect(hints.probes).toHaveLength(2);
+    for (const [i, end] of [target.a, target.b].entries()){
+      const {node, command, label} = hints.probes![i];
+      expect(node).toBe(end.node);
+      expect(label).toContain(end.node + ' ' + end.iface);
+      expect(command).toBe('nv show interface ' + end.iface + ' link');
+      const result = run(sim, net, node, command, 800);
+      expect(result.next).toBeUndefined();
+      expect(result.out.join(' ')).toMatch(/admin-status +up +oper-status +down/);
+    }
+    expect(challengeHints(target, checkRepair(sim, solve(sim, START), target))?.probes).toBeUndefined();
+  }
 });
 
 it('follows applied changes and distinguishes a working ping from a correct local AS', () => {

@@ -43,6 +43,8 @@ If you get stuck, select **Show hint** to find the switch, port and fields to in
 
 For `Bad peer AS`, open **How to read the output** and select each neighbor check. In [case 15](https://datahall.qfc.network/?lang=en&lab=case-v1-15), the two ports are `leaf02 swp4` and `spine02 swp2`. In the `remote-as` row, **operational** shows the peer’s actual AS. A number under **applied** must match it. The value `external` accepts a peer whose AS differs from the local AS. The checks preserve your drafts and read the applied settings even if a correction is staged.
 
+To try `Interface down`, open [case 15](https://datahall.qfc.network/?lang=en&lab=case-v1-15) and click the cable between `leaf02` and `spine02` to disconnect it. Open **Show hint** and **How to read the output**, then select each interface check. Each runs `nv show interface <port> link` on the named switch. Both ports show `admin-status up` and `oper-status down`. If one port instead shows `admin-status down`, that port is disabled. Click the cable again to reconnect it and return to the original fault.
+
 To work on the same problem, open [case 18](https://datahall.qfc.network/?lang=en&lab=case-v1-18) or choose **Copy case link** in any of the 24 starter challenges. If the browser blocks copying, select the link shown below the button. The link contains only the language and case number. Even after a repair, it opens the original fault without your commands, edits, disconnected links or hall layout. Custom planes keep their challenges local.
 
 After you solve a starter challenge, choose **Copy debrief** to share the original cause, the BGP session and return route checks, the ping result, the local AS check and the case link. The lab generates the text in the current UI language when you click. It omits commands, terminal history and personal hall details. If copying is blocked, click the text box to select the full debrief. Use **Copy case link** alone to let someone solve the case without seeing the answer.
@@ -114,6 +116,8 @@ The first command after `cd` checks both committed files. The second compares a 
 卡住时点击「查看提示」，先看要在哪台交换机上查哪个端口、哪些字段。再点「如何解读输出」，根据当前网络状态理解检查结果。断开或恢复链路、应用配置后，记得重新运行检查，查看最新输出。打开提示不会执行命令。重新开始或切题时，两步提示都会收起。
 
 遇到 `Bad peer AS` 时，展开「如何解读输出」，分别点击两个邻居检查按钮。例如[第 15 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-15)的两端是 `leaf02 swp4` 和 `spine02 swp2`。查看 `remote-as` 行，`operational` 列是对端实际的 AS 号。`applied` 列若为数字，应与实际值一致。若为 `external`，对端的 AS 号应与本地不同。检查保留终端草稿，已暂存的修复在应用前不会改变检查结果。
+
+要体验 `Interface down`，打开[第 15 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-15)，点击 `leaf02` 与 `spine02` 之间的连线将其断开。依次展开「查看提示」「如何解读输出」，分别点击两个接口检查按钮，在对应设备运行 `nv show interface <端口> link`。断线时两端都显示 `admin-status up` 和 `oper-status down`。如果某一端显示 `admin-status down`，说明该端口未启用。再次点击连线即可恢复连接，继续排查原来的故障。
 
 想和别人练同一道题，可以直接打开[第 18 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-18)，也可以在双柜 GB300 示例的 24 道挑战中点击「复制本题链接」。如果浏览器阻止复制，点击按钮下方的链接框即可全选，手动复制。链接只带语言和题号。即使已经修好，打开时仍从原始故障开始，不带命令、配置改动、断链状态或机房布局。自定义网络的挑战仅供本地练习。
 
