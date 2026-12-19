@@ -251,7 +251,7 @@ export function checkRepair(sim: Sim, net: Net, target: LabLink){
   const replied = ping(sim, net, leaf.name, plannedSpine.loopback!).replied;
   const asMatch = leaf.asn === plannedLeaf.asn && spine.asn === plannedSpine.asn;
   const complete = !!session?.up && returnRoute && replied && asMatch;
-  return {session, prefix, returnRoute, replied, asMatch, complete};
+  return {session, prefix, returnRoute, replied, asMatch, complete, leafAs: plannedLeaf.asn!, spineAs: plannedSpine.asn!};
 }
 
 // ---- output ----

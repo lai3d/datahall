@@ -25,6 +25,8 @@ The first cut removes one path. A successful ping alone can hide that loss of re
 2. Stage your repair on the leaf and review `nv config diff`. Run `nv config apply`. Keep the planned local AS numbers on both switches.
 3. After the session, return route and ping recover, review the original fault and repeat the checks. **Restart** retries the same case. **Next fault** changes the cause and clears your edits. Reopening the random challenge draws a new case.
 
+If you get stuck, select **Show hint** to find the switch, port and fields to inspect. Select **How to read the output** for help interpreting the current network state. After changing a link or applying an edit, run the check again to see fresh output. Neither step runs a command. Restarting or changing cases closes both steps.
+
 To work on the same problem, open [case 18](https://datahall.qfc.network/?lang=en&lab=case-v1-18) or choose **Copy case link** in any of the 24 starter challenges. If the browser blocks copying, select the link shown below the button. The link contains only the language and case number. Even after a repair, it opens the original fault without your commands, edits, disconnected links or hall layout. Custom planes keep their challenges local.
 
 After you solve a starter challenge, choose **Copy debrief** to share the original cause, the BGP session and return route checks, the ping result, the local AS check and the case link. The lab generates the text in the current UI language when you click. It omits commands, terminal history and personal hall details. If copying is blocked, click the text box to select the full debrief. Use **Copy case link** alone to let someone solve the case without seeing the answer.
@@ -92,6 +94,8 @@ The first command after `cd` checks both committed files. The second compares a 
 ## 中文速查
 
 **[随机故障挑战](https://datahall.qfc.network/?lang=zh&lab=challenge)**　从一次 ping 失败开始。点击「查看 BGP 邻居」「查回程路由」和 ping，在对应设备上收集证据。留意终端提示符，在叶交换机上暂存修复，用 `nv config diff` 核对，再执行 `nv config apply`。两端本地 AS 号应保持不变。挑战中隐藏会话颜色和参考文件。修复后会显示原因与验证结果。「重新开始」重试本题，「下一题」换一种故障。重新打开随机挑战会重新抽题。
+
+卡住时点击「查看提示」，先看要在哪台交换机上查哪个端口、哪些字段。再点「如何解读输出」，根据当前网络状态理解检查结果。断开或恢复链路、应用配置后，记得重新运行检查，查看最新输出。打开提示不会执行命令。重新开始或切题时，两步提示都会收起。
 
 想和别人练同一道题，可以直接打开[第 18 题](https://datahall.qfc.network/?lang=zh&lab=case-v1-18)，也可以在双柜 GB300 示例的 24 道挑战中点击「复制本题链接」。如果浏览器阻止复制，点击按钮下方的链接框即可全选，手动复制。链接只带语言和题号。即使已经修好，打开时仍从原始故障开始，不带命令、配置改动、断链状态或机房布局。自定义网络的挑战仅供本地练习。
 

@@ -5,7 +5,7 @@ import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeReview} from './lab-review.ts';
+import {challengeHints, challengeReview} from './lab-review.ts';
 import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
@@ -29,6 +29,23 @@ function noteText(key: NoteKey, arg: string): string{
     case 'ambiguous': return '';
     case 'help': return tr('simHelp');
   }
+}
+
+function ChallengeHints({target, checks}: {target: LabLink; checks: ReturnType<typeof checkRepair>}){
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const hints = step ? challengeHints(target, checks) : undefined;
+  return <div id="simHints">
+    <button type="button" className="link" aria-expanded={step > 0} aria-controls="simHintSteps"
+      onClick={() => setStep(step ? 0 : 1)}>{tr(step ? 'simHideHint' : 'simHint')}</button>
+    <div id="simHintSteps" hidden={!step}>
+      {hints && <>
+        <p>{hints.inspect}</p>
+        <button type="button" className="link" aria-expanded={step === 2} aria-controls="simHintReading"
+          onClick={() => setStep(step === 2 ? 1 : 2)}>{tr(step === 2 ? 'simHideReading' : 'simReadOutput')}</button>
+        <p id="simHintReading" aria-live="polite" hidden={step !== 2}>{step === 2 && hints.explain}</p>
+      </>}
+    </div>
+  </div>;
 }
 
 // The three checks run the same commands a learner can enter. The return route is on the spine.
@@ -61,6 +78,7 @@ function RepairExercise({sim, net, target, caseId, inspect, fill}: {
       </button>
     </div>
     <p className="sub">{tr('simInspect', {leaf, spine})}</p>
+    {hidden && <ChallengeHints target={target} checks={checks} />}
     {review?.debrief && <ShareDebrief key={caseId} debrief={review.debrief} />}
     {!sim.challenge && !complete && asMatch && hint && <details key={hint}>
       <summary>{tr('simHint')}</summary>
@@ -132,6 +150,8 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const target = challenge?.target ?? first;
   const exercise = mode !== 'empty' && mode !== 'ready' && target;
   const [state, setState] = useState<SimState>(START);
+  // A restart can keep both mode and case. Remount the exercise to close both hint steps.
+  const [round, setRound] = useState(0);
   const net = useMemo(() => solve({devices, lab}, state), [devices, lab, state]);
   const [node, setNode] = useState(() => target?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
   const [logs, setLogs] = useState<Record<string, Line[]>>({});
@@ -157,6 +177,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     const fresh = buildSim(lab, setup);
     const id = fresh.challenge && starterCaseId(fresh.challenge);
     onParamChange?.(id ? caseParam(id) : next);
+    setRound(n => n + 1);
     setInvalidCase(false); setMode(next); setSim(fresh); setState(START);
     setNode(fresh.challenge?.target.a.node ?? first?.a.node ?? lab.nodes.find(n => n.role === 'leaf')!.name);
     setLogs({}); setHistory({}); setDraft(''); setRecall(-1);
@@ -236,7 +257,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
             {caseId && <ShareCase key={caseId} id={caseId} />}
-            {exercise && <RepairExercise key={mode} sim={sim} net={net} target={exercise} caseId={caseId}
+            {exercise && <RepairExercise key={round} sim={sim} net={net} target={exercise} caseId={caseId}
               inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
               fill={(name, cmd) => { pick(name); setDraft(cmd); }} />}
             {mode === 'empty' && <p id="simGoal" role="status">{tr('simBuildHint',
