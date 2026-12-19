@@ -27,9 +27,10 @@ export function FirstChecks({lab, network, walk, change, inspect, toggle}: {
   lab: Lab; network: FirstNetwork; walk?: FirstWalk | UplinkDrill; change(walk?: FirstWalk | UplinkDrill): void;
   inspect(command: string): void; toggle(link: number): void;
 }){
+  const startUplinks = () => change({rows: []});
   if (!walk) return <div className="row" id="simGuides">
     <button type="button" id="simFirstStart" onClick={() => change({step: 'neighbors'})}>{tr('simFirstStart')}</button>
-    <button type="button" id="simUplinkStart" onClick={() => change({rows: []})}>{tr('simUplinkTitle')}</button>
+    <button type="button" id="simUplinkStart" onClick={startUplinks}>{tr('simUplinkTitle')}</button>
   </div>;
   if ('rows' in walk) return <UplinkChecks lab={lab} network={network} drill={walk} toggle={toggle} inspect={inspect} change={change} />;
 
@@ -60,12 +61,16 @@ export function FirstChecks({lab, network, walk, change, inspect, toggle}: {
       <button type="button" className="link" id="simFirstTrace" onClick={() => inspect(FIRST_TRACE)}>{FIRST_TRACE}</button>
     </div>}
     <TraceComparison walk={walk} />
+    {done && <p className="sub" id="simFirstNextHint">{tr('simFirstNextHint')}</p>}
     <div className="row">
       {(step === 'cut' || step === 'restore' || (blocked && cut)) ?
         <button type="button" id="simFirstLink" onClick={() => toggle(network.link)}>
           {tr(cut ? 'simFirstReconnect' : 'simFirstDisconnect', {port: primaryPort})}
         </button> :
         !blocked && !done && <button type="button" id="simFirstProbe" onClick={() => inspect(command)}>{command}</button>}
+      {done && <button type="button" id="simFirstNext" aria-describedby="simFirstNextHint" onClick={startUplinks}>
+        {tr('simFirstNext')}
+      </button>}
       <button type="button" id="simFirstExit" className="link" onClick={() => change()}>
         {tr(done ? 'simFirstFinish' : cut ? 'simFirstLeaveCut' : 'simFirstExit')}
       </button>

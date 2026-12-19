@@ -37,7 +37,9 @@ The recipient starts at the first step, even if you copied the link during the q
 
 **Copy first checks summary** becomes available after you reconnect the uplink and both paths recover. It includes the two rounds of BGP and ping checks, the automatic recovery check and a link to start over. Each recorded trace includes the hops and the routing table next hops at probe time. A skipped trace is marked **Skipped**. The summary omits the hall layout and terminal contents. If clipboard access is blocked, select the text below the button to copy it manually.
 
-Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or changing exercises clears the guide and your edits.
+Choose **Start dual uplink outage drill** to use the recovered network as the first row of the drill. Each device keeps its command history, draft and staged settings. Copy the first checks summary before switching if you need it. **Copy guide link** now points to the start of the drill. Choose **Continue exploring** to leave the guide and work freely.
+
+Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or selecting a different exercise from the menu clears the guide and your edits.
 
 ### Dual uplink outage drill
 
@@ -64,7 +66,7 @@ Choose **Another example** for a different network state or **View drill history
 
 ### Using the terminal
 
-Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting and changing exercises or cases clear all drafts. Closing the lab keeps them until the page reloads.
+Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting, choosing another exercise from the menu or changing cases clears all drafts. Closing the lab keeps them until the page reloads.
 
 Under **Resume work** above the terminal, **Draft** means a command is still in the input field. **Staged** means a switch has configuration changes waiting for you to apply or discard. A device can show both. Select its name to focus its terminal and return to the draft, even if you were browsing history. Selecting a device never runs a command.
 
@@ -276,7 +278,9 @@ The first command after `cd` checks both committed files. The second compares a 
 
 **复制首次检查复盘**　接回上联并确认两条路径都恢复后，点击「复制首次检查复盘」。摘要列出断链前后的 BGP 和 ping 结果、恢复后的自动检查结果及从头开始的练习链接。已执行的 traceroute 会列出跳点和探测时的路由表下一跳，跳过的探测标为「已跳过」。摘要不含机房设计和终端内容。浏览器限制剪贴板访问时，可选中按钮下方的文本手动复制。
 
-关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或切换练习会清空引导进度和改动。
+点击「开始双上联中断练习」，练习表格的第一行会记录刚恢复的网络状态。各设备的命令历史、草稿和暂存配置都会保留。需要首次检查复盘的话，请先复制。切换后，「复制引导链接」指向双上联练习的起点。也可以点击「继续自由探索」退出引导。
+
+关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或从菜单切换练习会清空引导进度和改动。
 
 **[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab=dual-uplink)**　点击链接开始练习，也可以在示例网络的「已配置网络」中点击「双上联中断练习」。先确认两条路径都正常。按提示操作，或在拓扑图上任选一条上联开始。表格逐步记录 BGP 状态、下一跳和 ping 结果。点击「BGP 邻居」「到 leaf02 的路由」或「ping leaf02」，可在 `leaf01` 的终端核对当前结果。
 
@@ -340,7 +344,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 修好带题号的示例挑战后，点击「复制复盘摘要」，即可分享原始故障原因、BGP 会话、回程路由、ping 往返和本地 AS 号的验证结果，以及同题链接。点击时按当前界面语言生成，不含命令、终端记录或个人机房信息。若浏览器阻止复制，点击文本框即可全选，手动复制。想让对方独立排查时，只需点击「复制本题链接」。
 
-**终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、切换练习或换题时，所有草稿都会清空；关闭窗口会保留，直到刷新页面。
+**终端草稿**　切换设备或点击检查项时，每台设备都会保留尚未执行的命令。按 ↑ 翻阅历史，按 ↓ 越过最新一条记录即可回到草稿。直接执行调出的历史命令后，草稿也会恢复。重新开始、从菜单切换练习或换题时，所有草稿都会清空。关闭窗口会保留草稿，直到刷新页面。
 
 **继续操作**　终端上方的设备列表中，「草稿」表示有尚未执行的命令，「待应用」表示交换机有暂存的配置改动。同一台设备可以同时显示两种状态。点击设备名即可把光标移回对应终端，即使之前在翻阅历史命令，也能直接回到草稿。点击不会执行命令。
 
