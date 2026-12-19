@@ -349,7 +349,7 @@ export type NoteKey = 'challengeReference' | 'unsupported' | 'invalidEdit' | 'st
 export interface Result {
   out: string[]; next?: Sim; note?: {key: NoteKey; arg: string}; clear?: boolean;
   // Successful inspections can advance the starter walkthrough without parsing terminal text.
-  observation?: {kind: 'neighbors'} | {kind: 'reply'; dst: string};
+  observation?: {kind: 'neighbors'} | {kind: 'reply'; dst: string} | {kind: 'trace'; dst: string; hops: Trace['hops']};
 }
 interface Ctx {sim: Sim; net: Net; d: SimDevice; now: number}
 const note = (key: NoteKey, arg = ''): Result => ({out: [], note: {key, arg}});
@@ -631,9 +631,11 @@ function pingCommand({sim, net, d}: Ctx, args: string[], route: boolean): Result
     if (t.fail === 'noroute') return text(['traceroute: connect: Network is unreachable']);
     // Nobody answers ARP on the local subnet: the host reports it itself
     if (t.fail === 'nohost') return text([`traceroute to ${target} (${dst}), 30 hops max, 60 byte packets`, ` 1  ${t.source} (${t.source})  3067.12 ms !H  3067.09 ms !H  3067.06 ms !H`]);
-    return text([`traceroute to ${target} (${dst}), 30 hops max, 60 byte packets`,
+    const result = text([`traceroute to ${target} (${dst}), 30 hops max, 60 byte packets`,
       ...t.hops.map((h, i) => ` ${i + 1}  ${h.ip} (${h.ip})  ${ms(i + 1, 0)} ms  ${ms(i + 1, 1)} ms  ${ms(i + 1, 2)} ms`),
       ...(t.ok ? [] : [` ${t.hops.length + 1}  * * *`, ` ${t.hops.length + 2}  * * *`])]);
+    if (t.ok) result.observation = {kind: 'trace', dst, hops: t.hops};
+    return result;
   }
   const p = ping(sim, net, d.name, dst, iface);
   if (p.fail === 'noroute') return text(['ping: connect: Network is unreachable']);

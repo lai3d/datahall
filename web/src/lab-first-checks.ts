@@ -1,8 +1,12 @@
-import {ping, type Net, type Result, type Sim, type SimState} from './lab-sim.ts';
+import {ping, type Net, type Result, type Sim, type SimState, type Trace} from './lab-sim.ts';
 
 export type FirstStep = 'neighbors' | 'ping' | 'cut' | 'compare' | 'repeat' | 'restore' | 'done';
 export const NEIGHBORS = 'nv show vrf default router bgp neighbor';
 export const FIRST_PING = 'ping leaf02';
+export const FIRST_TRACE = 'traceroute leaf02';
+
+interface Sample {hops: Trace['hops']; peers: string[]}
+export interface FirstWalk {step: FirstStep; before?: Sample; after?: Sample}
 
 // This lesson follows the two-rack starter. Find the cable by endpoints, never by array order.
 export function firstNetwork(sim: Sim, net: Net, state: SimState){
@@ -21,7 +25,8 @@ export function firstNetwork(sim: Sim, net: Net, state: SimState){
   const ready = session(backupPort)?.up && via(backupPort) && echo.replied;
   const both = ready && !cut && session(primaryPort)?.up && via(primaryPort);
   const single = ready && cut && session(primaryPort)?.up === false && !via(primaryPort) && echo.hops[0]?.node === 'spine02';
-  return {link, dst, primaryPort, backupPort, cut, both: !!both, single: !!single};
+  const peers = route?.hops.map(h => session(h.iface)?.peer ?? h.iface) ?? [];
+  return {link, dst, peers, primaryPort, backupPort, cut, both: !!both, single: !!single};
 }
 
 export type FirstNetwork = NonNullable<ReturnType<typeof firstNetwork>>;
@@ -52,4 +57,23 @@ export function observeFirstStep(step: FirstStep, network: FirstNetwork, node: s
     if (step === 'repeat' && network.single) return 'restore';
   }
   return step;
+}
+
+// Keep the routing choices from the instant of each probe, including after recovery.
+export function syncFirstWalk(walk: FirstWalk, network: FirstNetwork): FirstWalk{
+  const step = syncFirstStep(walk.step, network);
+  if (step === 'neighbors' && !network.both && (walk.before || walk.after)) return {step};
+  if (step === walk.step) return walk;
+  if (step === 'cut') return {step, before: walk.before};
+  return {...walk, step};
+}
+
+export function observeFirstWalk(walk: FirstWalk, network: FirstNetwork, node: string, observation: Result['observation']): FirstWalk{
+  if (observation?.kind === 'trace' && node === 'leaf01' && observation.dst === network.dst){
+    const sample = {hops: observation.hops, peers: network.peers};
+    if (network.both && (walk.step === 'neighbors' || walk.step === 'ping' || walk.step === 'cut')) return {...walk, before: sample};
+    if (network.single && (walk.step === 'compare' || walk.step === 'repeat' || walk.step === 'restore')) return {...walk, after: sample};
+  }
+  const step = observeFirstStep(walk.step, network, node, observation);
+  return step === walk.step ? walk : {...walk, step};
 }
