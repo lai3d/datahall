@@ -178,7 +178,10 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
               <code>{node} {change.iface} ↔ {change.peer} {change.peerIface}</code>
             </div>) : tr(target ? 'simSessionsStable' : 'simNoSessionChange')}
           {path && target && <table id="simConnectivity">
-            <caption>{tr('simPreviewGrading')}</caption>
+            <caption>
+              {path.asMismatches.length > 0 && <div>{tr('simAsRequirement')}</div>}
+              {tr('simPreviewGrading')}
+            </caption>
             <thead><tr>
               <th scope="col">{tr('simCheck')}</th>
               <th scope="col">{tr('simCurrent')}</th>
@@ -195,6 +198,12 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
                 <td data-pass={path.current.replied}>{tr(path.current.replied ? 'simPingOk' : 'simPingFail')}</td>
                 <td data-pass={path.projected.replied}>{tr(path.projected.replied ? 'simPingOk' : 'simPingFail')}</td>
               </tr>
+              {path.asMismatches.map(({node, current, projected}) =>
+                <tr key={node} data-local-as={node}>
+                  <th scope="row">{tr('simLocalAsPlan', {name: node, n: current.planned})}</th>
+                  <td data-pass={current.matches}>{current.value ?? tr('simAsUnset')}</td>
+                  <td data-pass={projected.matches}>{projected.value ?? tr('simAsUnset')}</td>
+                </tr>)}
             </tbody>
           </table>}
         </div>
