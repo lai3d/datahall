@@ -31,6 +31,16 @@ Run `nv show vrf default router bgp neighbor` and `ping leaf02` after each step.
 
 The first cut removes one path. A successful ping alone can hide that loss of redundancy. The browser exercise does not verify how DSX Air imports files or runs commands at boot.
 
+### Four mixed troubleshooting rounds
+
+[Start a mixed set](https://datahall.qfc.network/?lang=en&lab=mixed) or choose **Mixed practice · 4 faults** in the lab on your own plane. The lab shuffles four faults into a set. Each occurs once. Check the symptoms and use the route or peer probes described below.
+
+1. Optionally select a first diagnosis. The first choice is final. **Retry round** clears commands and edits but keeps the fault and your first choice. A verified repair without a choice counts as skipped, even on retry.
+2. Apply the fix and check the review. **Next fault** becomes available only while the repair passes verification. A wrong diagnosis still lets you advance after a successful repair. **Copy debrief** covers just that round and links to a random starter round of the same type.
+3. After four repairs, compare each first diagnosis with the original fault. The score divides correct answers by answered rounds. Skipped rounds are counted separately. If you skipped all four, the lab shows the repairs without a percentage.
+
+**New set** reshuffles all four faults. Switching exercises, closing or reloading clears progress. The link starts a fresh set and carries no answers or scores.
+
 ### Forward or return route challenge
 
 [Start a blind route round](https://datahall.qfc.network/?lang=en&lab=route-challenge). BGP is established but ping fails. Each visit randomly withdraws connected redistribution on one switch. Both faults use the same link and controls.
@@ -175,6 +185,14 @@ The first command after `cd` checks both committed files. The second compares a 
 [Export assumptions and limits](../../docs/spectrum-x-review-2026-12-19.md#lab-export)
 
 ## 中文速查
+
+**[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)**　也可在自定义网络的练习窗口选择「四题混合排障」。系统随机排列四种故障，每种出现一次。先看症状，再按下方说明检查路由或 BGP 邻居。
+
+1. 首次判断可选，选定后锁定。「重试本题」清空命令和改动，保留故障和首次判断。直接修复记为未作答，重试也不能补答。
+2. 应用修复后查看复盘。只有验证通过时才能进入下一题，判断错误不影响修复结果。「复制复盘摘要」只分享当前题，链接会在示例网络中随机抽取同类盲测。
+3. 四题都修好后，逐题核对首次判断和原始故障。准确率按答对题数除以已作答题数计算，未作答单列。全部跳过时只显示修复结果，不计算准确率。
+
+「再练一组」会重新打乱四种故障。切换练习、关闭或刷新页面都会清空进度。链接不包含答案或成绩。
 
 **[去程或回程路由盲测](https://datahall.qfc.network/?lang=zh&lab=route-challenge)**　BGP 会话已建立，但 ping 失败。每次打开链接，系统随机停用叶交换机或脊交换机的直连路由重分发。先在叶交换机检查 BGP 和 ping，再对照两端的路由。去程要在叶交换机查脊交换机的环回前缀，回程要在脊交换机查叶交换机的环回前缀。按钮上标明了设备和前缀。
 

@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (mixed troubleshooting practice)
+## Now (retry missed diagnoses)
 
-Shuffle four faults into one practice session. Cover a missing forward route, return route, spine neighbor and spine local AS once each. Start with symptoms, record the first prediction and require a verified repair before advancing. Summarize predictions and repairs after four rounds. Keep progress in memory and preserve both blind challenge links and all 24 numbered cases.
+After mixed practice, offer a follow-up set containing only incorrect or skipped diagnoses. Keep the first score visible and show retry results separately. If every diagnosis was correct, offer just a fresh set. Keep both results in the current exercise only.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Shuffle four faults into one practice session. Cover a missing forward route, re
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Four mixed troubleshooting rounds](https://datahall.qfc.network/?lang=en&lab=mixed). Practice both route faults, a missing spine neighbor and a missing spine local AS once each. Verify repairs before advancing, then review first diagnoses, accuracy, skips and repair results (2026-12-19).
 - ✅ [Copy a blind debrief](../samples/dsx-air/#copy-a-blind-debrief). After a verified route or Waiting for peer repair, share the optional prediction, original fault, evidence and checks. The link explains the random draw. Custom planes omit device and address details (2026-12-19).
 - ✅ [Forward or return route challenge](https://datahall.qfc.network/?lang=en&lab=route-challenge). With BGP established and ping failing, compare both routing tables, identify the missing direction and restore the advertisement. Review both prefixes and the ping evidence after repair (2026-12-19).
 - ✅ [Waiting for peer challenge](https://datahall.qfc.network/?lang=en&lab=peer-challenge). Inspect both neighbors and AS numbers, diagnose the spine fault and repair it. Review the evidence after all spine sessions and ping recover. Restart repeats the fault and Next switches causes (2026-12-19).

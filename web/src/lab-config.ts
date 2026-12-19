@@ -88,12 +88,14 @@ export function starterLabUrl(href: string, lang: Lang, param: string): string{
   return url.href;
 }
 
-export type StarterRequest = LabMode | {caseParam: string};
+// Mixed practice schedules existing blind challenges. It never changes the simulated device modes.
+export type PracticeMode = LabMode | 'mixed';
+export type StarterRequest = PracticeMode | {caseParam: string};
 // A bare ?lab and unrelated query values still open the configured starter.
 export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
-  return param === 'challenge' || param === 'peer-challenge' || param === 'route-challenge'
+  return param === 'mixed' || param === 'challenge' || param === 'peer-challenge' || param === 'route-challenge'
     || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
     || param === 'forward-route' || param === 'disabled-uplink' || param === 'missing-peer' || param === 'missing-local-as'
     || param === 'empty' || param === 'roce' || param === 'evpn' ? param : 'ready';
