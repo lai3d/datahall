@@ -22,11 +22,14 @@ export function firstNetwork(sim: Sim, net: Net, state: SimState){
   const via = (iface: string) => route?.hops.some(h => h.iface === iface);
   const cut = !!state.links[link]?.down;
   const echo = ping(sim, net, 'leaf01', dst);
-  const ready = session(backupPort)?.up && via(backupPort) && echo.replied;
-  const both = ready && !cut && session(primaryPort)?.up && via(primaryPort);
-  const single = ready && cut && session(primaryPort)?.up === false && !via(primaryPort) && echo.hops[0]?.node === 'spine02';
+  const primaryUp = session(primaryPort)?.up, backupUp = session(backupPort)?.up;
+  const backupCut = !!state.links[backup]?.down;
+  const ready = backupUp && via(backupPort) && echo.replied;
+  const both = ready && !cut && primaryUp && via(primaryPort);
+  const single = ready && cut && primaryUp === false && !via(primaryPort) && echo.hops[0]?.node === 'spine02';
   const peers = route?.hops.map(h => session(h.iface)?.peer ?? h.iface) ?? [];
-  return {link, dst, peers, primaryPort, backupPort, cut, both: !!both, single: !!single};
+  return {link, backup, dst, peers, primaryPort, backupPort, cut, backupCut, primaryUp, backupUp,
+    replied: echo.replied, unreachable: echo.fail === 'noroute', both: !!both, single: !!single};
 }
 
 export type FirstNetwork = NonNullable<ReturnType<typeof firstNetwork>>;

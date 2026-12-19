@@ -31,6 +31,15 @@ On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), c
 
 Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or changing exercises clears the guide and your edits.
 
+### Dual uplink outage drill
+
+On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), choose **Dual uplink outage drill**. Start with both paths working. Use the suggested link button or toggle either uplink on the topology. The table records the BGP states, next hops and ping result after each change. Use **BGP neighbors**, **Route to leaf02** or **ping leaf02** to verify the current row in the terminal on `leaf01`.
+
+1. Disconnect `swp3`, then `swp4`. Ping still works after the first cut. After the second, both neighbors are idle and the route to `10.255.1.2/32` disappears. Ping reports `Network is unreachable`.
+2. Reconnect one uplink. A single next hop is enough for ping to work again. Reconnect the second to restore redundancy.
+
+Reconnecting both links together starts a new baseline. Closing the window preserves the table until you reload. Exiting the drill leaves cables and configuration as they are.
+
 ### Using the terminal
 
 Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting and changing exercises or cases clear all drafts. Closing the lab keeps them until the page reloads.
@@ -240,6 +249,13 @@ The first command after `cd` checks both committed files. The second compares a 
 **可选的路径对比**　每次 ping 成功后，先点击 `traceroute leaf02` 或在 `leaf01` 输入这条命令，再断开或恢复上联。断链前，探测经过 `spine01`，路由表里还列有 `spine02`。断链后，探测经过 `spine02`，路由表里也只剩这一个下一跳。每次探测只能看到本次经过的路径，可对照旁边记录的路由表下一跳判断是否还有其他选择。跳过任一次探测都能完成六步引导。
 
 关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或切换练习会清空引导进度和改动。
+
+**[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab)**　在示例网络的「已配置网络」中点击「双上联中断练习」。先确认两条路径都正常。按提示操作，或在拓扑图上任选一条上联开始。表格逐步记录 BGP 状态、下一跳和 ping 结果。点击「BGP 邻居」「到 leaf02 的路由」或「ping leaf02」，可在 `leaf01` 的终端核对当前结果。
+
+1. 依次断开 `swp3` 和 `swp4`。断开第一条后仍能 ping 通。断开第二条后，两个邻居都变为 idle，到 `10.255.1.2/32` 的路由消失，ping 返回 `Network is unreachable`。
+2. 先恢复一条上联。此时只有一个下一跳，已经能 ping 通。再恢复另一条上联，网络才重新具备冗余。
+
+一次恢复两条链路会从初始状态重新记录。关闭窗口后可继续练习，直到刷新页面。退出练习会保留当前接线和配置。
 
 **[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)**　也可在自定义网络的练习窗口选择「四题混合排障」。系统随机排列四种故障，每种出现一次。先看症状，再按下方说明检查路由或 BGP 邻居。
 

@@ -164,6 +164,97 @@ for (const lang of ['en', 'zh']){
   });
 }
 
+for (const lang of ['en', 'zh']){
+  test(`dual uplink drill distinguishes connectivity and redundancy in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab`);
+    const zh = lang === 'zh';
+    const drill = page.locator('#simUplinks'), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const link = drill.locator('#simUplinkLink'), rows = drill.locator('tbody tr');
+    const phase = (value: string) => expect(drill).toHaveAttribute('data-phase', value);
+    const passed = zh ? '通' : 'passed';
+    await input.fill('nv unset interface swp1');
+    await input.press('Enter');
+    await input.fill('leaf draft');
+    await page.locator('[data-sim-node="spine02"]').click();
+    await input.fill('spine draft');
+    await page.locator('#simUplinkStart').click();
+    await phase('baseline');
+    await expect(input).toHaveValue('spine draft');
+    await expect(rows.first().locator('td')).toHaveText(['established', 'established', 'spine01, spine02', passed]);
+    await link.press('Enter');
+    await phase('degraded');
+    await expect(rows.nth(1).locator('td')).toHaveText(['idle', 'established', 'spine02', passed]);
+    await drill.locator('#simUplinkPing').click();
+    await expect(log).toContainText('3 received');
+    await expect(input).toHaveValue('leaf draft');
+    await link.click();
+    await phase('outage');
+    await expect(rows.nth(2).locator('td')).toHaveText(['idle', 'idle', zh ? '无路由' : 'No route', zh ? '不通' : 'failed']);
+    await drill.locator('#simUplinkBgp').click();
+    await expect(log).toContainText(/swp3 +65200 +idle/);
+    await expect(log).toContainText(/swp4 +65200 +idle/);
+    await drill.locator('#simUplinkRoute').click();
+    await expect(log).toContainText(zh ? '没有路由 10.255.1.2/32' : 'no route 10.255.1.2/32');
+    await drill.locator('#simUplinkPing').click();
+    await expect(log).toContainText('ping: connect: Network is unreachable');
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    await phase('outage');
+    await expect(rows).toHaveCount(3);
+    await link.click();
+    await phase('reachable');
+    await expect(rows.nth(3).locator('td')).toHaveText(['established', 'idle', 'spine01', passed]);
+    await drill.locator('#simUplinkRoute').click();
+    await expect(log).toContainText('ResolvedViaIntf');
+    await link.click();
+    await phase('done');
+    await expect(rows).toHaveCount(5);
+    await expect(rows.last().locator('td')).toHaveText(['established', 'established', 'spine01, spine02', passed]);
+    await expect(link).toHaveCount(0);
+    await expect(drill).toContainText(zh ? '重新具备冗余' : 'restored redundancy');
+    await drill.locator('#simUplinkExit').click();
+    await expect(page.locator('#simFirstStart')).toBeVisible();
+    await expect(input).toHaveValue('leaf draft');
+    await expect(page.locator('#simDiscard')).toBeVisible();
+    await page.locator('[data-sim-node="spine02"]').click();
+    await expect(input).toHaveValue('spine draft');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('dual uplink drill follows topology changes and leaves manual cuts in place on exit', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab');
+  const start = page.locator('#simUplinkStart'), drill = page.locator('#simUplinks');
+  const primary = page.locator('[data-link="leaf01:swp3"]'), other = page.locator('[data-link="leaf01:swp4"]');
+  const phase = (value: string) => expect(drill).toHaveAttribute('data-phase', value);
+  await other.press('Enter');
+  await start.click();
+  await phase('blocked');
+  await expect(other).toHaveAttribute('data-down', 'true');
+  await page.locator('#simUplinkLink').click();
+  await phase('baseline');
+  await other.press('Enter');
+  await phase('degraded');
+  await primary.press('Enter');
+  await phase('outage');
+  await page.locator('#simReconnect').click();
+  await phase('baseline');
+  await expect(drill.locator('tbody tr')).toHaveCount(1);
+  await primary.press('Enter');
+  await phase('degraded');
+  await page.locator('#simUplinkExit').click();
+  await expect(primary).toHaveAttribute('data-down', 'true');
+  await start.click();
+  await phase('blocked');
+  await page.locator('#simRestart').click();
+  await expect(drill).toHaveCount(0);
+  await start.click();
+  await phase('baseline');
+  await page.locator('#simMode').selectOption('route-challenge');
+  await expect(page.locator('#simUplinks, #simUplinkStart')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('the six first checks still finish without traceroute', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
   await page.locator('#simFirstStart').click();
@@ -221,7 +312,7 @@ test('first checks accept terminal commands and reject unrelated probes or prema
   await expect(guide).toHaveCount(0);
   await page.locator('#simFirstStart').click();
   await page.locator('#simMode').selectOption('route-challenge');
-  await expect(page.locator('#simFirstStart, #simFirst')).toHaveCount(0);
+  await expect(page.locator('#simFirstStart, #simFirst, #simUplinkStart')).toHaveCount(0);
   await page.locator('#simMode').selectOption('ready');
   await expect(guide).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -239,7 +330,7 @@ test('practice lab: inspection commands answer from the fabric, and a cut link s
   await expect(page.locator('[data-sim-node]')).toHaveCount(8);
   await expect(page.locator('[data-link]')).toHaveCount(16);
   await expect(sim).toHaveAttribute('data-sessions', '16');
-  await expect(page.locator('#simFirstStart, #simFirst')).toHaveCount(0);
+  await expect(page.locator('#simFirstStart, #simFirst, #simUplinkStart')).toHaveCount(0);
   await expect(sim).toHaveAttribute('data-node', 'leaf01');
   await expect(page.locator('#simPrompt')).toHaveText('cumulus@leaf01:mgmt:~$');
   await expect(log).toContainText('Connected to leaf01');

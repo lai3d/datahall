@@ -4,6 +4,7 @@ import {starterLab} from '../src/lab-export.ts';
 import {REDISTRIBUTE} from '../src/lab-config.ts';
 import {FIRST_PING, FIRST_TRACE, firstNetwork, NEIGHBORS, observeFirstStep, observeFirstWalk,
   syncFirstStep, syncFirstWalk, type FirstStep, type FirstWalk} from '../src/lab-first-checks.ts';
+import {nextUplink, syncUplinks, type UplinkDrill} from '../src/lab-uplinks.ts';
 import {buildSim, run, solve, START, type SimState} from '../src/lab-sim.ts';
 
 const lab = starterLab(CAT, CABLES)!;
@@ -114,4 +115,64 @@ it('records only successful leaf01 to leaf02 probes in the active phase and neve
   const early = inspect({step: 'neighbors'}, START);
   expect(early.before).toBeDefined();
   expect(syncFirstWalk(early, read(single))).toEqual({step: 'neighbors'});
+});
+
+const isolated = cut('spine01', 'spine02');
+const begin = () => syncUplinks({rows: []}, read());
+
+it('cycles through 2 → 1 → 0 → 1 → 2 next hops using only the requested leaf01 cables', () => {
+  let drill: UplinkDrill = begin();
+  let state = START;
+  for (const [peer, reconnect] of [['spine01', false], ['spine02', false], ['spine01', true], ['spine02', true]] as const){
+    const action = nextUplink(drill, read(state))!;
+    expect(action).toMatchObject({spine: peer, reconnect});
+    expect(lab.links[action.link]).toMatchObject({a: {node: 'leaf01', iface: action.port}, b: {node: peer}});
+    state = {links: {...state.links, [action.link]: {down: !reconnect, at: 700}}};
+    drill = syncUplinks(drill, read(state));
+    expect(syncUplinks(drill, read(state))).toBe(drill);
+  }
+  expect(nextUplink(drill, read(state))).toBeUndefined();
+  expect(drill.rows.map(r => [r.primaryUp, r.backupUp, r.peers, r.replied])).toEqual([
+    [true, true, ['spine01', 'spine02'], true],
+    [false, true, ['spine02'], true],
+    [false, false, [], false],
+    [true, false, ['spine01'], true],
+    [true, true, ['spine01', 'spine02'], true],
+  ]);
+  expect(syncUplinks(drill, read(single)).rows).toHaveLength(2);
+});
+
+it('follows manual cuts in either order and requires both recovery stages', () => {
+  const other = read(cut('spine02'));
+  const one = syncUplinks(begin(), other);
+  expect(nextUplink(one, other)).toMatchObject({spine: 'spine01', reconnect: false});
+  expect(syncUplinks(one, read())).toEqual(begin());
+  const down = syncUplinks(one, read(isolated));
+  expect(syncUplinks(down, read())).toEqual(begin());
+  const restored = syncUplinks(down, read(single));
+  expect(restored.rows[3].peers).toEqual(['spine02']);
+  expect(nextUplink(restored, read(single))).toMatchObject({spine: 'spine01', reconnect: true});
+  expect(syncUplinks(restored, read(isolated))).toEqual(down);
+  expect(syncUplinks(restored, read()).rows).toHaveLength(5);
+});
+
+it('blocks partial starts, absent neighbors, unrelated path failures and failed returns', () => {
+  const blocked = syncUplinks({rows: []}, read(single));
+  expect(blocked.rows).toHaveLength(0);
+  expect(nextUplink(blocked, read(single))).toMatchObject({spine: 'spine01', reconnect: true});
+  expect(syncUplinks(blocked, read())).toEqual(begin());
+  expect(syncUplinks(begin(), read(isolated))).toEqual(blocked);
+  const leaf02 = lab.links.findIndex(l => l.a.node === 'leaf02' && l.b.node === 'spine02');
+  const unrelated = read({links: {[leaf02]: {down: true, at: 600}}});
+  expect(unrelated.peers).toEqual(['spine01']);
+  expect(syncUplinks(begin(), unrelated)).toEqual(blocked);
+  expect(nextUplink(blocked, unrelated)).toBeUndefined();
+  const one = syncUplinks(begin(), read(single));
+  expect(syncUplinks(one, {...read(isolated), backupUp: undefined})).toEqual(blocked);
+  expect(syncUplinks(one, {...read(isolated), unreachable: false})).toEqual(blocked);
+  const staged = run(sim, solve(sim, START), 'leaf01', 'nv unset ' + REDISTRIBUTE, 700).next!;
+  const broken = run(staged, solve(staged, START), 'leaf01', 'nv config apply', 701).next!;
+  const noReturn = firstNetwork(broken, solve(broken, START), START)!;
+  expect(noReturn).toMatchObject({primaryUp: true, backupUp: true, replied: false});
+  expect(syncUplinks(one, noReturn)).toEqual(blocked);
 });
