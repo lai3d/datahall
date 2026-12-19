@@ -19,6 +19,16 @@ The **Exercise** menu groups activities by learning goal. **Compare other goals*
 
 On a custom plane, the menu and guide show only available groups. Guided troubleshooting and challenges need a leaf–spine uplink. EVPN needs at least two hosts. The menu still offers RoCE with one host.
 
+### First network checks
+
+On the [configured starter fabric](https://datahall.qfc.network/?lang=en&lab), choose **First network checks · Start guide**. You can also explore freely. The guide appears only on the starter.
+
+1. On `leaf01`, run `nv show vrf default router bgp neighbor`, then `ping leaf02`. Use the buttons to keep unfinished terminal commands intact. Both uplinks should show `established`.
+2. Disconnect `leaf01 swp3` from `spine01` using the guide or the topology. Run both checks again. The first session is now `idle`. Ping still succeeds via `spine02`, the only remaining path.
+3. Reconnect that link. The guide checks that both paths and round-trip connectivity have recovered. A successful ping on its own cannot tell you whether a backup path exists.
+
+Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or changing exercises clears the guide and your edits.
+
 ### Using the terminal
 
 Each terminal keeps its own unfinished command when you switch devices or click a diagnostic check. Press ↑ to browse history and ↓ past the newest entry to return to your draft. If you run a recalled command, the draft returns afterward. Restarting and changing exercises or cases clear all drafts. Closing the lab keeps them until the page reloads.
@@ -218,6 +228,14 @@ The first command after `cd` checks both committed files. The second compares a 
 | EVPN 与 RoCE | 检查 [VXLAN 上的主机连通性](https://datahall.qfc.network/?lang=zh&lab=evpn)，或核对[无损模式与自适应路由](https://datahall.qfc.network/?lang=zh&lab=roce)。 |
 
 自定义网络的菜单和指南只显示可用的练习。引导排障和挑战需要叶交换机与脊交换机之间的上联。EVPN 至少需要两台主机，只有一台主机时仍可练习 RoCE。
+
+**[首次网络检查](https://datahall.qfc.network/?lang=zh&lab)**　在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」，也可直接自由探索。自定义机房不显示此入口。
+
+1. 在 `leaf01` 运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。点击引导中的命令可保留终端草稿。此时两条上联都应显示 `established`。
+2. 用引导按钮或拓扑图断开 `leaf01 swp3` 到 `spine01` 的链路，再做两项检查。第一条会话变成 `idle`。ping 仍能成功，但只剩经过 `spine02` 的一条路径。
+3. 恢复这条上联。引导会核对两条路径和 ping 往返是否恢复。仅凭 ping 成功，无法判断是否还有备用路径。
+
+关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或切换练习会清空引导进度和改动。
 
 **[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)**　也可在自定义网络的练习窗口选择「四题混合排障」。系统随机排列四种故障，每种出现一次。先看症状，再按下方说明检查路由或 BGP 邻居。
 
