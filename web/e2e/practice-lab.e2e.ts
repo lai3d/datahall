@@ -103,10 +103,13 @@ test('practice lab opens from the header and from ?lab without a Spectrum-X hall
   // The link form: open on load, and gone from the address once closed, with the hall untouched
   await page.goto('/?lang=en&lab');
   await expect(page.locator('#sim')).toBeVisible();
+  // The dialog can open before the 3D scene is up; the hall's link is written once it is
+  await page.waitForFunction(() => !!window.__datahall && location.hash.startsWith('#layout='));
   const hash = new URL(page.url()).hash;
   await page.keyboard.press('Escape');
   await expect(page.locator('#sim')).toHaveCount(0);
   expect(new URL(page.url()).search).toBe('?lang=en');
   expect(new URL(page.url()).hash).toBe(hash);
+  expect(hash).toContain('gb200:4.3');
   expect(errors).toEqual([]);
 });
