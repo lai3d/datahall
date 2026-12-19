@@ -7,7 +7,7 @@ import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, sta
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
 import {challengeHints, challengeReview, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
-import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
+import {buildSim, checkRepair, complete, previewSessions, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
 interface Line {text: string; kind: 'cmd' | 'out' | 'note'}
 const W = 66, H = 30, GAP = 10, ROW = {spine: 34, leaf: 144, host: 254} as const;
@@ -150,6 +150,35 @@ function StagedReview({sim, node, resume}: {sim: Sim; node: string; resume(name:
         </div>)}
     </div>
   </div>;
+}
+
+// Keyed by switch so navigation never opens another device's preview automatically.
+function PendingActions({sim, net, state, node, execute, discard}: {
+  sim: Sim; net: Net; state: SimState; node: string; execute(cmd: string): void; discard(): void;
+}){
+  const [open, setOpen] = useState(false);
+  const changes = useMemo(() => open ? previewSessions(sim, net, state, node) : [], [open, sim, net, state, node]);
+  return <>
+    <div className="row">
+      <button type="button" onClick={() => execute('nv config diff')}>nv config diff</button>
+      <button type="button" id="simPreviewSessions" aria-expanded={open} aria-controls="simSessionChanges"
+        onClick={() => setOpen(!open)}>{tr(open ? 'simHidePreview' : 'simPreviewSessions')}</button>
+      <button type="button" onClick={() => execute('nv config apply')}>nv config apply</button>
+      <button type="button" id="simDiscard" onClick={discard}>{tr('simDiscard', {name: node})}</button>
+    </div>
+    <div id="simSessionChanges" hidden={!open} role="region" aria-label={tr('simPreviewSessions')} tabIndex={0}>
+      {open && <>
+        <div className="sub">{tr('simPreviewScope', {name: node})}</div>
+        <div aria-live="polite">
+          {changes.length ? changes.map(change =>
+            <div key={change.iface} data-session-change={change.up ? 'up' : 'down'}>
+              <strong>{tr(change.up ? 'simWouldEstablish' : 'simWouldDrop')}</strong>
+              <code>{node} {change.iface} ↔ {change.peer} {change.peerIface}</code>
+            </div>) : tr('simNoSessionChange')}
+        </div>
+      </>}
+    </div>
+  </>;
 }
 
 export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onClose}: {
@@ -343,14 +372,12 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 </button>)}
             </div>}
             {stagedCount > 0 && <StagedReview sim={sim} node={node} resume={resume} />}
-            {sim.pending[node] && <div className="row">
-              {['nv config diff', 'nv config apply'].map(cmd =>
-                <button type="button" key={cmd} onClick={() => { exec(cmd); input.current?.focus(); }}>{cmd}</button>)}
-              <button type="button" id="simDiscard" onClick={() => {
+            {sim.pending[node] && <PendingActions key={node} sim={sim} net={net} state={state} node={node}
+              execute={cmd => { exec(cmd); input.current?.focus(); }}
+              discard={() => {
                 const next = {...sim.pending};
                 delete next[node]; setSim({...sim, pending: next}); input.current?.focus();
-              }}>{tr('simDiscard', {name: node})}</button>
-            </div>}
+              }} />}
           </div>
           <pre id="simOut" ref={out} role="log" aria-label={tr('simTerminal', {name: node})} tabIndex={0}>
             {log.length ? log.map((l, i) => <span key={i} className={l.kind}>{l.text + '\n'}</span>) : <span className="note">{tr('simWelcome', {name: node})}</span>}
