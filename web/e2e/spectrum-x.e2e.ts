@@ -1,6 +1,7 @@
 // Spectrum-X Ethernet back-end and the lab export, through the real panel
 import {expect, test} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {AIR_DIR, AIR_SAMPLES} from '../scripts/air-samples.ts';
 import {openApp, openMode} from './helpers.ts';
 
 const HALL = '#layout=1,2,gb300:0.3-1.3,sx:0.5-1.5-2.5,ib:4.5,gb200:6.3,cdu:8.5,rpp:9.5';
@@ -100,3 +101,14 @@ test('Vera Rubin on Spectrum-X uses both eight-slot 800G racks and leaves the 40
   await expect(page.locator('#parts')).toHaveAttribute('data-parts', 'ethswitch:8');
   expect(errors).toEqual([]);
 });
+
+for (const {type, hash, preconfigure} of AIR_SAMPLES){
+  test(`DSX Air download matches the published ${type} example`, async ({page}) => {
+    const errors = await openApp(page, '/?lang=en' + hash);
+    await openMode(page, 'design');
+    if (preconfigure) await page.locator('#labPreconfigure').check();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#labExport').click()]);
+    expect(readFileSync((await file.path())!, 'utf8')).toBe(readFileSync(new URL(type + '.json', AIR_DIR), 'utf8'));
+    expect(errors).toEqual([]);
+  });
+}
