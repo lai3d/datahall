@@ -277,6 +277,38 @@ describe('switch configuration practice', () => {
     expect(s.send('nv show vrf default router bgp neighbor swp3').out.join(' ')).toContain('Same AS (iBGP not modeled)');
   });
 
+  it('accepts shortened keywords in configuration commands and lists what a bare patch needs', () => {
+    const s = session();
+    expect(s.send('nv uns vrf def router bgp nei swp3').note?.key).toBe('staged');
+    expect(s.send('nv conf diff').out).toEqual(['- ' + restore]);
+    expect(s.send('nv conf app').note?.key).toBe('applied');
+    expect(s.sim.devices.leaf01.neighbors.swp3).toBeUndefined();
+    expect(s.send('nv se vrf default router bgp neighbor swp3 remote-as external').note?.key).toBe('staged');
+    expect(s.send('nv config show --pending -o commands').out).toContain(restore);
+    expect(s.send('nv s router bgp autonomous-system 65150').note?.key).toBe('ambiguous');
+    expect(s.send('nv set interface s ip address 10.1.0.0/31').note?.key).toBe('invalidEdit');
+    expect(s.send('nv config patch')).toMatchObject({out: ['  /home/cumulus/datahall/fabric.txt'], note: {key: 'incomplete'}});
+    expect(complete(s.sim, s.net, 'leaf01', 'nv se router bgp auto').line).toBe('nv se router bgp autonomous-system ');
+    expect(s.send('nv sh int swp1').out.join(' ')).toContain('oper-status');
+  });
+
+  it('restarts only the sessions an applied change touches and says when a device has no address to ping', () => {
+    const s = session();
+    const since = () => Object.fromEntries(s.net.sessions.leaf01.map(x => [x.iface, x.since]));
+    s.send('nv unset vrf default router bgp address-family ipv4-unicast redistribute connected'); s.send('nv config apply');
+    expect(since()).toEqual({swp3: 0, swp4: 0});
+    expect(s.net.sessions.spine01[0].since).toBe(0);
+    s.send(`nv unset ${neighbor}`); s.send('nv config apply'); s.send(restore); s.send('nv config apply');
+    expect(since()).toEqual({swp3: 800, swp4: 0});
+    expect(s.net.sessions.spine01[0].since).toBe(800);
+    expect(s.net.sessions.spine02[0].since).toBe(0);
+    s.send('nv set router bgp autonomous-system 65150'); s.send('nv config apply');
+    expect(since()).toEqual({swp3: 800, swp4: 800});
+    s.send('nv unset interface lo'); s.send('nv config apply');
+    expect(s.send('ping leaf01', 'leaf02')).toMatchObject({out: ['ping: leaf01: No address associated with hostname']});
+    expect(s.send('ping nowhere', 'leaf02').note?.key).toBe('noHost');
+  });
+
   it('keeps the cable up but rejects the wrong remote AS until the leaf edit is applied', () => {
     const s = session('as-mismatch'), target = repairLink(L)!;
     const check = () => checkRepair(s.sim, s.net, target);
