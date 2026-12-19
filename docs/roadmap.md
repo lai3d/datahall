@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (diagnose a missing BGP neighbor on the peer)
+## Now (compare two causes of Waiting for peer)
 
-Add a guided exercise with a direct link. Keep the uplink up and the leaf neighbor configured. Remove only the corresponding neighbor on the spine. Starting with `Waiting for peer` on the leaf, compare both neighbors and local AS numbers, restore the spine neighbor and verify BGP and ping. Keep the 24 challenge numbers and faults unchanged.
+Add a second directly linkable scenario to the peer exercise. Keep the spine neighbors configured and remove only the local AS. Compare the two failures, identify `No local AS`, restore the planned AS number and preview and verify every affected session. Keep the existing exercise links and 24 challenge cases unchanged.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Add a guided exercise with a direct link. Keep the uplink up and the leaf neighb
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Missing neighbor on the spine](https://datahall.qfc.network/?lang=en&lab=missing-peer). Start with `Waiting for peer` on the leaf, inspect both neighbors and local AS numbers, restore the spine neighbor and verify BGP and ping (2026-12-19).
 - ✅ [Disabled uplink port](https://datahall.qfc.network/?lang=en&lab=disabled-uplink). Compare administrative and operational states at both ends to distinguish a disabled port from a disconnected cable. Preview and apply the spine port change, then verify BGP and ping (2026-12-19).
 - ✅ [Missing forward route](https://datahall.qfc.network/?lang=en&lab=forward-route). With BGP and the return route working, inspect the leaf’s forward route and the spine’s loopback, preview and restore connected redistribution on the spine, then verify ping (2026-12-19).
 - ✅ [Check the forward path](../samples/dsx-air/#practice-without-an-account). When the session and return route are up but ping fails, use **How to read the output** to look up the planned spine /32 on the leaf and inspect the actual loopback on the spine (2026-12-19).

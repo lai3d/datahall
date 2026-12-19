@@ -190,6 +190,65 @@ test('practice lab builds a session on blank switches and keeps the hall unchang
 });
 
 for (const lang of ['en', 'zh']){
+  test(`guided missing peer exercise compares both neighbors and local AS numbers in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=missing-peer`);
+    const sim = page.locator('#sim'), mode = page.locator('#simMode'), goal = page.locator('#simGoal');
+    const checks = page.locator('#simChecks button'), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const fill = page.locator('#simFill'), apply = page.locator('.sim-pending button', {hasText: 'nv config apply'});
+    await expect(mode).toHaveValue('missing-peer');
+    await expect(sim).toHaveAttribute('data-links-down', '0');
+    await expect(goal).toContainText('Waiting for peer');
+    await expect(checks.nth(0)).toHaveText('BGP · leaf01 swp3 · idle');
+    await expect(checks.nth(2)).toHaveText('BGP · spine01 swp1 · ' + (zh ? '缺失' : 'missing'));
+    await input.fill('leaf draft');
+    await checks.nth(0).click();
+    await expect(log).toContainText(/last-reset-reason +Waiting for peer/);
+    await checks.nth(1).click();
+    await expect(log).toContainText(/autonomous-system +65101 +65101/);
+    await checks.nth(2).click();
+    await expect(sim).toHaveAttribute('data-node', 'spine01');
+    await expect(log).toContainText(zh ? 'swp1 上没有配置 BGP 邻居' : 'no BGP neighbor is configured on swp1');
+    await checks.nth(3).click();
+    await expect(log).toContainText(/autonomous-system +65200 +65200/);
+    await input.fill('spine draft');
+    await checks.nth(0).click();
+    await expect(input).toHaveValue('leaf draft');
+    await page.locator('#sim details summary').click();
+    await expect(fill).toHaveText(zh ? '替换 spine01 的草稿' : 'Replace draft on spine01');
+    await fill.click();
+    await expect(input).toHaveValue('nv set vrf default router bgp neighbor swp1 remote-as external');
+    await input.press('Enter');
+    await page.locator('#simPreviewSessions').click();
+    await expect(page.locator('[data-session-change="up"] code')).toHaveText('spine01 swp1 ↔ leaf01 swp3');
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await apply.click();
+    await expect(goal).toHaveAttribute('data-complete', 'true');
+    await expect(page.locator('#simChecks button[data-ok=true]')).toHaveCount(6);
+    await checks.last().click();
+    await expect(log).toContainText('3 received');
+    await expect(input).toHaveValue('leaf draft');
+
+    await checks.nth(2).click();
+    await input.fill('nv unset router bgp autonomous-system');
+    await input.press('Enter');
+    await apply.click();
+    await expect(goal).toHaveAttribute('data-complete', 'false');
+    await expect(checks.nth(3)).toHaveText('spine01 · AS ' + (zh ? '未配置' : 'Not set'));
+    await expect(fill).toHaveCount(0);
+    await checks.nth(2).click();
+    await expect(log).toContainText(/last-reset-reason +No local AS/);
+    await page.locator('#simRestart').click();
+    await expect(goal).toContainText('Waiting for peer');
+    await expect(checks.nth(3)).toHaveText('spine01 · AS 65200');
+    await mode.selectOption('repair');
+    await expect(checks).toHaveCount(3);
+    await mode.selectOption('missing-peer');
+    expect(new URL(page.url()).searchParams.get('lab')).toBe('missing-peer');
+    await expect(page.locator('#simCaseId, #simNext, #simCopyCase, #simProbe')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`guided uplink exercise distinguishes a disabled port from a disconnected cable in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=disabled-uplink`);

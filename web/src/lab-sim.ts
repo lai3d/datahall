@@ -309,7 +309,7 @@ function checkConnectivity(sim: Sim, net: Net, target: LabLink){
   return {prefix, spinePrefix, returnRoute, forwardRoute, replied};
 }
 
-function localAs(sim: Sim, node: string){
+export function localAs(sim: Sim, node: string){
   const {index, asn} = sim.devices[node];
   const planned = sim.lab.nodes[index].asn!;
   return {value: asn, planned, matches: asn === planned};

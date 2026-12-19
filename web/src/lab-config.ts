@@ -7,7 +7,7 @@ import type {SimDevice} from './lab-sim.ts';
 
 const FAULTS = ['repair', 'as-mismatch', 'missing-route'] as const;
 type Fault = typeof FAULTS[number];
-export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | 'disabled-uplink' | Fault | 'challenge';
+export type LabMode = 'ready' | 'empty' | 'roce' | 'evpn' | 'forward-route' | 'disabled-uplink' | 'missing-peer' | Fault | 'challenge';
 export interface Challenge {fault: Fault; target: LabLink}
 
 // Pick once per round. Restart reuses the same pair and Next avoids repeating the last fault.
@@ -59,7 +59,7 @@ export function starterMode(param: string | null): StarterRequest | null{
   if (param === null) return null;
   if (param.startsWith('case-')) return {caseParam: param};
   return param === 'challenge' || param === 'repair' || param === 'as-mismatch' || param === 'missing-route'
-    || param === 'forward-route' || param === 'disabled-uplink'
+    || param === 'forward-route' || param === 'disabled-uplink' || param === 'missing-peer'
     || param === 'empty' || param === 'roce' || param === 'evpn' ? param : 'ready';
 }
 
@@ -87,9 +87,10 @@ export function initialCommands(lab: Lab, node: string, mode: Exclude<LabMode, '
     const origin = mode === 'forward-route' ? target.b : target.a;
     return node === origin.node ? reference.filter(line => line !== 'nv set ' + REDISTRIBUTE) : reference;
   }
-  if (target.a.node !== node) return reference;
-  const neighbor = `nv set ${peer}${target.a.iface} remote-as`;
-  if (mode === 'repair') return reference.filter(line => !line.startsWith(neighbor + ' '));
+  const end = mode === 'missing-peer' ? target.b : target.a;
+  if (end.node !== node) return reference;
+  const neighbor = `nv set ${peer}${end.iface} remote-as`;
+  if (mode === 'repair' || mode === 'missing-peer') return reference.filter(line => !line.startsWith(neighbor + ' '));
   const spine = lab.nodes.find(n => n.name === target.b.node)!;
   return reference.map(line => line.startsWith(neighbor + ' ') ? `${neighbor} ${spine.asn! + 1}` : line);
 }
