@@ -486,10 +486,19 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simInput:focus{outline:none}
 .sim-term form:focus-within{outline:2px solid var(--net);outline-offset:1px}
 .sim-try .sub{margin:0}
+.sim-devices{display:none;gap:6px;overflow-x:auto;flex:none;padding-bottom:2px}
+.sim-devices button{flex:none;font-size:13px;min-height:36px;padding:5px 10px}
+.sim-devices button[aria-pressed="true"]{background:var(--net);border-color:var(--net);color:var(--panel)}
 .sim-try{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:13px}
 .sim-try button.link{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;min-height:0;line-height:1.5}
 @media (max-width:899px){
   dialog.sim{height:calc(100dvh - 16px)}
-  .sim-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:auto;padding:10px 12px}
-  .sim-term pre{min-height:220px}
+  /* One scrolling column in the order a phone needs: the exercise, the terminal, then the topology and its notes */
+  .sim-body,.sim-body.wide{display:flex;flex-direction:column;gap:10px;overflow:auto;padding:10px 12px}
+  .sim-map{display:contents}
+  .sim-map>*{order:3;flex:none}
+  .sim-map>.sim-exercise{order:1;margin-bottom:0}
+  .sim-term{order:2;flex:none;overflow:visible}
+  .sim-term pre{flex:none;height:38dvh;min-height:180px}
+  .sim-devices{display:flex}
 }

@@ -711,6 +711,7 @@ const zh: typeof en = {
   simTitle: ({name}: {name: string}) => `练习环境：${name}`,
   simIntro: '网络的一个平面：上面是脊交换机，中间是叶交换机，下面是主机。选择一台设备打开它的终端。',
   simTopology: '实验拓扑',
+  simDevices: '设备',
   simNode: ({name, role}: {name: string; role: string}) => `${name}，${({leaf: '叶交换机', spine: '脊交换机', host: '主机'} as Record<string, string>)[role] ?? role}`,
   simLink: ({from, to}: {from: string; to: string}) => `断开 ${from} 到 ${to} 的链路`,
   simLinkHint: '点击一条链路把它断开，再点一次恢复。绿色链路上有已建立的 BGP 会话。断开后到两端的交换机上查看邻居和路由。',

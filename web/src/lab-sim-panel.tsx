@@ -499,6 +499,10 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                 delete next[node]; setSim({...sim, pending: next}); input.current?.focus();
               }} />}
           </div>
+          {/* Narrow screens put the terminal above the topology, so the devices are also offered here */}
+          <div className="sim-devices" id="simDevices" role="group" aria-label={tr('simDevices')}>
+            {lab.nodes.map(n => <button key={n.name} type="button" data-device={n.name} aria-pressed={node === n.name} onClick={() => pick(n.name)}>{n.name}</button>)}
+          </div>
           <pre id="simOut" ref={out} role="log" aria-label={tr('simTerminal', {name: node})} tabIndex={0}>
             {log.length ? log.map((l, i) => <span key={i} className={l.kind}>{l.text + '\n'}</span>) : <span className="note">{tr('simWelcome', {name: node})}</span>}
           </pre>
