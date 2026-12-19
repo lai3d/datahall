@@ -500,8 +500,8 @@ function initKeyboard(view3d: HTMLElement){
 // ---------- share link ----------
 // Every change writes the layout into the URL hash; replaceState adds no history entry and does not fire hashchange.
 function persistLayout(){
-  // A recipient may forward the address bar URL. Keep their draft out of a standalone case link.
-  if (standaloneCase()) return;
+  // A recipient may forward the address bar URL. Keep their draft out of standalone case and guide links.
+  if (standalonePractice()) return;
   const layout = snapshot();
   if (!state.ui.preview) saveLayout(layout);
   updateShareLink(layout);
@@ -729,17 +729,17 @@ async function saveImage(){
 // ?lab opens the practice lab on the starter plan when the page loads, so the lab has a link of its own.
 // Closing it drops the parameter: a reload should then show the hall
 const LAB_PARAM = 'lab';
-function standaloneCase(){
+function standalonePractice(){
   return state.ui.practice !== null && typeof state.ui.practice === 'object' && !location.hash;
 }
 function changePracticeParam(param: string){
-  if (!standaloneCase()) return;
+  if (!standalonePractice()) return;
   const url = new URL(location.href);
   url.searchParams.set(LAB_PARAM, param);
   history.replaceState(history.state, '', url);
 }
 function closePractice(){
-  const restoreHash = standaloneCase() && state.ui.scene === 'ready';
+  const restoreHash = standalonePractice() && state.ui.scene === 'ready';
   state.ui.practice = null;
   const url = new URL(location.href);
   if (url.searchParams.has(LAB_PARAM)){
