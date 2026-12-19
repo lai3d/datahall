@@ -82,6 +82,18 @@ Open either exercise below. Select **BGP** to inspect the leaf neighbor, **Retur
 
 Use **Show hint** to insert the repair command in the leaf terminal. Press Enter to stage it, review `nv config diff` and run `nv config apply`. Verify all three checks and keep each switch’s original local AS number. A custom plane may use another port. The lab derives it from the first leaf–spine link.
 
+### EVPN over VXLAN
+
+Open the [EVPN exercise](https://datahall.qfc.network/?lang=en&lab=evpn). The two hosts share 172.16.10.0/24 on VLAN 10 through their first and second NIC, behind `leaf01` and `leaf02`. On `r04c01n1`, `ping 172.16.10.12` fails. Compare the two leaves.
+
+```text
+nv show evpn vni
+nv show bridge domain br_default vlan-vni-map
+cat /home/cumulus/datahall/evpn-practice.txt
+```
+
+On the leaf whose VNI differs from the plan, run `nv set bridge domain br_default vlan 10 vni 10` and `nv config apply`. Then check `nv show evpn vni 10` for the remote VTEP, `nv show bridge domain br_default mac-table` for the other host's MAC on `vxlan48`, and ping again. This overlay exists for practice only. The GPU back-end is routed, and `evpn-practice.txt` is not part of the export.
+
 ### RoCE and adaptive routing
 
 Open the [RoCE exercise](https://datahall.qfc.network/?lang=en&lab=roce). Every switch has its `roce-practice.txt` applied except for two settings. Run `nv show qos roce` on each switch and compare the mode, then compare `nv config show -o commands` with `cat /home/cumulus/datahall/roce-practice.txt` on the leaves.
@@ -177,6 +189,8 @@ The first command after `cd` checks both committed files. The second compares a 
 - [BGP 正常，ping 不通](https://datahall.qfc.network/?lang=zh&lab=missing-route)。会话已建立，但 `sent-prefixes` 为 0。请求能到达脊交换机，回复却找不到返回 `10.255.1.1/32` 的路由。需在叶交换机恢复直连路由发布。
 
 展开「查看提示」可把命令填入叶交换机终端。按回车暂存，用 `nv config diff` 检查并执行 `nv config apply`。确认三项检查均通过，同时保留两端原定的本地 AS 号。
+
+**EVPN 与 VXLAN**　打开 [EVPN 练习](https://datahall.qfc.network/?lang=zh&lab=evpn)。两台主机分别通过 `leaf01` 和 `leaf02` 接入 VLAN 10，共用 172.16.10.0/24。在 `r04c01n1` 上 `ping 172.16.10.12` 不通。在两台叶交换机上对比 `nv show evpn vni` 和 `nv show bridge domain br_default vlan-vni-map`，规划见 `cat /home/cumulus/datahall/evpn-practice.txt`。在 VNI 与规划不符的那台上执行 `nv set bridge domain br_default vlan 10 vni 10` 和 `nv config apply`，再用 `nv show evpn vni 10` 确认远端 VTEP 并重新 ping。这层叠加网络只用于练习，GPU 后端网络本身是纯三层，`evpn-practice.txt` 不在导出文件里。
 
 **RoCE 与自适应路由**　打开 [RoCE 练习](https://datahall.qfc.network/?lang=zh&lab=roce)。除两处设置外，每台交换机都已应用 `roce-practice.txt`。逐台运行 `nv show qos roce` 比较 mode，再在叶交换机上对照 `nv config show -o commands` 和 `cat /home/cumulus/datahall/roce-practice.txt`。在发现差异的交换机上用 `nv set` 修正并执行 `nv config apply`。六台交换机全部为无损模式、十六个规划上联端口全部启用自适应路由时完成。练习只检查配置，不发送 RoCE 流量。
 
