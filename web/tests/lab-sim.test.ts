@@ -20,6 +20,7 @@ const link = (a: string, b: string) => L.links.findIndex(l => l.a.node === a && 
 const cut = (...pairs: [string, string][]): SimState => ({links: Object.fromEntries(pairs.map(([a, b], i) => [link(a, b), {down: true, at: 650 + i}]))});
 const out = (node: string, line: string, state = START) => run(sim, solve(sim, state), node, line, 700);
 const lines = (node: string, line: string, state = START) => out(node, line, state).out.join('\n');
+const WRAPPER = `vrf-wrapper.sh: switching to vrf "default"; use '--no-vrf-switch' to disable`;
 
 describe('fabric state follows the configuration and the links', () => {
   it('brings up every session and learns every prefix on a healthy fabric', () => {
@@ -34,7 +35,7 @@ describe('fabric state follows the configuration and the links', () => {
       ['swp3', '65200 65102', true, true], ['swp4', '65200 65102', false, true]]);
     // The spines share one AS, so a spine rejects the other's routes and cannot reach it
     expect(net.rib.spine01!.some(r => r.prefix === '10.255.2.2/32')).toBe(false);
-    expect(lines('spine01', 'ping spine02')).toBe('ping: connect: Network is unreachable');
+    expect(lines('spine01', 'ping spine02')).toBe(`${WRAPPER}\n/usr/share/mgmt-vrf/bin/ping: connect: Network is unreachable`);
   });
 
   it('counts advertised prefixes the way the session table shows them', () => {
@@ -59,14 +60,14 @@ describe('fabric state follows the configuration and the links', () => {
     // spine01 no longer hears leaf01, and cannot learn its prefixes from spine02's AS either
     expect(net.rib.spine01!.some(r => r.prefix === '10.255.1.1/32')).toBe(false);
     expect(lines('leaf01', 'ping leaf02', state)).toContain('3 packets transmitted, 3 received, 0% packet loss');
-    expect(lines('leaf01', 'nv show vrf default router bgp neighbor', state)).toMatch(/swp3 +65200 +idle +0:00:50/);
+    expect(lines('leaf01', 'nv show vrf default router bgp neighbor', state)).toMatch(/swp3 +idle +0:00:50/);
     expect(lines('spine01', 'nv show vrf default router bgp neighbor swp1', state)).toMatch(/last-reset-reason +Interface down/);
   });
 
   it('isolates a leaf that loses both uplinks and fails a host over to another rail', () => {
     const state = cut(['leaf01', 'spine01'], ['leaf01', 'spine02'], ['leaf01', 'r03c01n1']), net = solve(sim, state);
     expect(net.rib.leaf01!.map(r => r.prefix)).toEqual(['10.1.0.8/31', '10.255.1.1/32']);
-    expect(lines('leaf02', 'ping leaf01', state)).toBe('ping: connect: Network is unreachable');
+    expect(lines('leaf02', 'ping leaf01', state)).toBe(`${WRAPPER}\n/usr/share/mgmt-vrf/bin/ping: connect: Network is unreachable`);
     // The host's first rail is gone, so its lowest remaining metric is the second rail
     expect(lines('r03c01n1', 'ip route', state).split('\n')[0]).toBe('10.1.0.0/16 via 10.1.0.2 dev eth2 proto static metric 102');
     expect(trace(sim, net, 'r03c01n1', '10.255.1.3').hops.map(h => h.node)).toEqual(['leaf02', 'spine01', 'leaf03']);
@@ -102,7 +103,13 @@ describe('commands', () => {
   });
 
   it('shows the applied configuration as the commands that built it', () => {
-    expect(out('leaf01', 'nv config show -o commands').out).toEqual(L.commands.leaf01);
+    // Sorted, with the settings each command implies and consecutive ports merged into a range
+    expect(out('leaf01', 'nv config show -o commands').out).toEqual(['interface eth0 ip address dhcp', 'interface eth0 ip vrf mgmt', 'interface eth0 type eth',
+      'interface lo ip address 10.255.1.1/32', 'interface lo type loopback', 'interface swp1 ip address 10.1.0.0/31', 'interface swp1-4 type swp', 'interface swp2 ip address 10.1.0.8/31',
+      'router bgp autonomous-system 65101', 'router bgp router-id 10.255.1.1', 'router bgp state enabled', 'system hostname leaf01',
+      `${REDISTRIBUTE} state enabled`, 'vrf default router bgp address-family ipv4-unicast state enabled',
+      'vrf default router bgp neighbor swp3 remote-as external', 'vrf default router bgp neighbor swp3 type unnumbered',
+      'vrf default router bgp neighbor swp4 remote-as external', 'vrf default router bgp neighbor swp4 type unnumbered', 'vrf default router bgp state enabled'].map(l => 'nv set ' + l));
     expect(out('leaf01', `cat /home/cumulus/datahall/fabric.txt`).out).toEqual(L.commands.leaf01);
     expect(out('leaf01', 'cat datahall/roce-practice.txt').out).toEqual(L.practice.leaf01);
     const yaml = lines('leaf01', 'nv config show');
@@ -112,8 +119,8 @@ describe('commands', () => {
   });
 
   it('accepts shortened keywords and sudo, and names what it does not do', () => {
-    expect(out('leaf01', 'nv sh int swp1 ip addr').out).toEqual(['-----------', '10.1.0.0/31']);
-    expect(out('leaf01', 'sudo nv show interface lo ip address').out).toEqual(['-------------', '10.255.1.1/32', '127.0.0.1/8']);
+    expect(out('leaf01', 'nv sh int swp1 ip addr').out).toEqual(['', '-------------------------', '10.1.0.0/31', 'fe80::4ab0:2dff:fe00:1/64']);
+    expect(out('leaf01', 'sudo nv show interface lo ip address').out).toEqual(['', '-------------', '10.255.1.1/32', '127.0.0.1/8', '::1/128']);
     expect(out('leaf01', 'nv s')).toMatchObject({out: ['Error: Ambiguous Command:', '  show', '  set'], note: {key: 'ambiguous'}});
     expect(out('leaf01', 'nv set interface swp9 ip address 10.0.0.1/31').note?.key).toBe('invalidEdit');
     expect(out('leaf01', 'nv config apply -y').note!.key).toBe('noPending');
@@ -546,8 +553,24 @@ describe('switch configuration practice', () => {
     s.send('nv set router bgp autonomous-system 65150'); s.send('nv config apply');
     expect(since()).toEqual({swp3: 800, swp4: 800});
     s.send('nv unset interface lo'); s.send('nv config apply');
-    expect(s.send('ping leaf01', 'leaf02')).toMatchObject({out: ['ping: leaf01: No address associated with hostname']});
+    expect(s.send('ping leaf01', 'leaf02')).toMatchObject({out: [WRAPPER, 'ping: leaf01: No address associated with hostname']});
     expect(s.send('ping nowhere', 'leaf02').note?.key).toBe('noHost');
+  });
+
+  it('keeps learned route uptimes when only RoCE settings change', () => {
+    const s = session();
+    s.send('nv conf patch /home/cumulus/datahall/roce-practice.txt'); s.send('nv config apply');
+    expect(s.net.rib.leaf01.filter(r => r.proto === 'bgp').map(r => r.since)).toEqual(s.net.rib.leaf01.filter(r => r.proto === 'bgp').map(() => 0));
+    s.send(`nv unset ${neighbor}`); s.send('nv config apply');
+    expect(s.net.rib.leaf01.find(r => r.proto === 'bgp')!.since).toBe(800);
+  });
+
+  it('prints a neighbor in the field order of the 5.16 troubleshooting page', () => {
+    const detail = lines('leaf01', 'nv show vrf default router bgp neighbor swp3');
+    expect(detail).toMatch(/^address-family\n  ipv4-unicast\n    state +enabled$/m);
+    expect(detail).toMatch(/^    tx-prefix +3\n    rx-prefix +10$/m);
+    expect(detail).toMatch(/^remote-hostname +spine01\nbgp-version +4\nremote-router-id +10\.255\.2\.1\nsession-state +established$/m);
+    expect(detail).toMatch(/^  l2vpn-evpn\n    state +disabled$/m);
   });
 
   it('leaves RoCE and adaptive routing off until roce-practice.txt is applied, and prints both in the documented layout', () => {
@@ -815,7 +838,7 @@ describe('switch configuration practice', () => {
     expect(s.net.sessions.leaf01).toEqual([]);
     expect(s.send('nv config show').out.join('\n')).not.toMatch(/undefined|neighbor|redistribute/);
     expect(s.send('nv show router bgp').out.join('\n')).toContain('disabled');
-    expect(s.send('nv config show -o commands').out).toEqual(['nv set system hostname leaf01']);
+    expect(s.send('nv config show -o commands').out).toEqual(['interface eth0 ip address dhcp', 'interface eth0 ip vrf mgmt', 'interface eth0 type eth', 'system hostname leaf01'].map(l => 'nv set ' + l));
     expect(complete(s.sim, s.net, 'leaf01', 'nv set vrf default router bgp neighbor swp').options).toEqual(['swp3', 'swp4']);
     for (const [name, commands] of Object.entries(L.commands)){
       if (name === 'leaf01') for (const cmd of commands) s.send(cmd, name);

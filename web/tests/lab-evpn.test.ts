@@ -40,7 +40,7 @@ describe('EVPN exercise', () => {
     const s = session();
     expect(Object.values(s.net.sessions).flat().filter(x => x.up)).toHaveLength(16);
     expect(s.ok()).toBe(false);
-    expect(s.send('ip -br addr', 'r04c01n1').out).toContain('eth1             UP             172.16.10.11/24');
+    expect(s.send('ip -br addr', 'r04c01n1').out.find(l => l.startsWith('eth1 '))).toMatch(/^eth1 +UP +172\.16\.10\.11\/24 fe80::/);
     // Nobody answers on the local subnet, which the host reports itself
     expect(s.send('ping 172.16.10.12', 'r04c01n1').out.slice(1)).toEqual([1, 2, 3].map(i => `From 172.16.10.11 icmp_seq=${i} Destination Host Unreachable`)
       .concat('', '--- 172.16.10.12 ping statistics ---', '3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms'));
@@ -61,6 +61,8 @@ describe('EVPN exercise', () => {
     expect(s.send('ping 172.16.10.12', 'r04c01n1').out.join(' ')).toContain('3 received');
     expect(s.send('traceroute 172.16.10.11', 'r04c02n1').out.at(-1)).toMatch(/^ 1 {2}172\.16\.10\.11 /);
     expect(s.send('nv show evpn vni').out.at(-1)).toBe('10   2        2        1            default    br_default  10');
+    // Each neighbor carrying l2vpn-evpn gets a second row: one route out (the leaf's own), the other leaf's routes in
+    expect(s.send('nv show vrf default router bgp neighbor').out).toContainEqual(expect.stringMatching(/^ +l2vpn-evpn +3 +3$/));
     const vni = s.send('nv show evpn vni 10').out;
     expect(vni[0]).toBe('                   operational  applied  pending');
     expect(vni).toContain('[remote-vtep]      10.255.1.2');
@@ -68,8 +70,10 @@ describe('EVPN exercise', () => {
     expect(vni.at(-1)).toBe('local-vtep         10.255.1.1');
     expect(s.send('nv show evpn vni 20').note).toEqual({key: 'noVni', arg: '20'});
     const macs = s.send('nv show bridge domain br_default mac-table').out;
-    expect(macs[0]).toBe('entry-id  MAC address        vlan  interface  remote-dst  src-vni  entry-type    last-update  age');
-    expect(macs.slice(2).map(l => l.split(/\s+/).slice(1, 4).join(' '))).toEqual(['48:b0:2d:06:00:01 10 swp1', '48:b0:2d:07:00:02 10 vxlan48', '00:00:00:00:00:00 vxlan48 10.255.1.2']);
+    expect(macs[0]).toBe('entry-id  MAC address        vlan  interface   remote-dst  src-vni  entry-type    last-update  age');
+    // The bridge's own addresses (member port, VXLAN device, bridge on VLAN 1 and untagged) around what it learned
+    expect(macs.slice(2).map(l => l.split(/\s+/).slice(1, 4).join(' '))).toEqual(['48:b0:2d:00:00:01 swp1 permanent', 'a2:8a:8f:dc:00:00 vxlan48 permanent',
+      '48:b0:2d:06:00:01 10 swp1', '48:b0:2d:07:00:02 10 vxlan48', '00:00:00:00:00:00 vxlan48 10.255.1.2', '44:38:39:22:02:00 1 br_default', '44:38:39:22:02:00 br_default permanent']);
     const routes = s.send('nv show vrf default router bgp address-family l2vpn-evpn route').out;
     expect(routes).toContain('[10.255.1.2:2]:[3]:[0]:[10.255.1.2]                        10.255.1.2:2  3           2');
     expect(s.send('nv show vrf default router bgp address-family l2vpn-evpn route', 'spine01').out.filter(l => l.startsWith('['))).toHaveLength(6);
@@ -100,7 +104,7 @@ describe('EVPN exercise', () => {
     expect(new Set(symptoms).size).toBe(5);
     expect(evpnFault(L, 5)).toEqual(evpnFault(L, 0));
     // With the access port in another VLAN the bridge still learns the host there
-    expect(session('evpn', 2).send('nv show bridge domain br_default mac-table').out[2]).toMatch(/^1 +48:b0:2d:06:00:01 +20 +swp1/);
+    expect(session('evpn', 2).send('nv show bridge domain br_default mac-table').out).toContainEqual(expect.stringMatching(/^\d +48:b0:2d:06:00:01 +20 +swp1 /));
   });
 
   it('breaks the overlay for each missing piece: tunnel source, address family, access VLAN and the underlay', () => {
@@ -131,7 +135,8 @@ describe('EVPN exercise', () => {
     cut.cut('leaf01', 'spine02');
     expect(cut.ok()).toBe(false);
     cut.cut('r04c01n1', 'leaf01', 'eth1');
-    expect(cut.send('nv show bridge domain br_default mac-table').out).toHaveLength(2);
+    // Only the bridge's own addresses remain: nothing learned locally or from a remote VTEP
+    expect(cut.send('nv show bridge domain br_default mac-table').out.slice(2).filter(l => !/ permanent /.test(l) || l.includes('10.255.'))).toEqual([]);
   });
 
   it('limits edits to real ports and ranges, takes shortened keywords and patches the practice file on a plain fabric', () => {

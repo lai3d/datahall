@@ -3,7 +3,7 @@
 // NIC per host that the exercise moves from its /31 into a shared subnet. No MLAG, multihoming, symmetric routing or
 // layer-3 VNI. Pure functions over the applied switch configuration and the solved underlay
 import type {Lab} from './lab-export.ts';
-import {table, trace, type Net, type Sim, type SimDevice} from './lab-sim.ts';
+import {overlayMacs, table, trace, type Net, type Sim, type SimDevice} from './lab-sim.ts';
 
 export interface EvpnConf {
   access: Record<string, number>;          // port → access VLAN on br_default
@@ -16,7 +16,7 @@ export interface EvpnConf {
 export interface OverlayMember {host: string; hostIface: string; leaf: string; leafIface: string; ip: string}
 export interface Overlay {vlan: number; vni: number; subnet: string; members: OverlayMember[]}
 
-const BRIDGE = 'br_default', VXLAN = 'vxlan48';
+export const BRIDGE = 'br_default', VXLAN = 'vxlan48';
 const ON = '(?:state (enabled|disabled)|enable (on|off))';
 const AF = 'vrf default router bgp address-family l2vpn-evpn';
 const RULES = {
@@ -148,7 +148,7 @@ export function editEvpn(d: SimDevice, lab: Lab, current: string[], unset: boole
 // ---- derived overlay state ----
 interface Mac {mac: string; ip: string; vlan: number; iface: string}
 export interface VniState {vni: number; vlan: number; local: Mac[]; remote: {vtep: string; node: string; macs: Mac[]}[]}
-interface State {vnis: Record<string, VniState[]>; routes: Record<string, {route: string; rd: string; type: number; paths: number}[]>}
+interface State {vnis: Record<string, VniState[]>; routes: Record<string, {route: string; rd: string; type: number; paths: number; node: string}[]>}
 const cache = new WeakMap<Net, State>();
 
 const switches = (sim: Sim) => Object.values(sim.devices).filter(d => d.role !== 'host');
@@ -181,8 +181,8 @@ export function evpnState(sim: Sim, net: Net): State{
   for (const d of all) vnis[d.name] = originates(d) ? own(d) : [];
   const adverts = (d: SimDevice) => vnis[d.name]!.flatMap((v, i) => {
     const rd = `${d.routerId ?? d.evpn!.source}:${i + 2}`;
-    return [...v.local.flatMap(m => [{route: `[${rd}]:[2]:[0]:[${m.mac}]`, rd, type: 2}, {route: `[${rd}]:[2]:[0]:[${m.mac}]:[${m.ip}]`, rd, type: 2}]),
-      {route: `[${rd}]:[3]:[0]:[${d.evpn!.source}]`, rd, type: 3}];
+    return [...v.local.flatMap(m => [{route: `[${rd}]:[2]:[0]:[${m.mac}]`, rd, type: 2, node: d.name}, {route: `[${rd}]:[2]:[0]:[${m.mac}]:[${m.ip}]`, rd, type: 2, node: d.name}]),
+      {route: `[${rd}]:[3]:[0]:[${d.evpn!.source}]`, rd, type: 3, node: d.name}];
   });
   for (const d of all){
     const seen = reach(d), peers = all.filter(p => p !== d && seen.has(p.name));
@@ -199,6 +199,22 @@ export function evpnState(sim: Sim, net: Net): State{
   const state = {vnis, routes};
   cache.set(net, state);
   return state;
+}
+
+// The l2vpn-evpn row of a neighbor: null when the address family is not activated on it. Counted like the IPv4 row:
+// a route goes to a neighbor unless the underlay path to its originator already crosses that neighbor's AS, and arrives
+// unless it crosses this switch's own AS
+export function evpnPrefixes(sim: Sim, net: Net, d: SimDevice, iface: string): {up: boolean; sent: number; received: number} | null{
+  if (!d.evpn?.af || !d.evpn.neighbors.has(iface)) return null;
+  const s = net.sessions[d.name]!.find(x => x.iface === iface), peer = s && sim.devices[s.peer];
+  const back = d.ports.find(p => p.name === iface)?.peer.iface;
+  if (!s?.up || !peer?.evpn?.af || !peer.evpn.neighbors.has(back!)) return {up: false, sent: 0, received: 0};
+  const routes = evpnState(sim, net).routes;
+  const path = (at: SimDevice, origin: string) => origin === at.name ? []
+    : net.bgp[at.name]!.get(`${sim.devices[origin]!.evpn!.source}/32`)?.find(x => x.best)?.asPath ?? [];
+  const sent = routes[d.name]!.filter(r => !path(d, r.node).includes(peer.asn!)).length;
+  const received = routes[peer.name]!.filter(r => r.node !== d.name && !path(peer, r.node).includes(d.asn!)).length;
+  return {up: true, sent, received};
 }
 
 // Whether a frame from a host's overlay NIC reaches the host that holds `dst`. Returns the destination node, or null
@@ -250,13 +266,19 @@ export function showVlanVniMap(d: SimDevice): string[]{
   return ['vlan-vni-offset: 0', '      VLAN        VNI', '      ----        -------', ...rows];
 }
 export function showMacTable(sim: Sim, net: Net, d: SimDevice, age: string): string[]{
-  const st = evpnState(sim, net).vnis[d.name]!;
+  const st = evpnState(sim, net).vnis[d.name]!, own = overlayMacs(d);
   // The bridge learns the hosts on its access ports whether or not their VLAN has a VNI
+  const access = Object.keys(d.evpn?.access ?? {}).sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
   const local = [...new Set(Object.values(d.evpn?.access ?? {}))].sort((a, b) => a - b).flatMap(vlan => localMacs(sim, net, d, vlan));
+  // Besides what it learns, the bridge holds its own addresses: each member port's, the VXLAN device's and its own, on VLAN 1 and untagged
+  const mine = (mac: string | undefined, iface: string, vlan = '') => mac ? [[mac, vlan, iface, '', '', 'permanent']] : [];
   const rows = [
+    ...access.flatMap(p => mine(d.ports.find(x => x.name === p)?.mac, p)),
+    ...mine(own[VXLAN], VXLAN),
     ...local.map(m => [m.mac, String(m.vlan), m.iface, '', '', '']),
     ...st.flatMap(v => v.remote.flatMap(r => r.macs.map(m => [m.mac, String(m.vlan), VXLAN, '', '', 'extern_learn']))),
     ...st.flatMap(v => v.remote.map(r => ['00:00:00:00:00:00', '', VXLAN, r.vtep, String(v.vni), 'permanent'])),
+    ...mine(own[BRIDGE], BRIDGE, '1'), ...mine(own[BRIDGE], BRIDGE),
   ].map((r, i) => [String(i + 1), ...r, age, age]);
   return table(['entry-id', 'MAC address', 'vlan', 'interface', 'remote-dst', 'src-vni', 'entry-type', 'last-update', 'age'], rows);
 }
