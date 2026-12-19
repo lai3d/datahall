@@ -1,7 +1,15 @@
 import {getLang, tr} from './i18n.ts';
-import {starterCaseUrl, type Challenge} from './lab-config.ts';
+import {configDiff, starterCaseUrl, type Challenge} from './lab-config.ts';
 import type {LabLink} from './lab-export.ts';
-import type {checkRepair} from './lab-sim.ts';
+import type {checkRepair, Sim} from './lab-sim.ts';
+
+// Match each switch's nv config diff in topology order. The applied commands
+// can differ from the reference plan even before a learner edits the switch.
+export function stagedChanges({names, devices, pending}: Pick<Sim, 'names' | 'devices' | 'pending'>){
+  return names.filter(name => Object.hasOwn(pending, name)).map(name => ({
+    name, lines: configDiff(devices[name].commands, pending[name]),
+  }));
+}
 
 // Keep the on-screen explanation and the copied debrief tied to the same verified repair.
 // Only the starter supplies a public case number. Build the text on demand from these fields alone.

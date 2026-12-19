@@ -5,7 +5,7 @@ import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {getLang, tr} from './i18n.ts';
 import {caseParam, drawChallenge, readStarterCase, REDISTRIBUTE, repairLink, starterCaseId, starterCaseUrl, type LabMode, type StarterRequest} from './lab-config.ts';
 import {LAB_DIR, type Lab, type LabLink, type LabNode} from './lab-export.ts';
-import {challengeHints, challengeReview} from './lab-review.ts';
+import {challengeHints, challengeReview, stagedChanges} from './lab-review.ts';
 import {browseHistory, editLine, EMPTY_INPUT, inputLine, recordCommand, unfinishedDevices, type TerminalInput} from './lab-terminal.ts';
 import {buildSim, checkRepair, complete, prompt, run, solve, START, type Net, type NoteKey, type Sim, type SimState} from './lab-sim.ts';
 
@@ -130,6 +130,25 @@ function ShareCase({id}: {id: string}){
     </div>
     {status === 'manual' && <input type="text" id="simCaseUrl" readOnly value={manual} aria-label={tr('simCopyCase')}
       onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />}
+  </div>;
+}
+
+// Mount only while there are staged changes. Clearing the last one closes the overview.
+function StagedReview({sim, node, resume}: {sim: Sim; node: string; resume(name: string): void}){
+  const [open, setOpen] = useState(false);
+  const changes = useMemo(() => open ? stagedChanges(sim) : [], [open, sim]);
+  return <div id="simStagedReview">
+    <button type="button" className="link" id="simReviewChanges" aria-expanded={open} aria-controls="simStagedDiffs"
+      onClick={() => setOpen(!open)}>{tr(open ? 'simHideChanges' : 'simReviewChanges')}</button>
+    <div id="simStagedDiffs" hidden={!open} role="region" aria-label={tr('simReviewChanges')} tabIndex={0}>
+      {open && <div className="sub">{tr('simDiffLegend')}</div>}
+      {changes.map(({name, lines}) =>
+        <div key={name} data-diff-switch={name}>
+          <button type="button" className="link" aria-current={node === name || undefined}
+            onClick={() => resume(name)}>{tr('simGoTerminal', {name})}</button>
+          {lines.map(line => <code key={line} data-change={line[0]}>{line}</code>)}
+        </div>)}
+    </div>
   </div>;
 }
 
@@ -323,6 +342,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
                   {staged && <span className="sim-staged">{tr('simStagedConfig')}</span>}
                 </button>)}
             </div>}
+            {stagedCount > 0 && <StagedReview sim={sim} node={node} resume={resume} />}
             {sim.pending[node] && <div className="row">
               {['nv config diff', 'nv config apply'].map(cmd =>
                 <button type="button" key={cmd} onClick={() => { exec(cmd); input.current?.focus(); }}>{cmd}</button>)}

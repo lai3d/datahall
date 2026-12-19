@@ -3,7 +3,7 @@ import {CAT, CABLES} from '../src/catalog.ts';
 import {DEFAULT_LANG, setLang} from '../src/i18n.ts';
 import {caseParam, readStarterCase, REDISTRIBUTE} from '../src/lab-config.ts';
 import {starterLab} from '../src/lab-export.ts';
-import {challengeHints, challengeReview} from '../src/lab-review.ts';
+import {challengeHints, challengeReview, stagedChanges} from '../src/lab-review.ts';
 import {buildSim, checkRepair, run, solve, START} from '../src/lab-sim.ts';
 
 const lab = starterLab(CAT, CABLES)!;
@@ -89,4 +89,42 @@ it('follows applied changes and distinguishes a working ping from a correct loca
   expect(hints()?.explain).toContain('forward path');
   apply('leaf01', 'nv unset interface lo ip address');
   expect(hints()?.explain).toContain('counts all routes');
+});
+
+it('reviews only staged switches in topology order with the same lines as nv config diff', () => {
+  let sim = buildSim(lab, 'repair');
+  const send = (name: string, line: string) => {
+    const r = run(sim, solve(sim, START), name, line, 700);
+    sim = r.next ?? sim;
+    return r.out;
+  };
+  expect(stagedChanges(sim)).toEqual([]);
+  const neighbor = 'nv set vrf default router bgp neighbor swp3 remote-as external';
+  send('leaf02', 'nv uns vrf def router bgp nei swp3');
+  send('leaf01', neighbor);
+  const before = JSON.stringify(sim);
+  const changes = stagedChanges(sim);
+  expect(JSON.stringify(sim)).toBe(before);
+  expect(changes).toEqual([
+    {name: 'leaf01', lines: ['+ ' + neighbor]},
+    {name: 'leaf02', lines: ['- ' + neighbor]},
+  ]);
+  for (const {name, lines} of changes) expect(lines).toEqual(send(name, 'nv config diff'));
+  send('leaf01', 'nv config apply');
+  expect(stagedChanges(sim)).toEqual([changes[1]]);
+  send('leaf02', neighbor);
+  expect(stagedChanges(sim)).toEqual([]);
+});
+
+it('uses the last applied settings as the baseline even when they differ from the plan', () => {
+  let sim = buildSim(lab);
+  const asn = 'nv set router bgp autonomous-system ';
+  const send = (line: string) => { sim = run(sim, solve(sim, START), 'spine01', line, 700).next!; };
+  send(asn + '65310');
+  send('nv config apply');
+  send(asn + '65311');
+  send(asn + '65312');
+  expect(stagedChanges(sim)).toEqual([{name: 'spine01', lines: ['- ' + asn + '65310', '+ ' + asn + '65312']}]);
+  send(asn + '65310');
+  expect(stagedChanges(sim)).toEqual([]);
 });
