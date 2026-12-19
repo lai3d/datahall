@@ -436,8 +436,15 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 .sim-pending .row{margin-top:5px}
 .sim-exercise button,.sim-pending button{font-size:13px;min-height:0;padding:5px 9px}
 #simStagedReview button.link{padding:4px 0}
-#simStagedDiffs{max-height:clamp(128px,23vh,230px);overflow:auto;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#simStagedDiffs,#simSessionChanges{max-height:clamp(128px,23vh,230px);overflow:auto;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
 #simStagedDiffs .sub{margin:0}
+#simPreviewSessions[aria-expanded=true]{color:var(--net);border-color:currentColor}
+#simSessionChanges{margin-top:6px;max-height:150px}
+#simSessionChanges .sub{margin:0 0 4px}
+#simSessionChanges [data-session-change]{display:flex;align-items:baseline;gap:10px;line-height:1.6}
+#simSessionChanges strong{flex:none}
+#simSessionChanges [data-session-change=up] strong{color:var(--ok)}
+#simSessionChanges [data-session-change=down] strong{color:var(--bad)}
 #simStagedDiffs [data-diff-switch]+[data-diff-switch]{border-top:1px solid var(--line);margin-top:6px;padding-top:3px}
 #simStagedDiffs button[aria-current=true]{font-weight:700;color:var(--ink)}
 #simStagedDiffs code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding-left:2ch;text-indent:-2ch}

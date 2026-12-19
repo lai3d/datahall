@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (preview BGP session changes)
+## Now (preview the return route and ping)
 
-Before applying edits, let learners preview which BGP sessions would come up or go down if they applied the selected switch’s staged configuration. Keep all other switches on their applied settings. Leave the live network, terminal history and exercise checks unchanged.
+In troubleshooting exercises, compare the current and predicted return route and ping results if only the selected switch applies its edits. Help learners diagnose a failed round trip even when BGP stays established. Keep grading tied to the applied configuration.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Before applying edits, let learners preview which BGP sessions would come up or 
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Preview BGP sessions](../samples/dsx-air/#practice-without-an-account). See which sessions would come up or go down if only the selected switch applied its edits. The preview lists both ports, respects disconnected cables and leaves history and grading unchanged (2026-12-19).
 - ✅ [Review staged changes across switches](../samples/dsx-air/#practice-without-an-account). Compare additions and removals with the applied settings on each switch. The read-only overview excludes drafts and links back to each terminal for individual decisions (2026-12-19).
 - ✅ [Return to unfinished work](../samples/dsx-air/#practice-without-an-account). **Resume work** lists drafts and staged changes by device above the terminal. Select a name to return to its terminal. The list keeps commands private (2026-12-19).
 - ✅ [Terminal drafts per device](../samples/dsx-air/#practice-without-an-account). Switching devices, running checks and browsing history preserve unfinished input. Drafts stay out of links and debriefs and clear on restart, case change or close (2026-12-19).

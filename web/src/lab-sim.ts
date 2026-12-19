@@ -212,6 +212,21 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
   return {linkUp, portUp, since, sessions, bgp, rib, owner};
 }
 
+// Project just this switch using the same configuration and link rules as apply.
+// Only final session state matters here, so the preview needs no live clock.
+export function previewSessions(sim: Sim, net: Net, state: SimState, name: string){
+  if (!Object.hasOwn(sim.pending, name)) return [];
+  const device = sim.devices[name];
+  const candidate = configuredDevice(device, sim.pending[name], 0);
+  const projected = solve({lab: sim.lab, devices: {...sim.devices, [name]: candidate}}, state);
+  const established = (n: Net) => new Set(n.sessions[name].filter(s => s.up).map(s => s.iface));
+  const before = established(net), after = established(projected);
+  // Walk local ports once so adding or deleting a neighbor counts, without double-counting its peer.
+  return device.ports.filter(p => before.has(p.name) !== after.has(p.name)).map(p => ({
+    iface: p.name, peer: p.peer.node, peerIface: p.peer.iface, up: after.has(p.name),
+  }));
+}
+
 // ---- forwarding ----
 function lookup(net: Net, node: string, dst: string, iface?: string): Route | undefined{
   const ip = ipn(dst);

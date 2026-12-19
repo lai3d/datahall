@@ -3,7 +3,7 @@ import {CABLES, CAT} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {buildLab, DEFAULT_LAB, type Lab} from '../src/lab-export.ts';
 import {drawChallenge, repairLink, starterMode, type Challenge} from '../src/lab-config.ts';
-import {buildSim, checkRepair, complete, HELP, ping, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
+import {buildSim, checkRepair, complete, HELP, ping, previewSessions, prompt, run, solve, START, trace, type SimState} from '../src/lab-sim.ts';
 import type {Item} from '../src/types.ts';
 
 const row = (type: string, z: number, n: number): Item[] => Array.from({length: n}, (_, i) => ({type, x: i, z}));
@@ -190,6 +190,50 @@ describe('switch configuration practice', () => {
       },
     };
   };
+
+  it('previews both directions of change once per link, using the applied peer and current cables', () => {
+    const s = session('repair');
+    s.send(restore);
+    s.send('nv unset vrf default router bgp neighbor swp4');
+    s.send('nv unset interface swp1', 'spine01');
+    const before = structuredClone(s.sim), net = s.net;
+    const up = {iface: 'swp3', peer: 'spine01', peerIface: 'swp1', up: true};
+    const down = {iface: 'swp4', peer: 'spine02', peerIface: 'swp1', up: false};
+    expect(previewSessions(s.sim, net, START, 'leaf01')).toEqual([up, down]);
+    expect(previewSessions(s.sim, net, START, 'spine01')).toEqual([]);
+    const broken = cut(['leaf01', 'spine01']);
+    expect(previewSessions(s.sim, solve(s.sim, broken), broken, 'leaf01')).toEqual([down]);
+    expect(s.sim).toEqual(before);
+    expect(net).toEqual(s.net);
+    s.send('nv config apply');
+    expect(s.net.sessions.leaf01.map(x => [x.iface, x.up])).toEqual([['swp3', true]]);
+    expect(previewSessions(s.sim, s.net, START, 'leaf01')).toEqual([]);
+    expect(previewSessions(s.sim, s.net, START, 'spine01')).toEqual([
+      {iface: 'swp1', peer: 'leaf01', peerIface: 'swp3', up: false},
+    ]);
+  });
+
+  it('lists only previously established spine sessions when a local AS is removed', () => {
+    const s = session('as-mismatch');
+    s.send('nv unset router bgp autonomous-system', 'spine01');
+    const preview = previewSessions(s.sim, s.net, START, 'spine01');
+    expect(preview.map(p => p.peer)).toEqual(['leaf02', 'leaf03', 'leaf04']);
+    expect(preview.every(p => !p.up)).toBe(true);
+    s.send('nv config apply', 'spine01');
+    expect(s.net.sessions.spine01.every(n => !n.up)).toBe(true);
+  });
+
+  it('distinguishes a route-only change and a session restart from a change in established state', () => {
+    const s = session('missing-route');
+    s.send('nv set vrf default router bgp address-family ipv4-unicast redistribute connected');
+    expect(previewSessions(s.sim, s.net, START, 'leaf01')).toEqual([]);
+    expect(checkRepair(s.sim, s.net, repairLink(L)!)).toMatchObject({returnRoute: false, replied: false});
+    s.send('nv config apply');
+    expect(checkRepair(s.sim, s.net, repairLink(L)!)).toMatchObject({complete: true});
+    s.send('nv set router bgp autonomous-system 65150');
+    expect(previewSessions(s.sim, s.net, START, 'leaf01')).toEqual([]);
+    expect(previewSessions(s.sim, s.net, START, 'r03c01n1')).toEqual([]);
+  });
 
   it('repairs the missing neighbor only on apply, retaining the answer key and independent link state', () => {
     const s = session('repair'), original = JSON.stringify(L);
