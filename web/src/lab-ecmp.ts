@@ -10,10 +10,11 @@ export function checkEcmp(sim: Sim, net: Net, state: SimState){
   const network = firstNetwork(sim, net, state)!;
   const prefix = network.dst + '/32';
   const paths = net.bgp.leaf01.get(prefix) ?? [];
-  const changes = switches.map(node => ({node, ...localAs(sim, node)})).filter(as => !as.matches);
+  const plan = switches.map(node => ({node, ...localAs(sim, node)}));
+  const changes = plan.filter(as => !as.matches);
   const reading = {learned: paths.filter(path => path.peer !== null).length, peers: network.peers, replied: network.replied};
   const complete = !changes.length && network.both && paths.filter(path => path.multipath).length === 2;
-  return {network, prefix, changes, matching: switches.length - changes.length, total: switches.length, reading, complete};
+  return {network, prefix, plan, changes, matching: switches.length - changes.length, total: switches.length, reading, complete};
 }
 
 export function previewEcmp(sim: Sim, net: Net, state: SimState, name: string){
@@ -30,5 +31,5 @@ export function previewEcmp(sim: Sim, net: Net, state: SimState, name: string){
 // Reopening a repaired session must still show the original fault as the baseline.
 export function ecmpBaseline(lab: Lab){
   const initial = buildSim(lab, 'ecmp');
-  return checkEcmp(initial, solve(initial, START), START).reading;
+  return checkEcmp(initial, solve(initial, START), START);
 }
