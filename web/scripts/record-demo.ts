@@ -21,7 +21,7 @@ try {
     await page.waitForFunction(() => !!window.__datahall);
     await page.locator('#tutorialDismiss').click();
     await page.addStyleTag({content: `
-      body {height:calc(100dvh - 80px); margin-top:80px}
+      body {padding-top:80px}
       #demoTitle {position:fixed; inset:0 0 auto; height:80px; background:#0d1318; display:flex;
         align-items:center; gap:28px; padding:0 26px; border-bottom:1px solid var(--line); font-size:30px}
       #demoTitle b {color:var(--ok); font-size:20px; letter-spacing:2px}
@@ -38,6 +38,8 @@ try {
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     let index = 0;
     async function scene(step: string, title: string, target: string, seconds: number, animate = false){
+      // Keep the capacity gauges in view when the repair replaces four issues with one result.
+      if (index > 0) await page.locator('#gauges').evaluate(el => el.previousElementSibling!.scrollIntoView({block: 'start'}));
       await page.evaluate(({step, title, target}) => {
         document.querySelector('#demoTitle b')!.textContent = step;
         document.querySelector('#demoTitle strong')!.textContent = title;
@@ -45,6 +47,10 @@ try {
         if (target) document.querySelector(target)!.setAttribute('data-demo', '');
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       }, {step, title, target});
+      if (target){
+        const box = await page.locator(target).boundingBox();
+        assert.ok(box && box.y >= 80 && box.y + box.height <= 800, target + ' must be in frame');
+      }
       console.log(step, title);
       let frame: Buffer | undefined;
       for (let i = 0; i < seconds * fps; i++){
