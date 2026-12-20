@@ -51,6 +51,14 @@ Try this in the [first checks simulator](https://datahall.qfc.network/?lang=en&l
 2. Compare both leaves with **Check AS**. The receiving leaf `leaf01` also uses 65101. To prevent loops the simulator rejects paths containing the receiver’s AS, so `leaf01` is absent from each spine’s `advertised-to` list for this prefix.
 3. Select `leaf02` again. Restore the planned AS with `nv set router bgp autonomous-system 65102` and `nv config apply`. The guide resumes when both paths return.
 
+### Two BGP paths and one next hop
+
+In the [dual uplink simulator](https://datahall.qfc.network/?lang=en&lab=dual-uplink), select `spine02`. Run `nv set router bgp autonomous-system 65210` and then `nv config apply`. Ping still works. Check why the guide needs a second next hop.
+
+1. Check BGP on `leaf01` for `10.255.1.2/32`. The output shows `path-count 2` and `multipath-count 1`. The guide shows the two AS paths, `65200 65102` and `65210 65102`.
+2. Select **Route to leaf02**. Only `swp3` via `spine01` is installed. This simulator prefers the shortest AS path, then the lower router ID. Both paths have the same length, and `10.255.2.1` wins over `10.255.2.2`. Equal-cost multipath (ECMP) in this model requires identical AS paths.
+3. Check the applied AS on each spine. On `spine02`, run `nv set router bgp autonomous-system 65200` and `nv config apply`. Select **Route to leaf02** again to verify that both `swp3` and `swp4` are installed.
+
 ### First network checks
 
 [Start the six checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or select **First network checks · Start guide** on the configured starter fabric. You can also explore freely. The guide appears only on the starter.
@@ -329,6 +337,12 @@ The first command after `cd` checks both committed files. The second compares a 
 1. 分别查看两台脊交换机上的 BGP 路由。它们都从 AS 65101 学到该前缀，向外通告时会在路径前加上自己的 AS 号 65200。引导显示的候选路径为 `65200 65101`。
 2. 点击按钮核对两台叶交换机的 AS 号。接收端 `leaf01` 也使用 65101。模拟器为防环会拒收包含接收端自身 AS 号的路径，因此两台脊交换机针对该前缀的 `advertised-to` 列表中都没有 `leaf01`。
 3. 重新选择 `leaf02`，依次执行 `nv set router bgp autonomous-system 65102` 和 `nv config apply` 恢复规划值。两条路径恢复后即可继续引导。
+
+**两条 BGP 路径，只有一个下一跳**　在[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab=dual-uplink)中选择 `spine02`，依次执行 `nv set router bgp autonomous-system 65210` 和 `nv config apply`。此时 ping 仍能通，但引导提示缺少第二个下一跳。
+
+1. 查看 `leaf01` 上前缀 `10.255.1.2/32` 的 BGP 路由。终端显示 `path-count 2` 和 `multipath-count 1`。引导列出的两条 AS 路径分别是 `65200 65102` 和 `65210 65102`。
+2. 点击「到 leaf02 的路由」。路由表只安装了经 `swp3` 到 `spine01` 的下一跳。模拟器优先选最短的 AS 路径，等长时选 Router ID 较小的路径。这里 `10.255.2.1` 小于 `10.255.2.2`。在本模型里，只有 AS 路径完全相同才能组成等价多路径（ECMP）。
+3. 查看两台脊交换机已应用的 AS 号。在 `spine02` 上依次执行 `nv set router bgp autonomous-system 65200` 和 `nv config apply`，再点击「到 leaf02 的路由」，确认路由表中同时出现 `swp3` 和 `swp4`。
 
 **[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 

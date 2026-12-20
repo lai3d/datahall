@@ -18,10 +18,28 @@ type GuideBlocker =
   | {kind: 'cable' | 'bgp'; link: LabLink}
   | {kind: 'disabled'; end: LabEnd}
   | {kind: 'route'; missing: string[]}
+  | {kind: 'ecmp'; prefix: string; paths: EcmpPaths}
   | {kind: 'return'; source: string}
   | {kind: 'source'}
   | {kind: 'origin'; node: string; prefix: string; status: 'address' | 'redistribution'}
   | {kind: 'origin'; node: string; prefix: string; status: 'local'; trace: SpineTrace};
+
+export type EcmpPaths = NonNullable<ReturnType<typeof ecmpPaths>>;
+
+// Read the selected path from BGP and confirm its next hop against the RIB.
+// A missing or rejected second path belongs to the other guide diagnostics.
+function ecmpPaths(sim: Sim, net: Net, prefix: string, installed: string){
+  const paths = net.bgp.leaf01.get(prefix);
+  if (paths?.length !== 2) return;
+  const best = paths.find(p => p.best), other = paths.find(p => !p.best);
+  if (best?.peer !== installed || !best.iface || !other?.peer || !other.iface ||
+      other.peer === installed || best.asPath.join() === other.asPath.join()) return;
+  const describe = (node: string, iface: string, asPath: number[]) => {
+    const {matches, planned} = localAs(sim, node);
+    return {node, iface, asPath, routerId: sim.devices[node].routerId ?? '0.0.0.0', plannedAs: matches ? undefined : planned};
+  };
+  return {best: describe(installed, best.iface, best.asPath), other: describe(other.peer, other.iface, other.asPath)};
+}
 
 export type SpineTrace = ReturnType<typeof spineTrace>;
 
@@ -76,7 +94,9 @@ function guideBlockers(sim: Sim, net: Net, state: SimState, dst: string, peers: 
   // missing advertisement when another spine still carries the prefix.
   const sessionsReady = issues.length === 0;
   if (missing.length){
-    issues.push({kind: 'route', missing});
+    const prefix = dst + '/32';
+    const paths = sessionsReady && peers.length === 1 && ecmpPaths(sim, net, prefix, peers[0]);
+    issues.push(paths ? {kind: 'ecmp', prefix, paths} : {kind: 'route', missing});
     if (sessionsReady && !peers.length) issues.push(originCheck(sim, net, 'leaf02', dst));
   }
   if (peers.length === 2 && !echo.replied){

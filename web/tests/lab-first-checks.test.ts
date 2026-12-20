@@ -171,11 +171,44 @@ it('builds each candidate from the applied spine AS and selected route, then cle
   send('leaf01', 'nv set router bgp autonomous-system 65101');
   expect(issues().at(-1)).toEqual(issue);
   send('leaf01', 'nv config apply');
-  // The spines now have different AS paths, so the remaining issue is one missing next hop.
-  expect(issues()).toEqual([{kind: 'route', missing: ['spine02']}]);
+  // The receiver now learns both routes, but only the best one reaches the RIB.
+  expect(issues()).toEqual([{kind: 'ecmp', prefix: '10.255.1.2/32', paths: {
+    best: {node: 'spine01', iface: 'swp3', asPath: [65200, 65102], routerId: '10.255.2.1'},
+    other: {node: 'spine02', iface: 'swp4', asPath: [65210, 65102], routerId: '10.255.2.2', plannedAs: 65200},
+  }}]);
   send('spine02', 'nv set router bgp autonomous-system 65200');
   send('spine02', 'nv config apply');
   expect(issues()).toEqual([]);
+});
+
+it('follows the installed path when router IDs change and keeps single-path faults separate', () => {
+  let current = sim;
+  const send = (node: string, command: string) => {
+    current = run(current, solve(current, START), node, command, 700).next!;
+  };
+  const network = (state = START) => firstNetwork(current, solve(current, state), state)!;
+  send('spine01', 'nv set router bgp autonomous-system 65210');
+  expect(network().blockers).toEqual([]);
+  send('spine01', 'nv config apply');
+  expect(network()).toMatchObject({both: false, replied: true, peers: ['spine01'], blockers: [
+    {kind: 'ecmp', paths: {best: {node: 'spine01', plannedAs: 65200}, other: {node: 'spine02'}}},
+  ]});
+  expect(network(single).blockers.map(i => i.kind)).toEqual(['cable']);
+  send('spine02', 'nv unset router bgp router-id');
+  send('spine02', 'nv config apply');
+  expect(network()).toMatchObject({peers: ['spine02'], blockers: [{kind: 'ecmp', paths: {
+    best: {node: 'spine02', iface: 'swp4', routerId: '0.0.0.0', asPath: [65200, 65102]},
+    other: {node: 'spine01', iface: 'swp3', routerId: '10.255.2.1', asPath: [65210, 65102]},
+  }}]});
+  send('spine01', 'nv unset router bgp router-id');
+  send('spine01', 'nv config apply');
+  expect(network()).toMatchObject({peers: ['spine01'], blockers: [{kind: 'ecmp', paths: {
+    best: {node: 'spine01', routerId: '0.0.0.0'}, other: {node: 'spine02', routerId: '0.0.0.0'},
+  }}]});
+  send('spine01', 'nv set router bgp autonomous-system 65200');
+  expect(network().blockers[0].kind).toBe('ecmp');
+  send('spine01', 'nv config apply');
+  expect(network()).toMatchObject({both: true, peers: ['spine01', 'spine02'], blockers: []});
 });
 
 it('uses applied forwarding and the return path, even with both BGP sessions established', () => {

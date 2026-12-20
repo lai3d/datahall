@@ -422,12 +422,15 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simGuideIssues{margin:6px 0;padding-left:18px;overflow-wrap:anywhere}
 #simGuideIssues li+li{margin-top:5px}
 #simGuideIssues .link{margin-left:6px;padding:3px 0}
-#simGuidePaths{margin-top:6px;padding:6px 8px;background:var(--bg);font-size:13px}
-#simGuidePaths dl{margin:4px 0 0}
-#simGuidePaths dl div{display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap}
-#simGuidePaths .link{margin:0}
-#simGuidePaths dd{margin:0;font-variant-numeric:tabular-nums}
-#simGuidePaths dd strong{color:var(--bad)}
+.sim-guide-paths{margin-top:6px;padding:6px 8px;background:var(--bg);font-size:13px}
+.sim-guide-paths dl{margin:4px 0 0}
+.sim-guide-paths dl div{display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap}
+#simGuideIssues .sim-guide-paths .link{margin:0}
+.sim-guide-paths dd{margin:0;font-variant-numeric:tabular-nums}
+.sim-guide-paths dd strong,#simGuideEcmp dt strong{color:var(--bad)}
+#simGuideEcmp dl div{display:grid;grid-template-columns:1fr auto}
+#simGuideEcmp dl div+div{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+#simGuideEcmp dd{text-align:right}
 #simUplinks .sub{margin:0}
 #simUplinks .link{padding:3px 0}
 #simUplinks table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
