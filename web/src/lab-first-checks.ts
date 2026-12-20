@@ -19,11 +19,20 @@ type GuideBlocker =
   | {kind: 'disabled'; end: LabEnd}
   | {kind: 'route'; missing: string[]}
   | {kind: 'return'; source: string}
-  | {kind: 'source'};
+  | {kind: 'source'}
+  | {kind: 'origin'; node: string; prefix: string; status: 'address' | 'redistribution' | 'local'};
+
+// A learned path for the same prefix is not evidence that this leaf originated it.
+function originCheck(sim: Sim, net: Net, node: string, address: string): GuideBlocker{
+  const prefix = address + '/32';
+  const loopback = sim.devices[node].addresses.lo?.includes(prefix);
+  const local = net.bgp[node].get(prefix)?.some(path => path.peer === null);
+  return {kind: 'origin', node, prefix, status: !loopback ? 'address' : local ? 'local' : 'redistribution'};
+}
 
 // Follow the two intended paths, including the far side of each spine. Diagnose
 // each link at its first failing layer so a loose cable is not also a BGP fault.
-function guideBlockers(sim: Sim, net: Net, state: SimState, peers: string[], echo: ReturnType<typeof ping>){
+function guideBlockers(sim: Sim, net: Net, state: SimState, dst: string, peers: string[], echo: ReturnType<typeof ping>){
   const issues: GuideBlocker[] = [];
   const missing: string[] = [];
   sim.lab.links.forEach((link, i) => {
@@ -44,9 +53,24 @@ function guideBlockers(sim: Sim, net: Net, state: SimState, peers: string[], ech
       missing.push(b.node);
     }
   });
-  if (missing.length) issues.push({kind: 'route', missing});
+  // Resolve link and session faults first. A single absent next hop is not a
+  // missing advertisement when another spine still carries the prefix.
+  const sessionsReady = issues.length === 0;
+  if (missing.length){
+    issues.push({kind: 'route', missing});
+    if (sessionsReady && !peers.length) issues.push(originCheck(sim, net, 'leaf02', dst));
+  }
   if (peers.length === 2 && !echo.replied){
-    issues.push(echo.source && echo.source !== '0.0.0.0' ? {kind: 'return', source: echo.source} : {kind: 'source'});
+    const source = echo.source && echo.source !== '0.0.0.0' ? echo.source : undefined;
+    if (source){
+      issues.push({kind: 'return', source});
+      if (sessionsReady && !net.rib.leaf02.some(r => r.prefix === source + '/32')){
+        issues.push(originCheck(sim, net, 'leaf01', source));
+      }
+    } else {
+      const planned = sim.lab.nodes.find(n => n.name === 'leaf01')?.loopback;
+      issues.push(sessionsReady && planned ? originCheck(sim, net, 'leaf01', planned) : {kind: 'source'});
+    }
   }
   return issues;
 }
@@ -71,7 +95,7 @@ export function firstNetwork(sim: Sim, net: Net, state: SimState){
   const both = ready && !cut && primaryUp && via(primaryPort);
   const single = ready && cut && primaryUp === false && !via(primaryPort) && echo.hops[0]?.node === 'spine02';
   const peers = route?.hops.map(h => session(h.iface)?.peer ?? h.iface) ?? [];
-  const blockers = both ? [] : guideBlockers(sim, net, state, peers, echo);
+  const blockers = both ? [] : guideBlockers(sim, net, state, dst, peers, echo);
   return {link, backup, dst, peers, blockers, primaryPort, backupPort, cut, backupCut, primaryUp, backupUp,
     replied: echo.replied, unreachable: echo.fail === 'noroute', both: !!both, single: !!single};
 }

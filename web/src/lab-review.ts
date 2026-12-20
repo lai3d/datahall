@@ -83,6 +83,14 @@ export function loopbackProbe(node: string){
   return {node, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: node})};
 }
 
+export function originProbes(node: string, prefix: string){
+  return [
+    loopbackProbe(node),
+    {node, command: `nv show vrf default router bgp address-family ipv4-unicast route ${prefix}`,
+      label: tr('simInspectBgpPrefix', {name: node, prefix})},
+  ];
+}
+
 export function neighborProbe({node, iface}: LabEnd){
   return {node, command: neighborCommand(iface), label: tr('simInspectNeighbor', {name: node, port: iface})};
 }
@@ -159,11 +167,7 @@ export function challengeHints(target: LabLink, checks: ReturnType<typeof checkR
   if (!returnRoute) return {
     inspect,
     explain: tr(session.sent === 0 ? 'simHintReadZero' : 'simHintReadRoute', {leaf, spine, prefix}),
-    probes: [
-      loopbackProbe(leaf),
-      {node: leaf, command: `nv show vrf default router bgp address-family ipv4-unicast route ${prefix}`,
-        label: tr('simInspectBgpPrefix', {name: leaf, prefix})},
-    ],
+    probes: originProbes(leaf, prefix),
   };
   const {spinePrefix} = checks;
   return {

@@ -94,15 +94,47 @@ it('locates a fault beyond the first hop and identifies the missing path even wi
   ]);
 });
 
-it('separates missing forward routes from a missing ping source', () => {
-  for (const [node, setting, issue] of [
-    ['leaf02', REDISTRIBUTE, {kind: 'route', missing: ['spine01', 'spine02']}],
-    ['leaf01', 'interface lo ip address 10.255.1.1/32', {kind: 'source'}],
-  ] as const){
-    const staged = run(sim, solve(sim, START), node, 'nv unset ' + setting, 700).next!;
-    const broken = run(staged, solve(staged, START), node, 'nv config apply', 701).next!;
-    expect(firstNetwork(broken, solve(broken, START), START)!.blockers).toEqual([issue]);
-  }
+it.each([
+  ['leaf02', '10.255.1.2/32'],
+  ['leaf01', '10.255.1.1/32'],
+])('checks the applied loopback before redistribution on %s', (node, prefix) => {
+  let current = sim;
+  const send = (command: string) => {
+    current = run(current, solve(current, START), node, command, 700).next!;
+  };
+  const issues = (state = START) => firstNetwork(current, solve(current, state), state)!.blockers;
+  const origin = {kind: 'origin', node, prefix};
+  const address = 'interface lo ip address ' + prefix;
+  send('nv unset ' + address);
+  send('nv unset ' + REDISTRIBUTE);
+  expect(issues()).toEqual([]);
+  send('nv config apply');
+  expect(issues().at(-1)).toEqual({...origin, status: 'address'});
+  expect(issues(single).some(issue => issue.kind === 'origin')).toBe(false);
+
+  send('nv set ' + address);
+  expect(issues().at(-1)).toEqual({...origin, status: 'address'});
+  send('nv config apply');
+  expect(issues()).toEqual([
+    node === 'leaf02' ? {kind: 'route', missing: ['spine01', 'spine02']} : {kind: 'return', source: '10.255.1.1'},
+    {...origin, status: 'redistribution'},
+  ]);
+  send('nv set ' + REDISTRIBUTE);
+  expect(issues().at(-1)).toEqual({...origin, status: 'redistribution'});
+  send('nv config apply');
+  expect(issues()).toEqual([]);
+});
+
+it('recognizes a locally originated prefix even when the receiving leaf rejects its own AS in the path', () => {
+  const staged = run(sim, solve(sim, START), 'leaf02', 'nv set router bgp autonomous-system ' + sim.devices.leaf01.asn, 700).next!;
+  const broken = run(staged, solve(staged, START), 'leaf02', 'nv config apply', 701).next!;
+  const net = solve(broken, START);
+  expect(net.sessions.leaf01.every(s => s.up)).toBe(true);
+  expect(net.sessions.leaf02.every(s => s.up)).toBe(true);
+  expect(firstNetwork(broken, net, START)!.blockers).toEqual([
+    {kind: 'route', missing: ['spine01', 'spine02']},
+    {kind: 'origin', node: 'leaf02', prefix: '10.255.1.2/32', status: 'local'},
+  ]);
 });
 
 it('uses applied forwarding and the return path, even with both BGP sessions established', () => {
@@ -114,7 +146,10 @@ it('uses applied forwarding and the return path, even with both BGP sessions est
   expect(net.rib.leaf01.find(r => r.prefix === '10.255.1.2/32')?.hops).toHaveLength(2);
   expect(run(broken, net, 'leaf01', FIRST_PING, 702).observation).toBeUndefined();
   expect(firstNetwork(broken, net, START)?.both).toBe(false);
-  expect(firstNetwork(broken, net, START)?.blockers).toEqual([{kind: 'return', source: '10.255.1.1'}]);
+  expect(firstNetwork(broken, net, START)?.blockers).toEqual([
+    {kind: 'return', source: '10.255.1.1'},
+    {kind: 'origin', node: 'leaf01', prefix: '10.255.1.1/32', status: 'redistribution'},
+  ]);
   expect(firstNetwork(broken, solve(broken, single), single)?.single).toBe(false);
 });
 
