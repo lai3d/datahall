@@ -388,7 +388,7 @@ for (const lang of ['en', 'zh']){
 
   test(`copy the verified ECMP repair and withdraw it if a path drops in ${lang}`, async ({page}) => {
     const errors = await openApp(page, `/?lang=${lang}&lab=ecmp&campaign=private${HALL}`);
-    const zh = lang === 'zh', source = page.url();
+    const zh = lang === 'zh';
     await page.evaluate(manual => {
       Object.defineProperty(navigator, 'clipboard', {value: manual ? undefined : {
         writeText: async (text: string) => sessionStorage.setItem('ecmpSummary', text),
@@ -408,6 +408,9 @@ for (const lang of ['en', 'zh']){
     await send('nv set router bgp autonomous-system 65399');
     await input.fill('private draft');
     await page.locator('#simPreviewSessions').click();
+    // Closing the lab removes ?lab from the hall URL. Copying must preserve the resumed URL.
+    const source = page.url();
+    expect(new URL(source).hash).toBe(HALL);
     const rows = await page.locator('#simEcmp tr').evaluateAll(trs =>
       trs.map(tr => Array.from(tr.children, cell => cell.textContent).join(' | ')).join('\n'));
     await copy.press('Enter');
