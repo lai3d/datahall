@@ -12,7 +12,8 @@ import {firstDebrief} from './lab-first-review.ts';
 import {uplinkDebrief} from './lab-uplink-review.ts';
 import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
-import {previewEcmp} from './lab-ecmp.ts';
+import {checkEcmp, ecmpBaseline, previewEcmp} from './lab-ecmp.ts';
+import {ecmpDebrief} from './lab-ecmp-review.ts';
 import {EcmpExercise, EcmpPreviewRows} from './lab-ecmp-panel.tsx';
 import {ExerciseMenu} from './lab-exercise-menu.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
@@ -234,6 +235,7 @@ const debriefOptions = {
   round: {...singleDebrief, label: 'simCopyRound', hint: 'simBlindLink'},
   set: {id: 'simMixedDebrief', button: 'simCopyMixed', label: 'simCopyMixed', hint: 'simMixedLink', rows: 10},
   first: {id: 'simFirstDebrief', button: 'simCopyFirst', label: 'simCopyFirst', hint: 'simFirstSummaryHint', rows: 15},
+  ecmp: {id: 'simEcmpDebrief', button: 'simCopyEcmp', label: 'simCopyEcmp', hint: 'simEcmpSummaryHint', rows: 15},
   uplink: {id: 'simUplinkDebrief', button: 'simCopyUplink', label: 'simCopyUplink', hint: 'simUplinkSummaryHint', rows: 12},
 } as const;
 
@@ -441,6 +443,9 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   }
   const checks = useMemo(() => exercise ? checkRepair(sim, net, exercise) : undefined, [sim, net, exercise]);
   const progress = mixed && checks && mixedProgress(mixed, checks);
+  const initialEcmp = useMemo(() => mode === 'ecmp' ? ecmpBaseline(sim.lab) : undefined, [mode, sim.lab]);
+  const ecmp = useMemo(() => initialEcmp && {initial: initialEcmp, current: checkEcmp(sim, net, state)}, [initialEcmp, sim, net, state]);
+  const ecmpSummary = ecmp && ecmpDebrief(ecmp);
   const summary = mixed && progress && mixedDebrief(mixed, progress);
   const firstSummary = network && walk && 'step' in walk && firstDebrief(walk, network);
   const uplinkSummary = network && walk && 'rows' in walk && uplinkDebrief(walk, network);
@@ -579,8 +584,9 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </ExerciseMenu>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
-            {mode === 'ecmp' && <EcmpExercise key={round} sim={sim} net={net} state={state} inspect={inspect} />}
+            {ecmp && <EcmpExercise key={round} comparison={ecmp} inspect={inspect} />}
             {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle} inspect={inspect} />}
+            {ecmpSummary && <ShareDebrief kind="ecmp" debrief={ecmpSummary} />}
             {firstSummary && <ShareDebrief kind="first" debrief={firstSummary} />}
             {uplinkSummary && <ShareDebrief kind="uplink" debrief={uplinkSummary} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}

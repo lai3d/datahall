@@ -1,33 +1,27 @@
-import {useMemo} from 'react';
 import {tr} from './i18n.ts';
-import {checkEcmp, ecmpBaseline} from './lab-ecmp.ts';
+import type {checkEcmp} from './lab-ecmp.ts';
+import {ecmpTable, type EcmpComparison} from './lab-ecmp-review.ts';
 import {GuideDiagnostics, GuideProbes} from './lab-guide-diagnostics.tsx';
 import {bgpPrefixProbe} from './lab-review.ts';
-import type {Net, Sim, SimState} from './lab-sim.ts';
 
-export function EcmpExercise({sim, net, state, inspect}: {
-  sim: Sim; net: Net; state: SimState; inspect(node: string, command: string): void;
+export function EcmpExercise({comparison, inspect}: {
+  comparison: EcmpComparison; inspect(node: string, command: string): void;
 }){
-  const initial = useMemo(() => ecmpBaseline(sim.lab), [sim.lab]);
-  const {network, prefix, changes, reading, complete} = useMemo(() => checkEcmp(sim, net, state), [sim, net, state]);
+  const {network, prefix, changes, complete} = comparison.current;
+  const {caption, columns, records} = ecmpTable(comparison);
   const bgp = bgpPrefixProbe('leaf01', prefix);
   const goal = complete ? 'simEcmpDone' : network.both && changes.length ? 'simEcmpOffPlan' : 'simEcmpGoal';
   return <section id="simEcmp" data-complete={complete} aria-labelledby="simEcmpTitle">
     <strong id="simEcmpTitle">{tr('simEcmpTitle')}</strong>
     <p id="simGoal" role="status" data-complete={complete}>{tr(goal)}</p>
     <table>
-      <caption>leaf01 → leaf02 · {prefix}</caption>
-      <thead><tr>
-        <th scope="col">{tr('simUplinkStage')}</th>
-        <th scope="col">{tr('simEcmpLearned')}</th>
-        <th scope="col">{tr('simUplinkVia')}</th>
-        <th scope="col">ping</th>
-      </tr></thead>
-      <tbody>{[initial, reading].map(({learned, peers, replied}, i) => <tr key={i}>
-        <th scope="row">{tr(i === 0 ? 'simUplinkInitial' : 'simCurrent')}</th>
+      <caption>{caption}</caption>
+      <thead><tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{records.map(({stage, learned, hops, ping, replied}) => <tr key={stage}>
+        <th scope="row">{stage}</th>
         <td>{learned}</td>
-        <td>{peers.join(', ') || tr('simUplinkNoRoute')}</td>
-        <td data-ok={replied}>{tr(replied ? 'simPingOk' : 'simPingFail')}</td>
+        <td>{hops}</td>
+        <td data-ok={replied}>{ping}</td>
       </tr>)}</tbody>
     </table>
     {network.blockers.length ? <GuideDiagnostics network={network} inspect={inspect} /> : <>

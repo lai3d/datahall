@@ -386,6 +386,60 @@ for (const lang of ['en', 'zh']){
     expect(errors).toEqual([]);
   });
 
+  test(`copy the verified ECMP repair and withdraw it if a path drops in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=ecmp&campaign=private${HALL}`);
+    const zh = lang === 'zh', source = page.url();
+    await page.evaluate(manual => {
+      Object.defineProperty(navigator, 'clipboard', {value: manual ? undefined : {
+        writeText: async (text: string) => sessionStorage.setItem('ecmpSummary', text),
+      }});
+    }, zh);
+    const copy = page.locator('#simCopyEcmp'), field = page.locator('#simEcmpDebriefText');
+    const input = page.locator('#simInput'), cable = page.locator('[data-link="leaf01:swp3"]');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    await page.locator('[data-sim-node="spine02"]').click();
+    await send('nv set router bgp autonomous-system 65200');
+    await page.locator('#simPreviewSessions').click();
+    await expect(copy).toHaveCount(0);
+    await send('nv config apply');
+    await expect(copy).toBeVisible();
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    await send('nv set router bgp autonomous-system 65399');
+    await input.fill('private draft');
+    await page.locator('#simPreviewSessions').click();
+    const rows = await page.locator('#simEcmp tr').evaluateAll(trs =>
+      trs.map(tr => Array.from(tr.children, cell => cell.textContent).join(' | ')).join('\n'));
+    await copy.press('Enter');
+    let summary: string;
+    if (zh){
+      await expect(field).toBeVisible();
+      await field.click();
+      summary = await field.inputValue();
+      expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(summary);
+    } else {
+      await expect(page.locator('#simEcmpDebrief')).toContainText('Debrief copied');
+      await expect(field).toHaveCount(0);
+      summary = await page.evaluate(() => sessionStorage.getItem('ecmpSummary')!);
+    }
+    expect(summary.split('\n\n')[1]).toBe(rows);
+    expect(summary).toContain('spine02 | 65200 | 65210 | 65200');
+    expect(summary.split('\n').at(-1)).toBe(new URL(`/?lang=${lang}&lab=ecmp`, source).href);
+    expect(summary).not.toMatch(/private|campaign|layout|65399|nv set|nv config/);
+    expect(page.url()).toBe(source);
+    await expect(input).toHaveValue('private draft');
+    await expect(page.locator('#simDiscard')).toBeVisible();
+    await cable.press('Enter');
+    await expect(page.locator('#simEcmpDebrief, #simEcmpDebriefText')).toHaveCount(0);
+    await expect(page.locator('#simCopyGuide')).toBeVisible();
+    await cable.press('Enter');
+    await expect(copy).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await send('nv config apply');
+    await expect(copy).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`ECMP repair preview isolates staged edits and tracks cable changes in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=ecmp`);
