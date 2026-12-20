@@ -57,9 +57,10 @@ Open [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp) o
 
 1. Check BGP on `leaf01` for `10.255.1.2/32`. The output shows `path-count 2` and `multipath-count 1`. The guide shows the two AS paths, `65200 65102` and `65210 65102`.
 2. Select **Route to leaf02**. Only `swp3` via `spine01` is installed. This simulator prefers the shortest AS path, then the lower router ID. Both paths have the same length, and `10.255.2.1` wins over `10.255.2.2`. Equal-cost multipath (ECMP) in this model requires identical AS paths.
-3. Check the applied AS on each spine. On `spine02`, run `nv set router bgp autonomous-system 65200` and `nv config apply`. Select **Route to leaf02** again to verify that both `swp3` and `swp4` are installed.
+3. Check the applied AS on each spine. On `spine02`, run `nv set router bgp autonomous-system 65200`. Select **Preview ECMP repair**. The BGP path count stays at two and ping still succeeds. The projected next hops now include both spines and the AS count moves from 3/4 to 4/4.
+4. Run `nv config apply` on `spine02`. Select **Route to leaf02** again to verify that both `swp3` and `swp4` are installed.
 
-The exercise checks the applied AS numbers on both spines and both leaves, both installed next hops and ping. Giving both spines the same incorrect AS can restore two paths while leaving the exercise incomplete. **Show AS repair hints** lists each remaining mismatch. **Copy guide link** opens the original fault even after you finish.
+The preview uses only the selected switch’s staged edits and keeps disconnected links down. Drafts and staged edits stay intact. The exercise checks the applied AS numbers on both spines and both leaves, both installed next hops and ping. Giving both spines the same incorrect AS can restore two paths while leaving the exercise incomplete. **Show AS repair hints** lists each remaining mismatch. **Copy guide link** opens the original fault even after you finish.
 
 ### First network checks
 
@@ -344,9 +345,10 @@ The first command after `cd` checks both committed files. The second compares a 
 
 1. 查看 `leaf01` 上前缀 `10.255.1.2/32` 的 BGP 路由。终端显示 `path-count 2` 和 `multipath-count 1`。引导列出的两条 AS 路径分别是 `65200 65102` 和 `65210 65102`。
 2. 点击「到 leaf02 的路由」。路由表只安装了经 `swp3` 到 `spine01` 的下一跳。模拟器优先选最短的 AS 路径，等长时选 Router ID 较小的路径。这里 `10.255.2.1` 小于 `10.255.2.2`。在本模型里，只有 AS 路径完全相同才能组成等价多路径（ECMP）。
-3. 查看两台脊交换机已应用的 AS 号。在 `spine02` 上依次执行 `nv set router bgp autonomous-system 65200` 和 `nv config apply`，再点击「到 leaf02 的路由」，确认路由表中同时出现 `swp3` 和 `swp4`。
+3. 查看两台脊交换机已应用的 AS 号。在 `spine02` 上执行 `nv set router bgp autonomous-system 65200`，点击「预览 ECMP 修复」。预计 BGP 路径数仍为 2，ping 仍能通，下一跳将包含两台脊交换机，AS 号符合规划的设备将从 3/4 增至 4/4。
+4. 在 `spine02` 上执行 `nv config apply`，再点击「到 leaf02 的路由」，确认路由表中同时出现 `swp3` 和 `swp4`。
 
-练习会核对两台脊交换机和两台叶交换机已应用的 AS 号、两个已安装的下一跳和 ping 结果。将两台脊交换机都改成相同的错误 AS 号，即使恢复了两个下一跳也无法通过。点击「查看 AS 号修复提示」可核对仍需修改的设备。完成后再点击「复制引导链接」，收件人仍从原始故障开始。
+预览只模拟所选设备应用暂存配置的效果，保留所有设备的草稿和暂存配置，已断开的链路仍保持断开。练习会核对两台脊交换机和两台叶交换机已应用的 AS 号、两个已安装的下一跳和 ping 结果。将两台脊交换机都改成相同的错误 AS 号，即使恢复了两个下一跳也无法通过。点击「查看 AS 号修复提示」可核对仍需修改的设备。完成后再点击「复制引导链接」，收件人仍从原始故障开始。
 
 **[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 

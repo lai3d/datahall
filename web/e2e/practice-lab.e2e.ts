@@ -386,6 +386,61 @@ for (const lang of ['en', 'zh']){
     expect(errors).toEqual([]);
   });
 
+  test(`ECMP repair preview isolates staged edits and tracks cable changes in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=ecmp`);
+    const source = page.url(), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const select = (node: string) => page.locator(`[data-sim-node="${node}"]`).click();
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const toggle = page.locator('#simPreviewSessions'), table = page.locator('#simConnectivity');
+    const cells = (row: number) => table.locator('tbody tr').nth(row).locator('td');
+    const grade = page.locator('#simEcmp'), cable = page.locator('[data-link="leaf01:swp3"]');
+    const ok = zh ? '通' : 'passed', met = zh ? '满足' : 'Met', unmet = zh ? '未满足' : 'Unmet';
+
+    await select('leaf01');
+    await send('nv unset vrf default router bgp address-family ipv4-unicast redistribute connected');
+    await input.fill('leaf draft');
+    await select('spine02');
+    await send('nv set router bgp autonomous-system 65200');
+    await input.fill('spine draft');
+    const before = await log.innerText();
+    await expect(toggle).toHaveText(zh ? '预览 ECMP 修复' : 'Preview ECMP repair');
+    await toggle.press('Enter');
+    await expect(cells(0)).toHaveText(['2', '2']);
+    await expect(cells(1)).toHaveText(['spine01', 'spine01, spine02']);
+    await expect(cells(2)).toHaveText([ok, ok]);
+    await expect(cells(3)).toHaveText(['3/4', '4/4']);
+    await expect(cells(4)).toHaveText([unmet, met]);
+    await expect(table.locator('[data-local-as="spine02"] td')).toHaveText(['65210', '65200']);
+    await expect(grade).toHaveAttribute('data-complete', 'false');
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(2);
+    await expect(input).toHaveValue('spine draft');
+    expect(await log.innerText()).toBe(before);
+    expect(page.url()).toBe(source);
+
+    await cable.press('Enter');
+    await expect(cells(1)).toHaveText(['spine02', 'spine02']);
+    await expect(cells(4)).toHaveText([unmet, unmet]);
+    await cable.press('Enter');
+    await expect(cells(4)).toHaveText([unmet, met]);
+    await page.locator('.sim-pending button').filter({hasText: 'nv config apply'}).click();
+    await expect(table).toHaveCount(0);
+    await expect(grade).toHaveAttribute('data-complete', 'true');
+    await expect(input).toHaveValue('spine draft');
+
+    await select('leaf01');
+    await expect(input).toHaveValue('leaf draft');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await expect(cells(2)).toHaveText([ok, zh ? '不通' : 'failed']);
+    await expect(cells(4)).toHaveText([met, unmet]);
+    await expect(grade).toHaveAttribute('data-complete', 'true');
+    await page.locator('#simDiscard').click();
+    await expect(table).toHaveCount(0);
+    await expect(input).toHaveValue('leaf draft');
+    expect(errors).toEqual([]);
+  });
+
   test(`ECMP repair compares the live route with a fresh baseline and shares only the fault in ${lang}`, async ({page}) => {
     const zh = lang === 'zh';
     const errors = await openApp(page, `/?lang=${lang}&lab=ecmp` + (zh ? '&campaign=private' + HALL : ''));
