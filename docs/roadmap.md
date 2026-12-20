@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (copy an ECMP repair debrief)
+## Now (launch preparation)
 
-After a verified repair, let learners copy the original and current BGP path counts, installed next hops, ping results, AS plan checks and a link to restart the fault. Exclude terminal input and hall layouts. Withdraw the debrief when the applied state no longer meets the exercise requirements.
+Record a demo, verify the launch copy against the current model, select launch channels and review available traffic evidence for a third interface language.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ After a verified repair, let learners copy the original and current BGP path cou
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Copy an ECMP repair summary](https://datahall.qfc.network/?lang=en&lab=ecmp). Compare original and applied routes, ping and all four AS numbers with a clean restart link. The summary excludes terminal input and layouts and disappears if the applied checks fail (2026-12-21).
 - ✅ [Preview an ECMP repair](https://datahall.qfc.network/?lang=en&lab=ecmp). Compare BGP path counts, installed next hops, ping and all four AS numbers before applying one switch’s staged edits. The preview preserves cable faults and drafts. Only applied changes count (2026-12-21).
 - ✅ [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp). Start with one incorrect spine AS and compare the original and current routes. Verify all four AS numbers, both installed next hops and ping. The shared link opens the original fault (2026-12-20).
 - ✅ [Two BGP paths and one next hop](../samples/dsx-air/#two-bgp-paths-and-one-next-hop). Both starter guides compare learned AS paths, interfaces and router IDs, explain best path selection and show why this model requires identical AS paths for ECMP. Read-only checks preserve drafts and staged edits (2026-12-20).

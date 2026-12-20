@@ -62,6 +62,8 @@ Open [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp) o
 
 The preview uses only the selected switch’s staged edits and keeps disconnected links down. Drafts and staged edits stay intact. The exercise checks the applied AS numbers on both spines and both leaves, both installed next hops and ping. Giving both spines the same incorrect AS can restore two paths while leaving the exercise incomplete. **Show AS repair hints** lists each remaining mismatch. **Copy guide link** opens the original fault even after you finish.
 
+After verification, select **Copy ECMP repair summary** to compare the original and current route readings and each switch’s planned, initial and applied AS numbers. The text ends with a fresh exercise link. It excludes terminal input, staged edits and hall layouts. If clipboard access fails, select the text below the button. Losing a required path, ping or AS match removes the summary until you fix it.
+
 ### First network checks
 
 [Start the six checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or select **First network checks · Start guide** on the configured starter fabric. You can also explore freely. The guide appears only on the starter.
@@ -349,6 +351,8 @@ The first command after `cd` checks both committed files. The second compares a 
 4. 在 `spine02` 上执行 `nv config apply`，再点击「到 leaf02 的路由」，确认路由表中同时出现 `swp3` 和 `swp4`。
 
 预览只模拟所选设备应用暂存配置的效果，保留所有设备的草稿和暂存配置，已断开的链路仍保持断开。练习会核对两台脊交换机和两台叶交换机已应用的 AS 号、两个已安装的下一跳和 ping 结果。将两台脊交换机都改成相同的错误 AS 号，即使恢复了两个下一跳也无法通过。点击「查看 AS 号修复提示」可核对仍需修改的设备。完成后再点击「复制引导链接」，收件人仍从原始故障开始。
+
+验证通过后，点击「复制 ECMP 修复复盘」，可对比初始和当前的路由、ping 结果以及四台交换机的规划、初始和当前 AS 号。末尾附上从原始故障开始的练习链接。复盘不含终端输入、暂存配置或机房布局。若浏览器禁止访问剪贴板，可选中按钮下方的文字手动复制。若丢失路径、ping 失败或已应用的 AS 号偏离规划，复盘入口和手动复制框会一起收起。
 
 **[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 
