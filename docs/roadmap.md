@@ -10,11 +10,11 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (launch preparation)
+## Now (delivery and maintenance)
 
-Record a demo, verify the launch copy against the current model, select launch channels and review available traffic evidence for a third interface language.
+The current implementation and launch materials are ready. The [ECMP exercise](https://datahall.qfc.network/?lang=en&lab=ecmp) includes verified repair summaries. The [launch kit](launch-copy.md) contains the recording and four drafts. No posts have been sent. See [external dependencies](#external-dependencies) for pending decisions.
 
-**Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
+**Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Checks for December 21, December 28 and January 4, 2027 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
@@ -124,6 +124,8 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
 
 **Reach and craft**
+- ✅ [15-second power-on demo](images/datahall.gif) and [MP4](images/datahall.mp4). Follow eight GB200 racks through four failed checks, one-click repair and live supply flows. The [recording workflow](../.github/workflows/demo.yml) regenerates both files (2026-12-21).
+- ✅ [English and Chinese launch drafts](launch-copy.md). Start with Show HN and Zhihu, with X and WeChat follow-ups. Example tests verify equipment counts, IT load and single points of failure (2026-12-21).
 - ✅ Embed a read-only hall in an article with **Copy embed code** in Share. [The `?embed` view](../README.md#embed-a-hall-in-an-article) shows the 3D layout and a short English or Chinese caption. It uses the shared design or a GB200 example and leaves the reader’s draft untouched (2026-12-19).
 - ✅ Tab switches preserve drafts. Drill and design comparisons reuse results on demand, with separate modules for the two panels and pin storage. In the [first Learn render test](../web/tests/panel-render.test.ts) with the GB200 preset and Rubin pinned, failure sweeps fell from 3 to 0 and design summaries from 2 to 0 (2026-12-18).
 - ✅ Sharing metrics distinguish copies, opens and reloads. Older links still open, and restoring a draft or traversing browser history adds no new share opens (2026-12-18).
@@ -150,9 +152,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - **Cost modelling invites false precision**: the ownership estimate has to keep saying what it leaves out, the way the energy estimate does.
 - **Parallel sessions**: check branches before editing `web/src`, and keep feature items from overlapping files.
 
-## Manual work (duration outside Claude's control)
+## External dependencies
 
-- Record a GIF or short video. The material is ready: scenarios, one-click repair, layout from a goal, and the flow along the links.
-- Pick distribution channels (HN, X, Zhihu, WeChat) and write the launch copy.
-- Review analytics after a meaningful period before deciding whether to add a third language.
+- **Third language** — No regional traffic breakdown was available for the December 21 review. Keep English and Chinese for now. Once aggregate production figures are available, [compare sustained traffic and translation requests](launch-copy.md#what-to-measure-after-launch) for Japan and South Korea before adding another language.
 - **DSX Air import (on hold)** — When access is available, use the [first import checklist](../samples/dsx-air/#first-import-checklist) to verify images, node instructions and boot configuration for both examples. Browser practice and offline export checks can proceed independently.
