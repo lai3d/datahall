@@ -79,7 +79,7 @@ export function linkProbe({node, iface}: LabEnd){
   return {node, command: `nv show interface ${iface} link`, label: tr('simInspectLink', {name: node, port: iface})};
 }
 
-function loopbackProbe(node: string){
+export function loopbackProbe(node: string){
   return {node, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: node})};
 }
 

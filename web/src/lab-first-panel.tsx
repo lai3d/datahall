@@ -1,5 +1,6 @@
 import {tr} from './i18n.ts';
 import type {Lab} from './lab-export.ts';
+import {GuideDiagnostics} from './lab-guide-diagnostics.tsx';
 import {UplinkChecks} from './lab-uplink-panel.tsx';
 import type {UplinkDrill} from './lab-uplinks.ts';
 import {FIRST_PING, FIRST_TRACE, NEIGHBORS, type FirstNetwork, type FirstWalk} from './lab-first-checks.ts';
@@ -25,7 +26,7 @@ function TraceComparison({walk}: {walk: FirstWalk}){
 
 export function FirstChecks({lab, network, walk, change, inspect, toggle}: {
   lab: Lab; network: FirstNetwork; walk?: FirstWalk | UplinkDrill; change(walk?: FirstWalk | UplinkDrill): void;
-  inspect(command: string): void; toggle(link: number): void;
+  inspect(node: string, command: string): void; toggle(link: number): void;
 }){
   const startUplinks = () => change({rows: []});
   if (!walk) return <div className="row" id="simGuides">
@@ -56,9 +57,10 @@ export function FirstChecks({lab, network, walk, change, inspect, toggle}: {
       <strong id="simFirstTitle">{tr('simFirstTitle')}{!done && !blocked && ` · ${steps.indexOf(step) + 1}/${steps.length}`}</strong>
       <p>{message()}</p>
     </div>
+    {blocked && <GuideDiagnostics network={network} inspect={inspect} />}
     {(step === 'cut' || step === 'restore') && <div className="row">
       <span>{tr(step === 'cut' ? 'simFirstTraceBefore' : 'simFirstTraceAfter')}</span>
-      <button type="button" className="link" id="simFirstTrace" onClick={() => inspect(FIRST_TRACE)}>{FIRST_TRACE}</button>
+      <button type="button" className="link" id="simFirstTrace" onClick={() => inspect('leaf01', FIRST_TRACE)}>{FIRST_TRACE}</button>
     </div>}
     <TraceComparison walk={walk} />
     {done && <p className="sub" id="simFirstNextHint">{tr('simFirstNextHint')}</p>}
@@ -67,7 +69,7 @@ export function FirstChecks({lab, network, walk, change, inspect, toggle}: {
         <button type="button" id="simFirstLink" onClick={() => toggle(network.link)}>
           {tr(cut ? 'simFirstReconnect' : 'simFirstDisconnect', {port: primaryPort})}
         </button> :
-        !blocked && !done && <button type="button" id="simFirstProbe" onClick={() => inspect(command)}>{command}</button>}
+        !blocked && !done && <button type="button" id="simFirstProbe" onClick={() => inspect('leaf01', command)}>{command}</button>}
       {done && <button type="button" id="simFirstNext" aria-describedby="simFirstNextHint" onClick={startUplinks}>
         {tr('simFirstNext')}
       </button>}

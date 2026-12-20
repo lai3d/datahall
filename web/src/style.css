@@ -419,6 +419,9 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simFirst[data-step=done],#simUplinks[data-phase=done]{border-color:var(--ok)}
 #simFirst[data-step=blocked],#simUplinks[data-phase=blocked],#simUplinks[data-phase=outage]{border-color:var(--warn)}
 #simFirst .row,#simUplinks .row{margin-top:8px}
+#simGuideIssues{margin:6px 0;padding-left:18px;overflow-wrap:anywhere}
+#simGuideIssues li+li{margin-top:5px}
+#simGuideIssues .link{margin-left:6px;padding:3px 0}
 #simUplinks .sub{margin:0}
 #simUplinks .link{padding:3px 0}
 #simUplinks table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}

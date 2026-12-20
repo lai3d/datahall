@@ -1,4 +1,5 @@
-import {ping, type Net, type Result, type Sim, type SimState, type Trace} from './lab-sim.ts';
+import type {LabEnd, LabLink} from './lab-export.ts';
+import {adminUp, ping, type Net, type Result, type Sim, type SimState, type Trace} from './lab-sim.ts';
 
 export type FirstStep = 'neighbors' | 'ping' | 'cut' | 'compare' | 'repeat' | 'restore' | 'done';
 export const NEIGHBORS = 'nv show vrf default router bgp neighbor';
@@ -11,6 +12,43 @@ export interface FirstWalk {
   step: FirstStep;
   before?: Sample; after?: Sample;
   beforeChecks?: FirstReading; afterChecks?: FirstReading;
+}
+
+type GuideBlocker =
+  | {kind: 'cable' | 'bgp'; link: LabLink}
+  | {kind: 'disabled'; end: LabEnd}
+  | {kind: 'route'; missing: string[]}
+  | {kind: 'return'; source: string}
+  | {kind: 'source'};
+
+// Follow the two intended paths, including the far side of each spine. Diagnose
+// each link at its first failing layer so a loose cable is not also a BGP fault.
+function guideBlockers(sim: Sim, net: Net, state: SimState, peers: string[], echo: ReturnType<typeof ping>){
+  const issues: GuideBlocker[] = [];
+  const missing: string[] = [];
+  sim.lab.links.forEach((link, i) => {
+    const {a, b} = link;
+    if (link.kind !== 'trunk' || (a.node !== 'leaf01' && a.node !== 'leaf02')) return;
+    if (state.links[i]?.down){
+      issues.push({kind: 'cable', link});
+      return;
+    }
+    const disabled = [a, b].filter(end => !adminUp(sim.devices[end.node], end.iface));
+    if (disabled.length){
+      for (const end of disabled) issues.push({kind: 'disabled', end});
+      return;
+    }
+    if (!net.sessions[a.node].some(s => s.iface === a.iface && s.up)){
+      issues.push({kind: 'bgp', link});
+    } else if (a.node === 'leaf01' && !peers.includes(b.node)){
+      missing.push(b.node);
+    }
+  });
+  if (missing.length) issues.push({kind: 'route', missing});
+  if (peers.length === 2 && !echo.replied){
+    issues.push(echo.source && echo.source !== '0.0.0.0' ? {kind: 'return', source: echo.source} : {kind: 'source'});
+  }
+  return issues;
 }
 
 // This lesson follows the two-rack starter. Find the cable by endpoints, never by array order.
@@ -33,7 +71,8 @@ export function firstNetwork(sim: Sim, net: Net, state: SimState){
   const both = ready && !cut && primaryUp && via(primaryPort);
   const single = ready && cut && primaryUp === false && !via(primaryPort) && echo.hops[0]?.node === 'spine02';
   const peers = route?.hops.map(h => session(h.iface)?.peer ?? h.iface) ?? [];
-  return {link, backup, dst, peers, primaryPort, backupPort, cut, backupCut, primaryUp, backupUp,
+  const blockers = both ? [] : guideBlockers(sim, net, state, peers, echo);
+  return {link, backup, dst, peers, blockers, primaryPort, backupPort, cut, backupCut, primaryUp, backupUp,
     replied: echo.replied, unreachable: echo.fail === 'noroute', both: !!both, single: !!single};
 }
 
