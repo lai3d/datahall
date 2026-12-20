@@ -13,7 +13,7 @@ The **Exercise** menu groups activities by learning goal. **Compare other goals*
 | Learning goal | Where to begin |
 | --- | --- |
 | Configuration basics | Inspect neighbors and routes on **Configured fabric**. Try **Start from scratch** when you want to configure the switches yourself. |
-| Guided troubleshooting | Choose [Repair a missing neighbor](https://datahall.qfc.network/?lang=en&lab=repair) and use the hints to check your work. |
+| Guided troubleshooting | Choose [Repair a missing neighbor](https://datahall.qfc.network/?lang=en&lab=repair) or [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp) on the GB300 starter. Use the hints to check your work. |
 | Blind and mixed challenges | Diagnose a symptom in a [single round](https://datahall.qfc.network/?lang=en&lab=route-challenge) or try [four mixed rounds](https://datahall.qfc.network/?lang=en&lab=mixed). |
 | EVPN and RoCE | Check [host connectivity over VXLAN](https://datahall.qfc.network/?lang=en&lab=evpn), [routing between subnets with EVPN](https://datahall.qfc.network/?lang=en&lab=evpn-l3) or [lossless mode and adaptive routing](https://datahall.qfc.network/?lang=en&lab=roce). |
 
@@ -21,7 +21,7 @@ On a custom plane, the menu and guide show only available groups. Guided trouble
 
 ### Share a starter guide
 
-Open [First network checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or the [Dual uplink outage drill](https://datahall.qfc.network/?lang=en&lab=dual-uplink) directly. In either activity, **Copy guide link** shares only the language and guide name. If clipboard access is blocked, select the link below the button and copy it manually.
+Open [First network checks](https://datahall.qfc.network/?lang=en&lab=first-checks), the [Dual uplink outage drill](https://datahall.qfc.network/?lang=en&lab=dual-uplink) or [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp) directly. In each activity, **Copy guide link** shares only the language and guide name. If clipboard access is blocked, select the link below the button and copy it manually.
 
 The recipient starts at the first step, even if you copied the link during the quiz. Your hall layout, cable changes, terminal drafts, configuration edits and quiz answers stay on your page. To continue your own work, close the window and reopen **Network practice lab** on the same page. Reloading a guide link starts over.
 
@@ -53,11 +53,13 @@ Try this in the [first checks simulator](https://datahall.qfc.network/?lang=en&l
 
 ### Two BGP paths and one next hop
 
-In the [dual uplink simulator](https://datahall.qfc.network/?lang=en&lab=dual-uplink), select `spine02`. Run `nv set router bgp autonomous-system 65210` and then `nv config apply`. Ping still works. Check why the guide needs a second next hop.
+Open [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp) or select it under **Guided troubleshooting** on the GB300 starter. The exercise starts with one spine using the wrong AS number. Ping still works. Compare **Start** with **Current** as you troubleshoot.
 
 1. Check BGP on `leaf01` for `10.255.1.2/32`. The output shows `path-count 2` and `multipath-count 1`. The guide shows the two AS paths, `65200 65102` and `65210 65102`.
 2. Select **Route to leaf02**. Only `swp3` via `spine01` is installed. This simulator prefers the shortest AS path, then the lower router ID. Both paths have the same length, and `10.255.2.1` wins over `10.255.2.2`. Equal-cost multipath (ECMP) in this model requires identical AS paths.
 3. Check the applied AS on each spine. On `spine02`, run `nv set router bgp autonomous-system 65200` and `nv config apply`. Select **Route to leaf02** again to verify that both `swp3` and `swp4` are installed.
+
+The exercise checks the applied AS numbers on both spines and both leaves, both installed next hops and ping. Giving both spines the same incorrect AS can restore two paths while leaving the exercise incomplete. **Show AS repair hints** lists each remaining mismatch. **Copy guide link** opens the original fault even after you finish.
 
 ### First network checks
 
@@ -306,13 +308,13 @@ The first command after `cd` checks both committed files. The second compares a 
 | 学习目标 | 建议起点 |
 | --- | --- |
 | 基础配置 | 先在「已配置网络」查看邻居和路由，熟悉后选择「从空白开始」自行配置交换机。 |
-| 引导排障 | 从[修复缺失的邻居](https://datahall.qfc.network/?lang=zh&lab=repair)入手，按提示逐项检查。 |
+| 引导排障 | 从[修复缺失的邻居](https://datahall.qfc.network/?lang=zh&lab=repair)入手，或在 GB300 示例网络上练习[恢复 ECMP 双路径](https://datahall.qfc.network/?lang=zh&lab=ecmp)。 |
 | 盲测与混合练习 | 根据症状独立判断，可先做[单题盲测](https://datahall.qfc.network/?lang=zh&lab=route-challenge)，再试[四题混合排障](https://datahall.qfc.network/?lang=zh&lab=mixed)。 |
 | EVPN 与 RoCE | 检查 [VXLAN 上的主机连通性](https://datahall.qfc.network/?lang=zh&lab=evpn)、[EVPN 跨子网路由](https://datahall.qfc.network/?lang=zh&lab=evpn-l3)，或核对[无损模式与自适应路由](https://datahall.qfc.network/?lang=zh&lab=roce)。 |
 
 自定义网络的菜单和指南只显示可用的练习。引导排障和挑战需要叶交换机与脊交换机之间的上联。EVPN 至少需要两台主机，只有一台主机时仍可练习 RoCE。
 
-**分享入门练习**　下方两条链接可直达对应引导。练习中点击「复制引导链接」，只会分享语言和引导名称。浏览器禁止访问剪贴板时，可选中按钮下方的链接手动复制。
+**分享入门练习**　首次网络检查、双上联中断练习和恢复 ECMP 双路径都可用链接直接打开。练习中点击「复制引导链接」，只会分享语言和引导名称。浏览器禁止访问剪贴板时，可选中按钮下方的链接手动复制。
 
 即使在小测中复制链接，收件人也会从第一步开始。链接不含机房设计、接线变化、终端草稿、配置改动或小测答案。要继续自己的进度，请在同一页面关闭练习窗口，再点击「网络练习环境」。刷新直达链接会从头开始。
 
@@ -338,11 +340,13 @@ The first command after `cd` checks both committed files. The second compares a 
 2. 点击按钮核对两台叶交换机的 AS 号。接收端 `leaf01` 也使用 65101。模拟器为防环会拒收包含接收端自身 AS 号的路径，因此两台脊交换机针对该前缀的 `advertised-to` 列表中都没有 `leaf01`。
 3. 重新选择 `leaf02`，依次执行 `nv set router bgp autonomous-system 65102` 和 `nv config apply` 恢复规划值。两条路径恢复后即可继续引导。
 
-**两条 BGP 路径，只有一个下一跳**　在[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab=dual-uplink)中选择 `spine02`，依次执行 `nv set router bgp autonomous-system 65210` 和 `nv config apply`。此时 ping 仍能通，但引导提示缺少第二个下一跳。
+**两条 BGP 路径，只有一个下一跳**　打开[恢复 ECMP 双路径](https://datahall.qfc.network/?lang=zh&lab=ecmp)，或在 GB300 示例网络的「引导排障」菜单中选择该练习。开始时一台脊交换机的 AS 号偏离规划，ping 仍能通。排障时可对比表格中的「初始」和「当前」两行。
 
 1. 查看 `leaf01` 上前缀 `10.255.1.2/32` 的 BGP 路由。终端显示 `path-count 2` 和 `multipath-count 1`。引导列出的两条 AS 路径分别是 `65200 65102` 和 `65210 65102`。
 2. 点击「到 leaf02 的路由」。路由表只安装了经 `swp3` 到 `spine01` 的下一跳。模拟器优先选最短的 AS 路径，等长时选 Router ID 较小的路径。这里 `10.255.2.1` 小于 `10.255.2.2`。在本模型里，只有 AS 路径完全相同才能组成等价多路径（ECMP）。
 3. 查看两台脊交换机已应用的 AS 号。在 `spine02` 上依次执行 `nv set router bgp autonomous-system 65200` 和 `nv config apply`，再点击「到 leaf02 的路由」，确认路由表中同时出现 `swp3` 和 `swp4`。
+
+练习会核对两台脊交换机和两台叶交换机已应用的 AS 号、两个已安装的下一跳和 ping 结果。将两台脊交换机都改成相同的错误 AS 号，即使恢复了两个下一跳也无法通过。点击「查看 AS 号修复提示」可核对仍需修改的设备。完成后再点击「复制引导链接」，收件人仍从原始故障开始。
 
 **[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 

@@ -9,7 +9,7 @@ interface ExerciseGroup {
 }
 
 // Both the picker and the guide use the same available groups. Neither needs the current fault.
-export function exerciseGroups(hasUplink: boolean, hasHostPair: boolean): ExerciseGroup[]{
+export function exerciseGroups(hasUplink: boolean, hasHostPair: boolean, starter = false): ExerciseGroup[]{
   const groups: ExerciseGroup[] = [{
     name: tr('simBasicsGroup'), description: tr('simBasicsGuide'),
     options: [['ready', tr('simReady')], ['empty', tr('simEmpty')]],
@@ -24,6 +24,7 @@ export function exerciseGroups(hasUplink: boolean, hasHostPair: boolean): Exerci
       ['as-mismatch', tr('simAsMismatch')],
       ['missing-route', tr('simMissingRoute')],
       ['forward-route', tr('simForwardExercise')],
+      ...(starter ? [['ecmp', tr('simEcmpTitle')] as [PracticeMode, string]] : []),
     ],
   }, {
     name: tr('simChallengesGroup'), description: tr('simChallengesGuide'),
@@ -42,11 +43,11 @@ export function exerciseGroups(hasUplink: boolean, hasHostPair: boolean): Exerci
   return groups;
 }
 
-export function ExerciseMenu({mode, hasUplink, hasHostPair, select, children}: {
-  mode: PracticeMode; hasUplink: boolean; hasHostPair: boolean; select(mode: PracticeMode): void; children: ReactNode;
+export function ExerciseMenu({mode, hasUplink, hasHostPair, starter, select, children}: {
+  mode: PracticeMode; hasUplink: boolean; hasHostPair: boolean; starter?: boolean; select(mode: PracticeMode): void; children: ReactNode;
 }){
   const [open, setOpen] = useState(false);
-  const groups = exerciseGroups(hasUplink, hasHostPair);
+  const groups = exerciseGroups(hasUplink, hasHostPair, starter);
   const active = groups.find(group => group.options.some(([value]) => value === mode))!;
   return <>
     <div className="row">

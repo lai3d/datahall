@@ -12,6 +12,7 @@ import {firstDebrief} from './lab-first-review.ts';
 import {uplinkDebrief} from './lab-uplink-review.ts';
 import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
+import {EcmpExercise} from './lab-ecmp-panel.tsx';
 import {ExerciseMenu} from './lab-exercise-menu.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {TENANT} from './lab-evpn.ts';
@@ -249,12 +250,12 @@ function ShareDebrief({debrief, kind}: {debrief(href: string): string; kind: key
   </div>;
 }
 
-function SharePracticeLink(props: {id: string} | {guide: StarterGuide}){
+function SharePracticeLink(props: {id: string} | {guide: StarterGuide | 'ecmp'}){
   const {copy, status, manual} = usePracticeCopy();
   const guide = 'guide' in props;
   const param = guide ? props.guide : caseParam(props.id);
   const label = tr(guide ? 'simCopyGuide' : 'simCopyCase');
-  const name = guide && props.guide === 'dual-uplink' ? tr('simUplinkTitle') : tr('simFirstTitle');
+  const name = tr(param === 'ecmp' ? 'simEcmpTitle' : param === 'dual-uplink' ? 'simUplinkTitle' : 'simFirstTitle');
   const hint = guide ? tr('simGuideHint', {name}) : tr('simCaseHint');
   const copied = tr(guide ? 'simGuideCopied' : 'simCaseCopied');
   return <div id="simShare">
@@ -394,6 +395,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const [mixed, setMixed] = useState(() => saved?.mixed ?? (initialMode === 'mixed' && first ? startMixed(first) : undefined));
   const [sim, setSim] = useState(() => {
     if (saved) return saved.sim;
+    if (initialMode === 'ecmp' && !starter) return buildSim(lab);
     if (initialMode === 'mixed') return buildSim(lab, mixed?.rounds[0]);
     if (typeof initialMode === 'object') return buildSim(lab, shared);
     if ((initialMode === 'evpn' || initialMode === 'evpn-l3') && !hasHostPair) return buildSim(lab, 'ready');
@@ -402,7 +404,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const {mode, devices, challenge} = sim;
   const caseId = starter && challenge ? starterCaseId(challenge) : undefined;
   const target = challenge?.target ?? first;
-  const exercise = mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && mode !== 'evpn-l3' && target;
+  const exercise = mode !== 'ecmp' && mode !== 'empty' && mode !== 'ready' && mode !== 'roce' && mode !== 'evpn' && mode !== 'evpn-l3' && target;
   const [state, setState] = useState<SimState>(saved?.state ?? START);
   // A restart can keep both mode and case. Remount the exercise to close both hint steps.
   const [round, setRound] = useState(saved?.round ?? 0);
@@ -419,7 +421,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
   const walk = savedWalk && network && ('rows' in savedWalk
     ? syncUplinks(savedWalk, network) : syncFirstWalk(savedWalk, network));
   useEffect(() => { if (savedWalk !== walk) setWalk(walk); }, [savedWalk, walk]);
-  const guide = guideParam(walk);
+  const guide = mode === 'ecmp' ? 'ecmp' : guideParam(walk);
   function changeWalk(next?: Kept['walk']){
     const param = guideParam(next);
     if (param !== guide){
@@ -559,7 +561,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
       <div className={`sim-body${pos.width > 520 ? ' wide' : ''}`}>
         <div className="sim-map">
           <div className="sim-exercise">
-            <ExerciseMenu mode={practiceMode} hasUplink={!!target} hasHostPair={hasHostPair} select={restart}>
+            <ExerciseMenu mode={practiceMode} hasUplink={!!target} hasHostPair={hasHostPair} starter={starter} select={restart}>
               {!progress?.score && <button type="button" id="simRestart" onClick={() => restart(practiceMode)}>
                 {tr(mixed ? 'simRetryRound' : 'simRestart')}
               </button>}
@@ -568,12 +570,13 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </ExerciseMenu>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
+            {mode === 'ecmp' && <EcmpExercise key={round} sim={sim} net={net} state={state} inspect={inspect} />}
             {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle} inspect={inspect} />}
             {firstSummary && <ShareDebrief kind="first" debrief={firstSummary} />}
             {uplinkSummary && <ShareDebrief kind="uplink" debrief={uplinkSummary} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
             {invalidCase && <p id="simInvalidCase" role="alert">{tr('simInvalidCase')}</p>}
-            {guide && <SharePracticeLink key={guide} guide={guide} />}
+            {guide && <SharePracticeLink key={guide + round} guide={guide} />}
             {caseId && <SharePracticeLink key={caseId} id={caseId} />}
             {exercise && checks && <RepairExercise key={round} checks={checks} mixed={mixed}
               sim={sim} net={net} target={exercise} caseId={caseId} starter={starter}

@@ -414,11 +414,11 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simOtherGoals{margin:6px 0;padding:8px 10px;background:var(--panel);border-left:3px solid var(--net);font-size:13px}
 #simOtherGoals div+div{margin-top:6px}
 #simOtherGoals dd{margin:2px 0 0;color:var(--muted)}
-#simGuides,#simFirst,#simUplinks{margin-top:8px}
-#simFirst,#simUplinks{border-left:3px solid var(--net);padding:8px 10px;background:var(--panel)}
-#simFirst[data-step=done],#simUplinks[data-phase=done]{border-color:var(--ok)}
-#simFirst[data-step=blocked],#simUplinks[data-phase=blocked],#simUplinks[data-phase=outage]{border-color:var(--warn)}
-#simFirst .row,#simUplinks .row{margin-top:8px}
+#simGuides,#simFirst,#simUplinks,#simEcmp{margin-top:8px}
+#simFirst,#simUplinks,#simEcmp{border-left:3px solid var(--net);padding:8px 10px;background:var(--panel)}
+#simFirst[data-step=done],#simUplinks[data-phase=done],#simEcmp[data-complete=true]{border-color:var(--ok)}
+#simFirst[data-step=blocked],#simUplinks[data-phase=blocked],#simUplinks[data-phase=outage],#simEcmp[data-complete=false]{border-color:var(--warn)}
+#simFirst .row,#simUplinks .row,#simEcmp .row{margin-top:8px}
 #simGuideIssues{margin:6px 0;padding-left:18px;overflow-wrap:anywhere}
 #simGuideIssues li+li{margin-top:5px}
 #simGuideIssues .link{margin-left:6px;padding:3px 0}
@@ -431,13 +431,13 @@ dialog.sim::backdrop{background:rgb(0 0 0 / .45)}
 #simGuideEcmp dl div{display:grid;grid-template-columns:1fr auto}
 #simGuideEcmp dl div+div{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 #simGuideEcmp dd{text-align:right}
-#simUplinks .sub{margin:0}
-#simUplinks .link{padding:3px 0}
-#simUplinks table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
-#simUplinks caption{text-align:left;padding:8px 0 4px;color:var(--muted)}
-#simUplinks th,#simUplinks td{padding:4px;border-bottom:1px solid var(--line)}
-#simUplinks tbody tr:last-child{background:var(--bg)}
-#simUplinks td[data-ok=false]{color:var(--bad);font-weight:600}
+:is(#simUplinks,#simEcmp) .sub{margin:0}
+:is(#simUplinks,#simEcmp) .link{padding:3px 0}
+:is(#simUplinks,#simEcmp) table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+:is(#simUplinks,#simEcmp) caption{text-align:left;padding:8px 0 4px;color:var(--muted)}
+:is(#simUplinks,#simEcmp) th,:is(#simUplinks,#simEcmp) td{padding:4px;border-bottom:1px solid var(--line)}
+:is(#simUplinks,#simEcmp) tbody tr:last-child{background:var(--bg)}
+:is(#simUplinks,#simEcmp) td[data-ok=false]{color:var(--bad);font-weight:600}
 #simUplinkQuiz dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:8px 0;padding:8px;background:var(--bg);font-size:13px}
 #simUplinkQuiz dt{color:var(--muted)}
 #simUplinkQuiz dd{margin:0}
