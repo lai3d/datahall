@@ -11,7 +11,7 @@ const groupByMode = {
   repair: 1, 'missing-peer': 1, 'missing-local-as': 1, 'disabled-uplink': 1,
   'as-mismatch': 1, 'missing-route': 1, 'forward-route': 1,
   challenge: 2, 'route-challenge': 2, 'peer-challenge': 2, mixed: 2,
-  evpn: 3, roce: 3,
+  evpn: 3, 'evpn-l3': 3, roce: 3,
 } satisfies Record<PracticeMode, number>;
 
 it.each(['en', 'zh'])('lists every starter exercise once under its learning goal in %s', lang => {
@@ -36,7 +36,7 @@ it.each([true, false])('omits unavailable challenges and guidance with a host pa
   const groups = exerciseGroups(false, hosts);
   expect(groups).toHaveLength(2);
   expect(groups.flatMap(g => g.options.map(([mode]) => mode))).toEqual(
-    hosts ? ['ready', 'empty', 'evpn', 'roce'] : ['ready', 'empty', 'roce']);
+    hosts ? ['ready', 'empty', 'evpn', 'evpn-l3', 'roce'] : ['ready', 'empty', 'roce']);
   expect(groups.some(g => g.name.includes('EVPN'))).toBe(hosts);
   expect(groups.some(g => g.description.includes('EVPN'))).toBe(hosts);
 });

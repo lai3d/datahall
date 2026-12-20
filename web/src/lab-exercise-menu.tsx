@@ -37,7 +37,7 @@ export function exerciseGroups(hasUplink: boolean, hasHostPair: boolean): Exerci
   groups.push({
     name: hasHostPair ? tr('simProtocolsGroup') : 'RoCE',
     description: tr(hasHostPair ? 'simProtocolsGuide' : 'simRoceGuide'),
-    options: hasHostPair ? [['evpn', tr('simEvpn')], ['roce', tr('simRoce')]] : [['roce', tr('simRoce')]],
+    options: hasHostPair ? [['evpn', tr('simEvpn')], ['evpn-l3', tr('simEvpnL3')], ['roce', tr('simRoce')]] : [['roce', tr('simRoce')]],
   });
   return groups;
 }
