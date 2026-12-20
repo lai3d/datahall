@@ -33,6 +33,14 @@ Both guides need two working paths from `leaf01` to `leaf02` to begin. If one is
 - If ping works but a next hop is missing, check **Route to leaf02**. A disconnected uplink on `leaf02` can leave both neighbors on `leaf01` established while removing one path.
 - If both next hops are present but ping fails, check the return route on `leaf02` to the ping source. If `leaf01` has no source address, check its loopback first.
 
+If all four sessions are established but a route is missing, compare the loopback and BGP entries on the leaf that should originate it. For the forward route, check `10.255.1.2/32` on `leaf02`. For the return route, check the ping source on `leaf01` (normally `10.255.1.1/32`).
+
+| What you see | What to check next |
+| --- | --- |
+| The expected address is missing from the loopback | Restore the address first. The default `127.0.0.1/8` cannot replace it. |
+| The loopback has the address but BGP has no local route for it | Check connected route redistribution on this leaf. |
+| The prefix is locally originated in BGP | Read `advertised-to` to see which spines this leaf advertises the route to. |
+
 The list updates after each cable change or `nv config apply`. The guide starts automatically once both paths work.
 
 ### First network checks
@@ -297,6 +305,14 @@ The first command after `cd` checks both committed files. The second compares a 
 - 连线断开时，点击拓扑中的连线接回。如果端口显示 `admin-status down`，请检查端口配置。如果链路正常但 BGP 会话未建立，请核对两端的邻居。
 - 如果 ping 能通但缺少下一跳，点击「到 leaf02 的路由」。即使 `leaf01` 上两个邻居都已建立会话，`leaf02` 一侧断开上联也可能让其中一条路径消失。
 - 如果两个下一跳都在但 ping 不通，请在 `leaf02` 查看返回 ping 源地址的路由。如果 `leaf01` 没有可用的源地址，先检查它的环回地址。
+
+如果四条 BGP 会话都已建立，但去程或回程缺少路由，请对比通告端的环回地址和本机 BGP 表。去程查 `leaf02` 的 `10.255.1.2/32`，回程查 `leaf01` 的 ping 源地址（通常是 `10.255.1.1/32`）。
+
+| 检查结果 | 下一步 |
+| --- | --- |
+| 环回接口缺少预期地址 | 先恢复该地址。默认的 `127.0.0.1/8` 无法替代它。 |
+| 环回地址存在，但本机 BGP 表没有生成这条路由 | 检查这台叶交换机的直连路由重分发。 |
+| 本机 BGP 表已有这条本地路由 | 查看 `advertised-to`，核对这台叶交换机向哪些脊交换机通告了该前缀。 |
 
 每次改变接线或执行 `nv config apply` 后，提示会自动更新。两条路径都恢复后即可继续。
 

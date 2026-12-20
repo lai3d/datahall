@@ -1,6 +1,6 @@
 import {tr} from './i18n.ts';
 import {FIRST_PING, NEIGHBORS, type FirstNetwork} from './lab-first-checks.ts';
-import {linkProbe, loopbackProbe, neighborProbe, routeCommand} from './lab-review.ts';
+import {linkProbe, loopbackProbe, neighborProbe, originProbes, routeCommand} from './lab-review.ts';
 
 interface Props {
   network: FirstNetwork;
@@ -32,6 +32,11 @@ function details(issue: FirstNetwork['blockers'][number]){
       return {text: tr('simGuideMissingHops', {peers: issue.missing.join(', ')}), probes: []};
     case 'source':
       return {text: tr('simGuideSource'), probes: [loopbackProbe('leaf01')]};
+    case 'origin': {
+      const {node, prefix, status} = issue;
+      const key = status === 'address' ? 'simGuideNoAddress' : status === 'local' ? 'simGuideLocalRoute' : 'simGuideRedistribute';
+      return {text: tr(key, {name: node, prefix}), probes: originProbes(node, prefix)};
+    }
     case 'return': {
       const prefix = issue.source + '/32';
       return {text: tr('simGuideReturn'), probes: [
@@ -46,7 +51,7 @@ export function GuideDiagnostics({network, inspect}: Props){
     <ul id="simGuideIssues" aria-live="polite">
       {network.blockers.map(details).map(({text, probes}) => <li key={text}>
         {text}
-        {probes.map(({node, command, label}) => <button key={node} type="button" className="link"
+        {probes.map(({node, command, label}) => <button key={node + command} type="button" className="link"
           title={command} onClick={() => inspect(node, command)}>{label}</button>)}
       </li>)}
     </ul>
