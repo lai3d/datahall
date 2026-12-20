@@ -730,7 +730,8 @@ async function saveImage(){
 // Closing it drops the parameter: a reload should then show the hall
 const LAB_PARAM = 'lab';
 function standalonePractice(){
-  return state.ui.practice !== null && typeof state.ui.practice === 'object' && !location.hash;
+  const practice = state.ui.practice;
+  return !location.hash && (practice === 'ecmp' || (practice !== null && typeof practice === 'object'));
 }
 function changePracticeParam(param: string){
   if (!standalonePractice()) return;

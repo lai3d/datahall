@@ -8,7 +8,7 @@ afterEach(() => setLang(DEFAULT_LANG));
 // Adding a practice mode should require choosing its learning goal, even if the old links still work.
 const groupByMode = {
   ready: 0, empty: 0,
-  repair: 1, 'missing-peer': 1, 'missing-local-as': 1, 'disabled-uplink': 1,
+  repair: 1, ecmp: 1, 'missing-peer': 1, 'missing-local-as': 1, 'disabled-uplink': 1,
   'as-mismatch': 1, 'missing-route': 1, 'forward-route': 1,
   challenge: 2, 'route-challenge': 2, 'peer-challenge': 2, mixed: 2,
   evpn: 3, 'evpn-l3': 3, roce: 3,
@@ -16,7 +16,7 @@ const groupByMode = {
 
 it.each(['en', 'zh'])('lists every starter exercise once under its learning goal in %s', lang => {
   setLang(lang);
-  const groups = exerciseGroups(true, true);
+  const groups = exerciseGroups(true, true, true);
   expect(groups.map(g => g.name)).toEqual(lang === 'zh'
     ? ['基础配置', '引导排障', '盲测与混合练习', 'EVPN 与 RoCE']
     : ['Configuration basics', 'Guided troubleshooting', 'Blind and mixed challenges', 'EVPN and RoCE']);
@@ -39,4 +39,8 @@ it.each([true, false])('omits unavailable challenges and guidance with a host pa
     hosts ? ['ready', 'empty', 'evpn', 'evpn-l3', 'roce'] : ['ready', 'empty', 'roce']);
   expect(groups.some(g => g.name.includes('EVPN'))).toBe(hosts);
   expect(groups.some(g => g.description.includes('EVPN'))).toBe(hosts);
+});
+
+it('keeps the ECMP exercise on the starter even when a custom hall has uplinks', () => {
+  expect(exerciseGroups(true, true).flatMap(g => g.options.map(([mode]) => mode))).not.toContain('ecmp');
 });

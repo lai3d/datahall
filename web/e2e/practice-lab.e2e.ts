@@ -16,7 +16,7 @@ for (const lang of ['en', 'zh']){
     await expect(mode).toHaveAccessibleName(lang === 'zh' ? '练习' : 'Exercise');
     await expect(mode).toHaveValue('challenge');
     expect(await mode.locator('optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')))).toEqual(names);
-    await expect(mode.locator('option')).toHaveCount(16);
+    await expect(mode.locator('option')).toHaveCount(17);
     await expect(description.locator('strong')).toHaveText(names[2]);
     await expect(mode).toHaveAccessibleDescription(await description.innerText());
     await expect(id).toContainText('18');
@@ -64,6 +64,7 @@ test('the menu and guide offer EVPN only when the plane has two hosts', async ({
   const open = page.locator('#simOpen'), mode = page.locator('#simMode'), guide = page.locator('#simOtherGoals');
   await open.click();
   await expect(page.locator('#lab')).toHaveAttribute('data-hosts', '1');
+  await expect(mode.locator('option[value=ecmp]')).toHaveCount(0);
   await expect(mode.locator('option[value=evpn]')).toHaveCount(0);
   await expect(mode.locator('option[value="evpn-l3"]')).toHaveCount(0);
   await expect(mode.locator('option[value=roce]')).toHaveCount(1);
@@ -382,6 +383,64 @@ for (const lang of ['en', 'zh']){
     await page.locator('#simUplinkLink').click();
     await expect(drill).toHaveAttribute('data-phase', 'degraded');
     await expect(issues).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test(`ECMP repair compares the live route with a fresh baseline and shares only the fault in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh';
+    const errors = await openApp(page, `/?lang=${lang}&lab=ecmp` + (zh ? '&campaign=private' + HALL : ''));
+    const source = page.url(), link = new URL(`/?lang=${lang}&lab=ecmp`, source).href;
+    if (!zh) expect(source).toBe(link);
+    const repair = page.locator('#simEcmp'), rows = repair.locator('tbody tr');
+    const input = page.locator('#simInput'), log = page.locator('#simOut');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const complete = (value: boolean) => expect(repair).toHaveAttribute('data-complete', String(value));
+    const start = ['2', 'spine01', zh ? '通' : 'passed'];
+    const fixed = ['2', 'spine01, spine02', zh ? '通' : 'passed'];
+    const title = zh ? '恢复 ECMP 双路径' : 'Restore both ECMP paths';
+    await expect(page.locator('#simMode')).toHaveValue('ecmp');
+    await expect(page.locator('#simShare')).toContainText(title);
+    await expect(page.locator('#simFirst, #simUplinks, #simChecks, #simCaseId')).toHaveCount(0);
+    await complete(false);
+    await expect(rows.first().locator('td')).toHaveText(start);
+    await expect(rows.last().locator('td')).toHaveText(start);
+    await input.fill('private draft');
+    await page.locator('#simUplinkRoute').click();
+    await expect(log).toContainText(/swp3 +1 +iA/);
+    await expect(log).not.toContainText(/swp4 +1 +iA/);
+    await expect(input).toHaveValue('private draft');
+    await page.locator('#simEcmpHint summary').click();
+    await expect(page.locator('#simEcmpHint code')).toHaveText('nv set router bgp autonomous-system 65200');
+    await page.locator('#simEcmpHint button').press('Enter');
+    await expect(log).toContainText(/autonomous-system +65210 +65210/);
+    await send('nv set router bgp autonomous-system 65200');
+    await complete(false);
+    await expect(rows.last().locator('td')).toHaveText(start);
+    await send('nv config apply');
+    await complete(true);
+    await expect(rows.first().locator('td')).toHaveText(start);
+    await expect(rows.last().locator('td')).toHaveText(fixed);
+    await expect(page.locator('#simGuideIssues, #simEcmpHint')).toHaveCount(0);
+    await page.locator('#simUplinkRoute').click();
+    await expect(log).toContainText(/swp4 +1 +iA/);
+    await expect(input).toHaveValue('private draft');
+
+    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: undefined}); });
+    await page.locator('#simCopyGuide').click();
+    await expect(page.locator('#simGuideUrl')).toHaveValue(link);
+    expect(page.url()).toBe(source);
+    await page.locator('#simClose').click();
+    await page.locator('#practiceOpen').click();
+    await complete(true);
+    await expect(rows.first().locator('td')).toHaveText(start);
+    await expect(rows.last().locator('td')).toHaveText(fixed);
+    await expect(input).toHaveValue('private draft');
+    await page.goto(link);
+    await complete(false);
+    await expect(rows.last().locator('td')).toHaveText(start);
+    await expect(input).toHaveValue('');
+    await expect(log).not.toContainText('nv config apply');
+    expect(page.url()).toBe(link);
     expect(errors).toEqual([]);
   });
 
@@ -1730,6 +1789,31 @@ test('a first checks link opens a fresh guide while the sender can resume the in
   await expect(page.locator('#sim')).toHaveAttribute('data-links-down', '1');
   await expect(input).toHaveValue('private draft');
   await expect(page.locator('#simDiscard')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('ECMP repair rejects two off-plan spines and restarts from the exercise menu', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en&lab=first-checks');
+  const mode = page.locator('#simMode'), input = page.locator('#simInput');
+  const repair = page.locator('#simEcmp'), link = new URL('/?lang=en&lab=ecmp', page.url()).href;
+  await mode.selectOption('ecmp');
+  expect(page.url()).toBe(link);
+  await page.locator('[data-sim-node="spine01"]').click();
+  for (const line of ['nv set router bgp autonomous-system 65210', 'nv config apply']){
+    await input.fill(line);
+    await input.press('Enter');
+  }
+  await expect(repair.locator('tbody tr').last().locator('td')).toHaveText(['2', 'spine01, spine02', 'passed']);
+  await expect(repair).toHaveAttribute('data-complete', 'false');
+  await expect(page.locator('#simGoal')).toContainText('AS numbers still differ');
+  await expect(page.locator('#simEcmpHint code')).toHaveCount(2);
+  await page.locator('#simRestart').click();
+  await expect(repair.locator('tbody tr').last().locator('td')).toHaveText(['2', 'spine01', 'passed']);
+  await expect(page.locator('#simEcmpHint code')).toHaveCount(1);
+  await mode.selectOption('ready');
+  await expect(page.locator('#simEcmp, #simCopyGuide')).toHaveCount(0);
+  await expect(page.locator('#simFirstStart')).toBeVisible();
+  expect(page.url()).toBe(link.replace('ecmp', 'ready'));
   expect(errors).toEqual([]);
 });
 
