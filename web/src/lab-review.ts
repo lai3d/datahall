@@ -83,12 +83,13 @@ export function loopbackProbe(node: string){
   return {node, command: 'nv show interface lo ip address', label: tr('simInspectLoopback', {name: node})};
 }
 
+export function bgpPrefixProbe(node: string, prefix: string){
+  return {node, command: `nv show vrf default router bgp address-family ipv4-unicast route ${prefix}`,
+    label: tr('simInspectBgpPrefix', {name: node, prefix})};
+}
+
 export function originProbes(node: string, prefix: string){
-  return [
-    loopbackProbe(node),
-    {node, command: `nv show vrf default router bgp address-family ipv4-unicast route ${prefix}`,
-      label: tr('simInspectBgpPrefix', {name: node, prefix})},
-  ];
+  return [loopbackProbe(node), bgpPrefixProbe(node, prefix)];
 }
 
 export function neighborProbe({node, iface}: LabEnd){

@@ -43,6 +43,14 @@ If all four sessions are established but a route is missing, compare the loopbac
 
 The list updates after each cable change or `nv config apply`. The guide starts automatically once both paths work.
 
+### Trace a rejected AS path
+
+Try this in the [first checks simulator](https://datahall.qfc.network/?lang=en&lab=first-checks). Select `leaf02`, run `nv set router bgp autonomous-system 65101` and then `nv config apply`. All four uplink sessions stay established, but `leaf01` loses the route to `10.255.1.2/32`.
+
+1. Check the prefix on each spine. Each spine learned it from AS 65101 and would prepend its own AS 65200. The guide shows the resulting candidate path `65200 65101`.
+2. Compare both leaves with **Check AS**. The receiving leaf `leaf01` also uses 65101. To prevent loops the simulator rejects paths containing the receiver’s AS, so `leaf01` is absent from each spine’s `advertised-to` list for this prefix.
+3. Select `leaf02` again. Restore the planned AS with `nv set router bgp autonomous-system 65102` and `nv config apply`. The guide resumes when both paths return.
+
 ### First network checks
 
 [Start the six checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or select **First network checks · Start guide** on the configured starter fabric. You can also explore freely. The guide appears only on the starter.
@@ -315,6 +323,12 @@ The first command after `cd` checks both committed files. The second compares a 
 | 本机 BGP 表已有这条本地路由 | 查看 `advertised-to`，核对这台叶交换机向哪些脊交换机通告了该前缀。 |
 
 每次改变接线或执行 `nv config apply` 后，提示会自动更新。两条路径都恢复后即可继续。
+
+**追查被拒收的 AS 路径**　在[首次网络检查模拟器](https://datahall.qfc.network/?lang=zh&lab=first-checks)中选择 `leaf02`，依次执行 `nv set router bgp autonomous-system 65101` 和 `nv config apply`。四条上联的 BGP 会话都保持连接，但 `leaf01` 学不到去往 `10.255.1.2/32` 的路由。
+
+1. 分别查看两台脊交换机上的 BGP 路由。它们都从 AS 65101 学到该前缀，向外通告时会在路径前加上自己的 AS 号 65200。引导显示的候选路径为 `65200 65101`。
+2. 点击按钮核对两台叶交换机的 AS 号。接收端 `leaf01` 也使用 65101。模拟器为防环会拒收包含接收端自身 AS 号的路径，因此两台脊交换机针对该前缀的 `advertised-to` 列表中都没有 `leaf01`。
+3. 重新选择 `leaf02`，依次执行 `nv set router bgp autonomous-system 65102` 和 `nv config apply` 恢复规划值。两条路径恢复后即可继续引导。
 
 **[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 

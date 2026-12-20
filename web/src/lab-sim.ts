@@ -141,6 +141,12 @@ export interface Net {
   owner: Map<string, {node: string; iface: string}>;    // address → where it lives
 }
 
+// A candidate AS path starts with the sender's AS, followed by its selected path.
+// Use the same loop check for learning, prefix counts and per-prefix diagnostics.
+export function asLoop(sender: number, path: readonly number[], receiver: number){
+  return sender === receiver || path.includes(receiver);
+}
+
 export const adminUp = (d: SimDevice, iface: string) => d.role === 'host' || d.configured.has(iface);
 const byPrefix = (a: string, b: string) => { const x = cidr(a), y = cidr(b); return x.net - y.net || x.len - y.len; };
 
@@ -188,7 +194,7 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
       if (!s.up) continue;
       const peer = sim.devices[s.peer]!;
       for (const [prefix, path] of table[peer.name]!){
-        if (path.includes(d.asn!) || peer.asn === d.asn) continue;
+        if (asLoop(peer.asn!, path, d.asn!)) continue;
         const list = cands.get(prefix) ?? []; list.push({iface: s.iface, peer, path: [peer.asn!, ...path]}); cands.set(prefix, list);
       }
     }
@@ -231,8 +237,8 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
       for (const s of sessions[d.name]!){
         if (!s.up) continue;
         const peer = sim.devices[s.peer]!;
-        s.sent = [...best[d.name]!.values()].filter(path => !path.includes(peer.asn!)).length;
-        s.received = [...best[peer.name]!.values()].filter(path => !path.includes(d.asn!)).length;
+        s.sent = [...best[d.name]!.values()].filter(path => !asLoop(d.asn!, path, peer.asn!)).length;
+        s.received = [...best[peer.name]!.values()].filter(path => !asLoop(peer.asn!, path, d.asn!)).length;
       }
     }
     rib[d.name] = routes.sort((a, b) => byPrefix(a.prefix, b.prefix) || a.metric - b.metric);
@@ -577,6 +583,8 @@ function showBgpRoutes({net, d}: Ctx): Result{
 function showBgpRoute({net, d, now}: Ctx, [prefix]: string[]): Result{
   const paths = net.bgp[d.name]!.get(prefix ?? '');
   if (!paths) return note('noRoute', prefix ?? '');
+  const best = paths.find(p => p.best);
+  const advertised = net.sessions[d.name]!.filter(s => s.up && best && !asLoop(d.asn!, best.asPath, s.peerAs!));
   const since = (p: BgpPath) => p.iface ? net.sessions[d.name]!.find(s => s.iface === p.iface)?.since ?? 0 : d.changedAt ?? 0;
   return text([...table(['', 'operational'], [['path-count', String(paths.length)], ['multipath-count', String(Math.max(1, paths.filter(x => x.multipath).length))]]), '', 'path', '=======', '',
     ...LEGEND(['Origin - Route origin, Local - Locally originated route, Sourced - Sourced', 'route, Weight - Route weight, Metric - Route metric, LocalPref - Route local',
@@ -586,7 +594,7 @@ function showBgpRoute({net, d, now}: Ctx, [prefix]: string[]): Result{
       return [String(i + 1), 'incomplete', '', local ? 'on' : '', local ? '32768' : '', local ? '0' : '', '', local ? '' : 'external', clock(now - since(p)), local ? '1' : '2',
         `${p.multipath ? '=' : ''}${p.best ? '*' : ''}v`];
     }))), '', 'advertised-to', '================',
-    ...LEGEND(table(['Neighbor', 'hostname'], net.sessions[d.name]!.filter(s => s.up).map(s => [s.iface, s.peer])))]);
+    ...LEGEND(table(['Neighbor', 'hostname'], advertised.map(s => [s.iface, s.peer])))]);
 }
 const flags = (r: Route) => r.proto === 'connected' ? '*Sio' : '*Si';
 function ribTable(routes: Route[], now: number): string[]{

@@ -1,6 +1,6 @@
 import {tr} from './i18n.ts';
-import {FIRST_PING, NEIGHBORS, type FirstNetwork} from './lab-first-checks.ts';
-import {linkProbe, loopbackProbe, neighborProbe, originProbes, routeCommand} from './lab-review.ts';
+import {FIRST_PING, NEIGHBORS, type FirstNetwork, type SpineTrace} from './lab-first-checks.ts';
+import {bgpPrefixProbe, linkProbe, loopbackProbe, neighborProbe, originProbes, routeCommand} from './lab-review.ts';
 
 interface Props {
   network: FirstNetwork;
@@ -13,6 +13,31 @@ export function GuideProbes({network, inspect}: Props){
     <button type="button" id="simUplinkBgp" className="link" onClick={() => inspect('leaf01', NEIGHBORS)}>{tr('simUplinkBgp')}</button>
     <button type="button" id="simUplinkRoute" className="link" onClick={() => inspect('leaf01', routeCommand(network.dst + '/32'))}>{tr('simUplinkRoute')}</button>
     <button type="button" id="simUplinkPing" className="link" onClick={() => inspect('leaf01', FIRST_PING)}>{FIRST_PING}</button>
+  </div>;
+}
+
+function SpinePaths({trace, prefix, inspect}: {trace: SpineTrace; prefix: string; inspect: Props['inspect']}){
+  const {receiver, receiverAs, spines, leaves} = trace;
+  return <div id="simGuidePaths">
+    <strong>{tr('simGuidePaths', {name: receiver})}</strong>
+    <dl>
+      {spines.map(({node, path, loop}) => {
+        const {command, label} = bgpPrefixProbe(node, prefix);
+        return <div key={node}>
+          <dt><button type="button" className="link" title={command} onClick={() => inspect(node, command)}>{label}</button></dt>
+          <dd>{path ? path.join(' ') : tr('simUplinkNoRoute')}{loop && <strong> · {tr('simGuideRejected')}</strong>}</dd>
+        </div>;
+      })}
+    </dl>
+    {spines.some(s => s.loop) && <p>{tr('simGuideAsLoop', {name: receiver, leafAs: receiverAs})}</p>}
+    <dl>
+      {leaves.map(({node, value, planned, matches}) => <div key={node}>
+        <dt><button type="button" className="link" title="nv show router bgp" onClick={() => inspect(node, 'nv show router bgp')}>
+          {tr('simInspectLocalAs', {name: node})}
+        </button></dt>
+        <dd>{value}{!matches && <strong> · {tr('simGuidePlannedAs', {leafAs: planned})}</strong>}</dd>
+      </div>)}
+    </dl>
   </div>;
 }
 
@@ -49,11 +74,16 @@ function details(issue: FirstNetwork['blockers'][number]){
 export function GuideDiagnostics({network, inspect}: Props){
   return <>
     <ul id="simGuideIssues" aria-live="polite">
-      {network.blockers.map(details).map(({text, probes}) => <li key={text}>
-        {text}
-        {probes.map(({node, command, label}) => <button key={node + command} type="button" className="link"
-          title={command} onClick={() => inspect(node, command)}>{label}</button>)}
-      </li>)}
+      {network.blockers.map(issue => {
+        const {text, probes} = details(issue);
+        return <li key={text}>
+          {text}
+          {probes.map(({node, command, label}) => <button key={node + command} type="button" className="link"
+            title={command} onClick={() => inspect(node, command)}>{label}</button>)}
+          {issue.kind === 'origin' && issue.status === 'local' &&
+            <SpinePaths trace={issue.trace} prefix={issue.prefix} inspect={inspect} />}
+        </li>;
+      })}
     </ul>
     <GuideProbes network={network} inspect={inspect} />
   </>;
