@@ -1,5 +1,5 @@
 import {tr} from './i18n.ts';
-import {FIRST_PING, NEIGHBORS, type FirstNetwork, type SpineTrace} from './lab-first-checks.ts';
+import {FIRST_PING, NEIGHBORS, type EcmpPaths, type FirstNetwork, type SpineTrace} from './lab-first-checks.ts';
 import {bgpPrefixProbe, linkProbe, loopbackProbe, neighborProbe, originProbes, routeCommand} from './lab-review.ts';
 
 interface Props {
@@ -18,7 +18,7 @@ export function GuideProbes({network, inspect}: Props){
 
 function SpinePaths({trace, prefix, inspect}: {trace: SpineTrace; prefix: string; inspect: Props['inspect']}){
   const {receiver, receiverAs, spines, leaves} = trace;
-  return <div id="simGuidePaths">
+  return <div id="simGuidePaths" className="sim-guide-paths">
     <strong>{tr('simGuidePaths', {name: receiver})}</strong>
     <dl>
       {spines.map(({node, path, loop}) => {
@@ -41,6 +41,27 @@ function SpinePaths({trace, prefix, inspect}: {trace: SpineTrace; prefix: string
   </div>;
 }
 
+function EcmpComparison({paths: {best, other}, inspect}: {paths: EcmpPaths; inspect: Props['inspect']}){
+  const reason = best.asPath.length !== other.asPath.length ? 'simEcmpShorter'
+    : best.routerId !== other.routerId ? 'simEcmpRouterId' : 'simEcmpTie';
+  return <div id="simGuideEcmp" className="sim-guide-paths">
+    <strong>{tr('simEcmpPaths')}</strong>
+    <dl>
+      {[best, other].map(({node, iface, asPath, routerId, plannedAs}) => <div key={node}>
+        <dt>
+          <b>{node} · {iface} · {tr(node === best.node ? 'simEcmpInstalled' : 'simEcmpAlternate')}</b><br />
+          <button type="button" className="link" title="nv show router bgp" onClick={() => inspect(node, 'nv show router bgp')}>
+            {tr('simInspectLocalAs', {name: node})}
+          </button>
+          {plannedAs !== undefined && <strong> · {tr('simGuidePlannedAs', {leafAs: plannedAs})}</strong>}
+        </dt>
+        <dd>{asPath.join(' ')}<br />Router ID · {routerId}</dd>
+      </div>)}
+    </dl>
+    <p>{tr(reason, {spine: best.node})}</p>
+  </div>;
+}
+
 function details(issue: FirstNetwork['blockers'][number]){
   switch (issue.kind){
     case 'cable':
@@ -53,6 +74,8 @@ function details(issue: FirstNetwork['blockers'][number]){
     }
     case 'disabled':
       return {text: tr('simEnablePort', {name: issue.end.node, port: issue.end.iface}), probes: [linkProbe(issue.end)]};
+    case 'ecmp':
+      return {text: tr('simEcmpMismatch', {prefix: issue.prefix}), probes: [bgpPrefixProbe('leaf01', issue.prefix)]};
     case 'route':
       return {text: tr('simGuideMissingHops', {peers: issue.missing.join(', ')}), probes: []};
     case 'source':
@@ -80,6 +103,7 @@ export function GuideDiagnostics({network, inspect}: Props){
           {text}
           {probes.map(({node, command, label}) => <button key={node + command} type="button" className="link"
             title={command} onClick={() => inspect(node, command)}>{label}</button>)}
+          {issue.kind === 'ecmp' && <EcmpComparison paths={issue.paths} inspect={inspect} />}
           {issue.kind === 'origin' && issue.status === 'local' &&
             <SpinePaths trace={issue.trace} prefix={issue.prefix} inspect={inspect} />}
         </li>;

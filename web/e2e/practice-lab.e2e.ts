@@ -385,6 +385,53 @@ for (const lang of ['en', 'zh']){
     expect(errors).toEqual([]);
   });
 
+  test(`compare two learned BGP paths with one installed next hop in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh', guide = zh ? 'first-checks' : 'dual-uplink';
+    const errors = await openApp(page, `/?lang=${lang}&lab=${guide}`);
+    const input = page.locator('#simInput'), log = page.locator('#simOut');
+    const issues = page.locator('#simGuideIssues'), ecmp = issues.locator('#simGuideEcmp');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    await input.fill('leaf draft');
+    await page.locator('[data-sim-node="spine02"]').click();
+    await send('nv set router bgp autonomous-system 65210');
+    await expect(issues).toHaveCount(0);
+    await send('nv config apply');
+    await expect(issues).toContainText(zh ? 'AS 路径完全相同' : 'identical AS paths');
+    await expect(ecmp).toContainText(zh ? 'Router ID 较小的 spine01' : 'spine01 for its lower router ID');
+    await expect(ecmp.locator('dt b')).toHaveText([
+      'spine01 · swp3 · ' + (zh ? '最佳，已安装' : 'Best, installed'),
+      'spine02 · swp4 · ' + (zh ? '仅在 BGP 表中' : 'BGP only'),
+    ]);
+    await expect(ecmp.locator('dd')).toContainText(['65200 65102', '65210 65102']);
+    await expect(ecmp).toContainText(zh ? '规划值 65200' : 'planned 65200');
+    await send('nv set router bgp autonomous-system 65200');
+    await input.fill('spine draft');
+    await issues.getByRole('button', {name: zh ? '查 leaf01 的 BGP 路由 · 10.255.1.2/32' : 'BGP on leaf01 · 10.255.1.2/32'}).press('Enter');
+    await expect(input).toHaveValue('leaf draft');
+    await expect(log).toContainText(/path-count +2\s+multipath-count +1/);
+    await page.locator('#simUplinkRoute').click();
+    await expect(log).toContainText(/swp3 +1 +iA/);
+    await expect(log).not.toContainText(/swp4 +1 +iA/);
+    await page.locator('#simUplinkPing').click();
+    await expect(log).toContainText('3 received');
+    await expect(ecmp).toBeVisible();
+    for (const spine of ['spine01', 'spine02']){
+      await ecmp.getByRole('button', {name: zh ? `查看 ${spine} 的 AS 号` : `Check AS on ${spine}`}).click();
+      await expect(log).toContainText(spine === 'spine01' ? /autonomous-system +65200 +65200/ : /autonomous-system +65210 +65210/);
+    }
+    await expect(input).toHaveValue('spine draft');
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(1);
+    await send('nv config apply');
+    await expect(issues).toHaveCount(0);
+    if (zh) await expect(page.locator('#simFirst')).toHaveAttribute('data-step', 'neighbors');
+    else await expect(page.locator('#simUplinks')).toHaveAttribute('data-phase', 'baseline');
+    await page.locator('[data-sim-node="leaf01"]').click();
+    await expect(input).toHaveValue('leaf draft');
+    await send('nv show vrf default router rib ipv4 route 10.255.1.2/32');
+    await expect(log).toContainText(/swp4 +1 +iA/);
+    expect(errors).toEqual([]);
+  });
+
   test(`trace a rejected AS path through both spines in ${lang}`, async ({page}) => {
     const zh = lang === 'zh', guide = zh ? 'dual-uplink' : 'first-checks';
     const errors = await openApp(page, `/?lang=${lang}&lab=${guide}`);
