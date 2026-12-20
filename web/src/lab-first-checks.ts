@@ -1,5 +1,5 @@
 import type {LabEnd, LabLink} from './lab-export.ts';
-import {adminUp, ping, type Net, type Result, type Sim, type SimState, type Trace} from './lab-sim.ts';
+import {adminUp, asLoop, localAs, ping, type Net, type Result, type Sim, type SimState, type Trace} from './lab-sim.ts';
 
 export type FirstStep = 'neighbors' | 'ping' | 'cut' | 'compare' | 'repeat' | 'restore' | 'done';
 export const NEIGHBORS = 'nv show vrf default router bgp neighbor';
@@ -20,14 +20,33 @@ type GuideBlocker =
   | {kind: 'route'; missing: string[]}
   | {kind: 'return'; source: string}
   | {kind: 'source'}
-  | {kind: 'origin'; node: string; prefix: string; status: 'address' | 'redistribution' | 'local'};
+  | {kind: 'origin'; node: string; prefix: string; status: 'address' | 'redistribution'}
+  | {kind: 'origin'; node: string; prefix: string; status: 'local'; trace: SpineTrace};
+
+export type SpineTrace = ReturnType<typeof spineTrace>;
+
+// This check runs only after all four sessions are established. Inspect each
+// spine's best path independently, including its own AS toward the receiver.
+function spineTrace(sim: Sim, net: Net, origin: string, prefix: string){
+  const receiver = origin === 'leaf01' ? 'leaf02' : 'leaf01';
+  const leaves = [origin, receiver].map(node => ({node, ...localAs(sim, node)}));
+  const receiverAs = sim.devices[receiver].asn!;
+  const spines = net.sessions[receiver].filter(s => s.up).map(({peer: node, peerAs}) => {
+    const best = net.bgp[node].get(prefix)?.find(path => path.best);
+    const path = best && [peerAs!, ...best.asPath];
+    const loop = !!best && asLoop(peerAs!, best.asPath, receiverAs);
+    return {node, path, loop};
+  });
+  return {receiver, receiverAs, leaves, spines};
+}
 
 // A learned path for the same prefix is not evidence that this leaf originated it.
 function originCheck(sim: Sim, net: Net, node: string, address: string): GuideBlocker{
   const prefix = address + '/32';
   const loopback = sim.devices[node].addresses.lo?.includes(prefix);
   const local = net.bgp[node].get(prefix)?.some(path => path.peer === null);
-  return {kind: 'origin', node, prefix, status: !loopback ? 'address' : local ? 'local' : 'redistribution'};
+  if (!loopback || !local) return {kind: 'origin', node, prefix, status: loopback ? 'redistribution' : 'address'};
+  return {kind: 'origin', node, prefix, status: 'local', trace: spineTrace(sim, net, node, prefix)};
 }
 
 // Follow the two intended paths, including the far side of each spine. Diagnose

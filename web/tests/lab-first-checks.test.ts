@@ -133,8 +133,49 @@ it('recognizes a locally originated prefix even when the receiving leaf rejects 
   expect(net.sessions.leaf02.every(s => s.up)).toBe(true);
   expect(firstNetwork(broken, net, START)!.blockers).toEqual([
     {kind: 'route', missing: ['spine01', 'spine02']},
-    {kind: 'origin', node: 'leaf02', prefix: '10.255.1.2/32', status: 'local'},
+    {kind: 'origin', node: 'leaf02', prefix: '10.255.1.2/32', status: 'local', trace: {
+      receiver: 'leaf01', receiverAs: 65101,
+      leaves: [
+        {node: 'leaf02', value: 65101, planned: 65102, matches: false},
+        {node: 'leaf01', value: 65101, planned: 65101, matches: true},
+      ],
+      spines: [
+        {node: 'spine01', path: [65200, 65101], loop: true},
+        {node: 'spine02', path: [65200, 65101], loop: true},
+      ],
+    }},
   ]);
+});
+
+it('builds each candidate from the applied spine AS and selected route, then clears the diagnosis on repair', () => {
+  let current = sim;
+  const send = (node: string, command: string) => {
+    current = run(current, solve(current, START), node, command, 700).next!;
+  };
+  const issues = (state = START) => firstNetwork(current, solve(current, state), state)!.blockers;
+  send('leaf01', 'nv set router bgp autonomous-system 65102');
+  send('leaf01', 'nv config apply');
+  send('spine02', 'nv set router bgp autonomous-system 65210');
+  expect(issues().at(-1)).toMatchObject({trace: {spines: [{path: [65200, 65102]}, {path: [65200, 65102]}]}});
+  send('spine02', 'nv config apply');
+  const issue = issues().at(-1);
+  expect(issue).toMatchObject({trace: {
+    receiver: 'leaf01', receiverAs: 65102,
+    leaves: [{node: 'leaf02', matches: true}, {node: 'leaf01', value: 65102, planned: 65101, matches: false}],
+    spines: [
+      {node: 'spine01', path: [65200, 65102], loop: true},
+      {node: 'spine02', path: [65210, 65102], loop: true},
+    ],
+  }});
+  expect(issues(single).some(i => i.kind === 'origin')).toBe(false);
+  send('leaf01', 'nv set router bgp autonomous-system 65101');
+  expect(issues().at(-1)).toEqual(issue);
+  send('leaf01', 'nv config apply');
+  // The spines now have different AS paths, so the remaining issue is one missing next hop.
+  expect(issues()).toEqual([{kind: 'route', missing: ['spine02']}]);
+  send('spine02', 'nv set router bgp autonomous-system 65200');
+  send('spine02', 'nv config apply');
+  expect(issues()).toEqual([]);
 });
 
 it('uses applied forwarding and the return path, even with both BGP sessions established', () => {

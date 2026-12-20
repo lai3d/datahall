@@ -44,6 +44,30 @@ describe('fabric state follows the configuration and the links', () => {
     expect(s.map(x => [x.iface, x.peer, x.peerAs, x.sent, x.received])).toEqual([['swp3', 'spine01', 65200, 3, 10], ['swp4', 'spine02', 65200, 3, 10]]);
   });
 
+  it('lists only eligible neighbors under advertised-to and agrees with the session prefix counts', () => {
+    const command = 'nv show vrf default router bgp address-family ipv4-unicast route ';
+    const staged = run(sim, solve(sim, START), 'leaf02', 'nv set router bgp autonomous-system 65101', 700).next!;
+    const conflict = run(staged, solve(staged, START), 'leaf02', 'nv config apply', 701).next!;
+    for (const current of [sim, conflict]){
+      const net = solve(current, START);
+      const advertised = (node: string, prefix: string) =>
+        run(current, net, node, command + prefix, 702).out.join('\n').split('advertised-to')[1];
+      expect(advertised('leaf02', '10.255.1.2/32')).toMatch(/spine01[\s\S]*spine02/);
+      for (const spine of ['spine01', 'spine02']){
+        const peers = advertised(spine, '10.255.1.2/32');
+        expect(peers.includes('leaf01')).toBe(current === sim);
+        expect(peers).not.toContain('leaf02');
+        expect(peers).toContain('leaf03');
+        const lists = [...net.bgp[spine].keys()].map(prefix => advertised(spine, prefix));
+        for (const session of net.sessions[spine]){
+          expect(lists.filter(list => list.includes(session.peer))).toHaveLength(session.sent);
+        }
+      }
+    }
+    const line = command + '10.255.1.2/32';
+    expect(out('leaf02', line, cut(['leaf02', 'spine02'])).out.join('\n')).not.toContain('spine02');
+  });
+
   it('lets every host address reach every other, on every rail', () => {
     const net = solve(sim, START), hosts = L.nodes.filter(n => n.role === 'host').map(n => sim.devices[n.name]!);
     for (const from of hosts) for (const to of hosts) for (const port of from.ports) for (const list of Object.values(to.addresses)){

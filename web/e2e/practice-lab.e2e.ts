@@ -385,6 +385,49 @@ for (const lang of ['en', 'zh']){
     expect(errors).toEqual([]);
   });
 
+  test(`trace a rejected AS path through both spines in ${lang}`, async ({page}) => {
+    const zh = lang === 'zh', guide = zh ? 'dual-uplink' : 'first-checks';
+    const errors = await openApp(page, `/?lang=${lang}&lab=${guide}`);
+    const sim = page.locator('#sim'), input = page.locator('#simInput'), log = page.locator('#simOut');
+    const paths = page.locator('#simGuidePaths');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const select = (node: string) => page.locator(`[data-sim-node="${node}"]`).click();
+    await select('spine02');
+    await input.fill('spine draft');
+    await select('leaf02');
+    await send('nv set router bgp autonomous-system 65101');
+    await expect(paths).toHaveCount(0);
+    await send('nv config apply');
+    await expect(sim).toHaveAttribute('data-sessions', '16');
+    await expect(paths).toContainText(zh ? '发往 leaf01 的候选 AS 路径' : 'Candidate AS paths to leaf01');
+    await expect(paths).toContainText(zh ? '自身 AS 号 65101' : 'own AS number 65101');
+    const rejected = zh ? '65200 65101 · 拒收' : '65200 65101 · Rejected';
+    await expect(paths.locator('dd')).toHaveText([rejected, rejected, zh ? '65101 · 规划值 65102' : '65101 · planned 65102', '65101']);
+    await send('nv set router bgp autonomous-system 65102');
+    await input.fill('leaf draft');
+    for (const spine of ['spine01', 'spine02']){
+      const name = zh ? `查 ${spine} 的 BGP 路由 · 10.255.1.2/32` : `BGP on ${spine} · 10.255.1.2/32`;
+      await paths.getByRole('button', {name}).press('Enter');
+      await expect(sim).toHaveAttribute('data-node', spine);
+      await expect(log).toContainText('nv show vrf default router bgp address-family ipv4-unicast route 10.255.1.2/32');
+      await expect(log).toContainText(/advertised-to[\s\S]*leaf03[\s\S]*leaf04/);
+      expect((await log.innerText()).split('advertised-to').at(-1)).not.toMatch(/leaf0[12]/);
+    }
+    await expect(input).toHaveValue('spine draft');
+    for (const leaf of ['leaf01', 'leaf02']){
+      await paths.getByRole('button', {name: zh ? `查看 ${leaf} 的 AS 号` : `Check AS on ${leaf}`}).click();
+      await expect(sim).toHaveAttribute('data-node', leaf);
+      await expect(log).toContainText(/autonomous-system +65101 +65101/);
+    }
+    await expect(input).toHaveValue('leaf draft');
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(1);
+    await send('nv config apply');
+    await expect(page.locator('#simGuideIssues, #simGuidePaths')).toHaveCount(0);
+    if (zh) await expect(page.locator('#simUplinks')).toHaveAttribute('data-phase', 'baseline');
+    else await expect(page.locator('#simFirst')).toHaveAttribute('data-step', 'neighbors');
+    expect(errors).toEqual([]);
+  });
+
   test(`dual uplink drill checks the originating loopback before redistribution in ${lang}`, async ({page}) => {
     const errors = await openApp(page, `/?lang=${lang}&lab=dual-uplink`);
     const zh = lang === 'zh', input = page.locator('#simInput'), log = page.locator('#simOut');

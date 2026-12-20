@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (follow a locally originated route through the spines)
+## Now (explain why only one next hop is installed)
 
-When the originating leaf has a local BGP path but the receiving leaf lacks the prefix, offer read-only checks on each spine and compare both leaf AS numbers. Use the simulated AS path to explain when the receiver rejects a path containing its own AS. Preserve drafts and staged edits.
+When both spine paths reach the receiving leaf but its routing table installs only one next hop, compare the two BGP AS paths with the installed route. Explain how the simulator picks a best path and why different AS paths prevent equal-cost multipath (ECMP) in this model. Offer read-only checks and preserve drafts and staged edits.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ When the originating leaf has a local BGP path but the receiving leaf lacks the 
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Trace a rejected AS path](../samples/dsx-air/#trace-a-rejected-as-path). Both starter guides show candidate paths through each spine, compare the applied leaf AS numbers with the plan and explain loop rejection. The terminal’s `advertised-to` list follows the simulator’s loop check (2026-12-20).
 - ✅ [Trace a missing route advertisement](../samples/dsx-air/#when-a-guide-cannot-start). Both starter guides compare the originating leaf’s loopback and BGP table for missing forward and return routes. Distinguish a missing address, missing connected redistribution and a locally originated path. Checks preserve drafts and staged edits (2026-12-20).
 - ✅ [Diagnose blocked network guides](../samples/dsx-air/#when-a-guide-cannot-start). Both guides identify disconnected cables, disabled ports, down BGP sessions and missing next hops. Check the return route if both next hops are present but ping fails. Diagnostics update after repairs and preserve drafts and staged changes (2026-12-20).
 - ✅ [Continue to the dual uplink drill](../samples/dsx-air/#first-network-checks). After six steps, explore freely or start the drill on the recovered network. Each device keeps its terminal draft, history and staged settings. The share link follows the active guide (2026-12-20).
