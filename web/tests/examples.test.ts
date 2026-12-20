@@ -2,9 +2,10 @@ import {describe, expect, it} from 'vitest';
 import {CAT} from '../src/catalog.ts';
 import {GRID, keyOf} from '../src/grid.ts';
 import {toEntry, toItems} from '../src/edit.ts';
-import {blockingReasons} from '../src/redundancy.ts';
+import {blockingReasons, singlePointsOfFailure} from '../src/redundancy.ts';
 import {growthPlan} from '../src/growth.ts';
-import {planRepair} from '../src/repair.ts';
+import {compute} from '../src/sim.ts';
+import {addCounts, planRepair} from '../src/repair.ts';
 import {decodeLayout, encodeLayout} from '../src/share-link.ts';
 import {check, examples} from '../src/examples.ts';
 import type {Example} from '../src/examples.ts';
@@ -73,12 +74,22 @@ describe('the growth example', () => {
 });
 
 describe('the broken example', () => {
-  it('really cannot power on, and the panel offers a repair that works', () => {
-    const ex = byId('broken');
-    const list = items(ex);
-    expect(blockingReasons(list, CAT, ex.layout.u).length).toBeGreaterThan(0);
-    const options = planRepair(list, CAT, ex.layout.u, new Set(list.map(i => keyOf(i.x, i.z))), GRID);
-    expect(options?.some(o => o.passes)).toBe(true);
+  it('matches the first-visit repair in docs/launch-copy.md and the demo', () => {
+    const ex = byId('broken'), list = items(ex), feed = ex.layout.u;
+    expect(feed).toBe(2);
+    expect(list.map(i => i.type)).toEqual(Array(8).fill('gb200'));
+    const before = compute(list, CAT, feed);
+    expect(before).toMatchObject({gpus: 576, it: 1000});
+    expect(before.liqHeat).toBeCloseTo(850);
+    expect(before.airHeat).toBeCloseTo(150);
+    expect(blockingReasons(list, CAT, feed).map(r => r.kind).sort()).toEqual(['air', 'dist', 'liquid', 'network']);
+    const [fix] = planRepair(list, CAT, feed, new Set(list.map(i => keyOf(i.x, i.z))), GRID)!;
+    expect(fix).toMatchObject({passes: true, remove: [], utility: null});
+    expect(Object.fromEntries(addCounts(fix))).toEqual({rpp: 2, cdu: 2, crah: 2, ib: 2});
+    const repaired = [...list, ...fix.add];
+    expect(blockingReasons(repaired, CAT, feed)).toEqual([]);
+    expect(compute(repaired, CAT, feed)).toMatchObject({gpus: 576, it: 1028});
+    expect(singlePointsOfFailure(repaired, CAT, feed)).toHaveLength(8);
   });
 });
 
