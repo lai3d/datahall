@@ -520,6 +520,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
     }
   };
   const pick = (name: string) => { setNode(name); input.current?.focus(); };
+  const inspect = (name: string, cmd: string) => { pick(name); exec(cmd, name); };
   const toggle = (i: number) => setState(s => ({links: {...s.links, [i]: {down: !s.links[i]?.down, at: now()}}}));
   const press = (act: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); act(); } };
   const cut = Object.values(state.links).filter(l => l.down).length;
@@ -567,8 +568,7 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
             </ExerciseMenu>
             {mixed && progress ? <MixedResults session={mixed} progress={progress} retry={() => restart('mixed', 'retry')} /> :
               <p className="sub">{tr(challenge ? 'simChallengeReset' : 'simResetHint')}</p>}
-            {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle}
-              inspect={command => { pick('leaf01'); exec(command, 'leaf01'); }} />}
+            {network && <FirstChecks lab={lab} network={network} walk={walk} change={changeWalk} toggle={toggle} inspect={inspect} />}
             {firstSummary && <ShareDebrief kind="first" debrief={firstSummary} />}
             {uplinkSummary && <ShareDebrief kind="uplink" debrief={uplinkSummary} />}
             {summary && <ShareDebrief kind="set" debrief={summary} />}
@@ -579,10 +579,10 @@ export function LabSim({lab, starter, initialMode = 'ready', onParamChange, onCl
               sim={sim} net={net} target={exercise} caseId={caseId} starter={starter}
               choose={prediction => setMixed(current => current && recordPrediction(current, prediction))}
               hasDraft={name => !!inputs[name]?.draft.trim()}
-              inspect={(name, cmd) => { pick(name); exec(cmd, name); }}
+              inspect={inspect}
               fill={(name, cmd) => { pick(name); setDraft(name, cmd); }} />}
             {(mode === 'evpn' || mode === 'evpn-l3') && <EvpnExercise key={round} sim={sim} net={net} next={() => restart(mode, 'reset', variant + 1)}
-              inspect={(name, cmd) => { pick(name); exec(cmd, name); }} />}
+              inspect={inspect} />}
             {mode === 'roce' && <RoceExercise key={round} sim={sim} next={() => restart('roce', 'reset', variant + 1)} inspect={cmd => {
               // These are switch commands: from a host terminal, run them on the first leaf
               const name = device.role === 'host' ? lab.nodes.find(n => n.role === 'leaf')!.name : node;

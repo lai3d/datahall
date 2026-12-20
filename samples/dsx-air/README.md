@@ -25,6 +25,16 @@ Open [First network checks](https://datahall.qfc.network/?lang=en&lab=first-chec
 
 The recipient starts at the first step, even if you copied the link during the quiz. Your hall layout, cable changes, terminal drafts, configuration edits and quiz answers stay on your page. To continue your own work, close the window and reopen **Network practice lab** on the same page. Reloading a guide link starts over.
 
+### When a guide cannot start
+
+Both guides need two working paths from `leaf01` to `leaf02` to begin. If one is missing, use the checks beside the affected ports. The buttons run read-only commands on the named device and preserve your drafts and staged settings.
+
+- Reconnect a disconnected cable in the topology. If a port shows `admin-status down`, check its configuration. If the link is up but BGP is down, compare the neighbors at both ends.
+- If ping works but a next hop is missing, check **Route to leaf02**. A disconnected uplink on `leaf02` can leave both neighbors on `leaf01` established while removing one path.
+- If both next hops are present but ping fails, check the return route on `leaf02` to the ping source. If `leaf01` has no source address, check its loopback first.
+
+The list updates after each cable change or `nv config apply`. The guide starts automatically once both paths work.
+
 ### First network checks
 
 [Start the six checks](https://datahall.qfc.network/?lang=en&lab=first-checks) or select **First network checks · Start guide** on the configured starter fabric. You can also explore freely. The guide appears only on the starter.
@@ -39,7 +49,7 @@ The recipient starts at the first step, even if you copied the link during the q
 
 Choose **Start dual uplink outage drill** to use the recovered network as the first row of the drill. Each device keeps its command history, draft and staged settings. Copy the first checks summary before switching if you need it. **Copy guide link** now points to the start of the drill. Choose **Continue exploring** to leave the guide and work freely.
 
-Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. If a path is already missing, reconnect the affected links and check the applied BGP settings before starting. Restarting or selecting a different exercise from the menu clears the guide and your edits.
+Closing and reopening the lab resumes the guide until you reload the page. Exiting the guide leaves cables and settings as you arranged them. Restarting or selecting a different exercise from the menu clears the guide and your edits.
 
 ### Dual uplink outage drill
 
@@ -282,6 +292,14 @@ The first command after `cd` checks both committed files. The second compares a 
 
 即使在小测中复制链接，收件人也会从第一步开始。链接不含机房设计、接线变化、终端草稿、配置改动或小测答案。要继续自己的进度，请在同一页面关闭练习窗口，再点击「网络练习环境」。刷新直达链接会从头开始。
 
+**引导无法开始时**　两项引导开始前，`leaf01` 到 `leaf02` 都需要两条可用路径。点击提示旁的检查按钮，会在对应设备执行只读命令，保留草稿和暂存配置。
+
+- 连线断开时，点击拓扑中的连线接回。如果端口显示 `admin-status down`，请检查端口配置。如果链路正常但 BGP 会话未建立，请核对两端的邻居。
+- 如果 ping 能通但缺少下一跳，点击「到 leaf02 的路由」。即使 `leaf01` 上两个邻居都已建立会话，`leaf02` 一侧断开上联也可能让其中一条路径消失。
+- 如果两个下一跳都在但 ping 不通，请在 `leaf02` 查看返回 ping 源地址的路由。如果 `leaf01` 没有可用的源地址，先检查它的环回地址。
+
+每次改变接线或执行 `nv config apply` 后，提示会自动更新。两条路径都恢复后即可继续。
+
 **[首次网络检查](https://datahall.qfc.network/?lang=zh&lab=first-checks)**　点击链接开始六步引导，也可以在示例网络的「已配置网络」里点击「首次网络检查 · 开始引导」或自由探索。自定义机房不显示此入口。
 
 1. 在 `leaf01` 运行 `nv show vrf default router bgp neighbor` 和 `ping leaf02`。点击引导中的命令可保留终端草稿。此时两条上联都应显示 `established`。
@@ -294,7 +312,7 @@ The first command after `cd` checks both committed files. The second compares a 
 
 点击「开始双上联中断练习」，练习表格的第一行会记录刚恢复的网络状态。各设备的命令历史、草稿和暂存配置都会保留。需要首次检查复盘的话，请先复制。切换后，「复制引导链接」指向双上联练习的起点。也可以点击「继续自由探索」退出引导。
 
-关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。如果开始时路径不完整，先恢复断开的链路，再核对已应用的 BGP 配置。重新开始或从菜单切换练习会清空引导进度和改动。
+关闭窗口后可继续上次的引导，直到刷新页面。退出引导会保留当前接线状态与配置。重新开始或从菜单切换练习会清空引导进度和改动。
 
 **[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab=dual-uplink)**　点击链接开始练习，也可以在示例网络的「已配置网络」中点击「双上联中断练习」。先确认两条路径都正常。按提示操作，或在拓扑图上任选一条上联开始。表格逐步记录 BGP 状态、下一跳和 ping 结果。点击「BGP 邻居」「到 leaf02 的路由」或「ping leaf02」，可在 `leaf01` 的终端核对当前结果。
 

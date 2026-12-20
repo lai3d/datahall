@@ -338,6 +338,89 @@ for (const lang of ['en', 'zh']){
   });
 }
 
+for (const lang of ['en', 'zh']){
+  test(`blocked dual uplink drill isolates cable and far-side BGP faults in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab`);
+    const zh = lang === 'zh', input = page.locator('#simInput'), log = page.locator('#simOut');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const cable = page.locator('[data-link="leaf01:swp3"]'), drill = page.locator('#simUplinks');
+    await cable.press('Enter');
+    await page.locator('[data-sim-node="leaf02"]').click();
+    await send('nv unset vrf default router bgp neighbor swp4');
+    await send('nv config apply');
+    await input.fill('leaf draft');
+    await page.locator('#simUplinkStart').click();
+
+    const issues = drill.locator('#simGuideIssues li');
+    await expect(drill).toHaveAttribute('data-phase', 'blocked');
+    await expect(issues).toHaveCount(3);
+    const cut = issues.filter({hasText: 'leaf01 swp3 ↔ spine01 swp1'});
+    await expect(cut).toContainText(zh ? '已断开' : 'disconnected');
+    await cut.locator('button').press('Enter');
+    await expect(log).toContainText(/nv show interface swp3 link[\s\S]*oper-status +down/);
+    await expect(cable).toHaveAttribute('data-down', 'true');
+    await page.locator('#simUplinkLink').click();
+    await expect(issues).toHaveCount(2);
+    await expect(cut).toHaveCount(0);
+    await expect(issues).toContainText(['leaf02 swp4 ↔ spine02 swp2', zh ? '缺少下一跳 spine02' : 'do not include spine02']);
+    await page.locator('#simUplinkRoute').click();
+    await expect(log).toContainText('nv show vrf default router rib ipv4 route 10.255.1.2/32');
+    await page.locator('#simUplinkPing').click();
+    await expect(log).toContainText('3 received');
+    await expect(drill).toHaveAttribute('data-phase', 'blocked');
+
+    await issues.locator('button').filter({hasText: 'spine02'}).click();
+    await expect(log).toContainText(/neighbor swp2[\s\S]*Waiting for peer/);
+    await issues.locator('button').filter({hasText: 'leaf02'}).click();
+    await expect(log).toContainText(zh ? 'swp4 上没有配置 BGP 邻居' : 'no BGP neighbor is configured on swp4');
+    await expect(input).toHaveValue('leaf draft');
+    await send('nv set vrf default router bgp neighbor swp4 remote-as external');
+    await expect(issues).toHaveCount(2);
+    await send('nv config apply');
+    await expect(drill).toHaveAttribute('data-phase', 'baseline');
+    await expect(issues).toHaveCount(0);
+    await page.locator('#simUplinkLink').click();
+    await expect(drill).toHaveAttribute('data-phase', 'degraded');
+    await expect(issues).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test(`first checks inspect the return route without applying staged changes in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, `/?lang=${lang}&lab=first-checks`);
+    const zh = lang === 'zh', input = page.locator('#simInput'), log = page.locator('#simOut');
+    const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
+    const guide = page.locator('#simFirst'), issues = guide.locator('#simGuideIssues');
+    const redistribute = 'vrf default router bgp address-family ipv4-unicast redistribute connected';
+    await send('nv unset ' + redistribute);
+    await expect(issues).toHaveCount(0);
+    await send('nv config apply');
+    await expect(guide).toHaveAttribute('data-step', 'blocked');
+    await expect(issues).toContainText(zh ? '去程有两个下一跳' : 'Both next hops are present');
+    await send('nv set ' + redistribute);
+    await input.fill('origin draft');
+    await page.locator('[data-sim-node="leaf02"]').click();
+    await send('nv unset interface swp1');
+    await input.fill('destination draft');
+    await page.locator('#simUplinkBgp').click();
+    await expect(input).toHaveValue('origin draft');
+    await issues.locator('button').press('Enter');
+    await expect(page.locator('#sim')).toHaveAttribute('data-node', 'leaf02');
+    await expect(log).toContainText('nv show vrf default router rib ipv4 route 10.255.1.1/32');
+    await expect(log).toContainText(zh ? '没有路由 10.255.1.1/32' : 'no route 10.255.1.1/32');
+    await expect(input).toHaveValue('destination draft');
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(2);
+    await expect(guide).toHaveAttribute('data-step', 'blocked');
+    await page.locator('[data-sim-node="leaf01"]').click();
+    await send('nv config apply');
+    await expect(guide).toHaveAttribute('data-step', 'neighbors');
+    await expect(issues).toHaveCount(0);
+    await expect(page.locator('#simPending .sim-staged')).toHaveCount(1);
+    await page.locator('#simFirstProbe').click();
+    await expect(guide).toHaveAttribute('data-step', 'ping');
+    expect(errors).toEqual([]);
+  });
+}
+
 test('dual uplink drill follows topology changes and leaves manual cuts in place on exit', async ({page}) => {
   const errors = await openApp(page, '/?lang=en&lab');
   const start = page.locator('#simUplinkStart'), drill = page.locator('#simUplinks');

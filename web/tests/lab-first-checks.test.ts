@@ -61,6 +61,50 @@ it('rejects the wrong cable, early cuts and a second lost path even if the first
   expect(check('neighbors', NEIGHBORS, single)).toBe('neighbors');
 });
 
+it('distinguishes cuts, disabled interfaces and missing BGP neighbors without diagnosing unrelated cables', () => {
+  const primary = lab.links[read().link], backup = lab.links[read().backup];
+  expect(read().blockers).toEqual([]);
+  expect(read(cut('spine01', 'spine02')).blockers).toEqual([
+    {kind: 'cable', link: primary}, {kind: 'cable', link: backup},
+  ]);
+  const unrelated = lab.links.findIndex(l => l.a.node === 'leaf03' && l.kind === 'trunk');
+  expect(read({links: {[unrelated]: {down: true, at: 600}}}).blockers).toEqual([]);
+
+  const edit = (node: string, command: string) => {
+    const staged = run(sim, solve(sim, START), node, command, 700).next!;
+    expect(firstNetwork(staged, solve(staged, START), START)!.blockers).toEqual([]);
+    return run(staged, solve(staged, START), node, 'nv config apply', 701).next!;
+  };
+  const disabled = edit('spine02', 'nv unset interface swp1');
+  expect(firstNetwork(disabled, solve(disabled, single), single)!.blockers).toEqual([
+    {kind: 'cable', link: primary}, {kind: 'disabled', end: backup.b},
+  ]);
+  const missing = edit('leaf01', 'nv unset vrf default router bgp neighbor swp3');
+  expect(firstNetwork(missing, solve(missing, START), START)!.blockers).toEqual([{kind: 'bgp', link: primary}]);
+});
+
+it('locates a fault beyond the first hop and identifies the missing path even with working ping', () => {
+  const reversed = buildSim({...lab, links: [...lab.links].reverse()});
+  const index = reversed.lab.links.findIndex(l => l.a.node === 'leaf02' && l.b.node === 'spine02');
+  const state = {links: {[index]: {down: true, at: 650}}};
+  const n = firstNetwork(reversed, solve(reversed, state), state)!;
+  expect(n).toMatchObject({primaryUp: true, backupUp: true, replied: true, both: false});
+  expect(n.blockers).toEqual([
+    {kind: 'cable', link: reversed.lab.links[index]}, {kind: 'route', missing: ['spine02']},
+  ]);
+});
+
+it('separates missing forward routes from a missing ping source', () => {
+  for (const [node, setting, issue] of [
+    ['leaf02', REDISTRIBUTE, {kind: 'route', missing: ['spine01', 'spine02']}],
+    ['leaf01', 'interface lo ip address 10.255.1.1/32', {kind: 'source'}],
+  ] as const){
+    const staged = run(sim, solve(sim, START), node, 'nv unset ' + setting, 700).next!;
+    const broken = run(staged, solve(staged, START), node, 'nv config apply', 701).next!;
+    expect(firstNetwork(broken, solve(broken, START), START)!.blockers).toEqual([issue]);
+  }
+});
+
 it('uses applied forwarding and the return path, even with both BGP sessions established', () => {
   const staged = run(sim, solve(sim, START), 'leaf01', 'nv unset ' + REDISTRIBUTE, 700).next!;
   expect(firstNetwork(staged, solve(staged, START), START)?.both).toBe(true);
@@ -70,6 +114,7 @@ it('uses applied forwarding and the return path, even with both BGP sessions est
   expect(net.rib.leaf01.find(r => r.prefix === '10.255.1.2/32')?.hops).toHaveLength(2);
   expect(run(broken, net, 'leaf01', FIRST_PING, 702).observation).toBeUndefined();
   expect(firstNetwork(broken, net, START)?.both).toBe(false);
+  expect(firstNetwork(broken, net, START)?.blockers).toEqual([{kind: 'return', source: '10.255.1.1'}]);
   expect(firstNetwork(broken, solve(broken, single), single)?.single).toBe(false);
 });
 

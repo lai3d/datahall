@@ -1,8 +1,8 @@
 import {tr} from './i18n.ts';
 import type {Lab} from './lab-export.ts';
-import {FIRST_PING, NEIGHBORS, type FirstNetwork} from './lab-first-checks.ts';
+import {FIRST_PING, type FirstNetwork} from './lab-first-checks.ts';
 import {uplinkTable} from './lab-uplink-review.ts';
-import {routeCommand} from './lab-review.ts';
+import {GuideDiagnostics, GuideProbes} from './lab-guide-diagnostics.tsx';
 import {nextUplink, pathCounts, quizResult, startUplinkQuiz, uplinkPhase, type UplinkDrill, type UplinkQuiz} from './lab-uplinks.ts';
 
 const hints = {
@@ -54,7 +54,7 @@ function Quiz({network, quiz, update, next}: {
 }
 
 export function UplinkChecks({lab, network, drill, toggle, inspect, change}: {
-  lab: Lab; network: FirstNetwork; drill: UplinkDrill; toggle(link: number): void; inspect(command: string): void; change(drill?: UplinkDrill): void;
+  lab: Lab; network: FirstNetwork; drill: UplinkDrill; toggle(link: number): void; inspect(node: string, command: string): void; change(drill?: UplinkDrill): void;
 }){
   const phase = uplinkPhase(drill), action = nextUplink(drill, network);
   const start = () => change(startUplinkQuiz(drill, lab, network));
@@ -78,12 +78,8 @@ export function UplinkChecks({lab, network, drill, toggle, inspect, change}: {
         <td data-ok={drill.rows[i].replied}>{ping}</td>
       </tr>)}</tbody>
     </table>}
-    <div className="row">
-      <span className="sub">{tr('simUplinkInspect')}</span>
-      <button type="button" id="simUplinkBgp" className="link" onClick={() => inspect(NEIGHBORS)}>{tr('simUplinkBgp')}</button>
-      <button type="button" id="simUplinkRoute" className="link" onClick={() => inspect(routeCommand(network.dst + '/32'))}>{tr('simUplinkRoute')}</button>
-      <button type="button" id="simUplinkPing" className="link" onClick={() => inspect(FIRST_PING)}>{FIRST_PING}</button>
-    </div>
+    {phase === 'blocked' ? <GuideDiagnostics network={network} inspect={inspect} />
+      : <GuideProbes network={network} inspect={inspect} />}
     <div className="row">
       {action && <button type="button" id="simUplinkLink" onClick={() => toggle(action.link)}>
         {tr(action.reconnect ? 'simUplinkReconnect' : 'simUplinkDisconnect', action)}
