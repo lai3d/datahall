@@ -46,3 +46,31 @@ export function EcmpExercise({sim, net, state, inspect}: {
     </details>}
   </section>;
 }
+
+export function EcmpPreviewRows({current, projected}: {current: ReturnType<typeof checkEcmp>; projected: ReturnType<typeof checkEcmp>}){
+  const states = [current, projected];
+  return <>
+    <tr>
+      <th scope="row">{tr('simEcmpLearned')} · {current.prefix}</th>
+      {states.map(({reading}, i) => <td key={i}>{reading.learned}</td>)}
+    </tr>
+    <tr>
+      <th scope="row">{tr('simUplinkVia')}</th>
+      {states.map(({reading}, i) => <td key={i} data-pass={reading.peers.length === 2}>
+        {reading.peers.join(', ') || tr('simUplinkNoRoute')}
+      </td>)}
+    </tr>
+    <tr>
+      <th scope="row">Ping · leaf01 → leaf02</th>
+      {states.map(({reading}, i) => <td key={i} data-pass={reading.replied}>{tr(reading.replied ? 'simPingOk' : 'simPingFail')}</td>)}
+    </tr>
+    <tr>
+      <th scope="row">{tr('simEcmpAsPlan')}</th>
+      {states.map(({matching, total}, i) => <td key={i} data-pass={matching === total}>{matching}/{total}</td>)}
+    </tr>
+    <tr>
+      <th scope="row">{tr('simEcmpRequirements')}</th>
+      {states.map(({complete}, i) => <td key={i} data-pass={complete}>{tr(complete ? 'simEcmpMet' : 'simEcmpUnmet')}</td>)}
+    </tr>
+  </>;
+}

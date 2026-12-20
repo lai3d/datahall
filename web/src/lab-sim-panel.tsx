@@ -12,7 +12,8 @@ import {firstDebrief} from './lab-first-review.ts';
 import {uplinkDebrief} from './lab-uplink-review.ts';
 import {syncUplinks, type UplinkDrill} from './lab-uplinks.ts';
 import {FirstChecks} from './lab-first-panel.tsx';
-import {EcmpExercise} from './lab-ecmp-panel.tsx';
+import {previewEcmp} from './lab-ecmp.ts';
+import {EcmpExercise, EcmpPreviewRows} from './lab-ecmp-panel.tsx';
 import {ExerciseMenu} from './lab-exercise-menu.tsx';
 import {EvpnExercise} from './lab-evpn-panel.tsx';
 import {TENANT} from './lab-evpn.ts';
@@ -294,9 +295,14 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
   sim: Sim; net: Net; state: SimState; node: string; target?: LabLink; execute(cmd: string): void; discard(): void;
 }){
   const [open, setOpen] = useState(false);
-  const preview = useMemo(() => open ? previewSwitch(sim, net, state, node, target) : undefined, [open, sim, net, state, node, target]);
-  const label = tr(target ? 'simPreviewConnectivity' : 'simPreviewSessions');
-  const path = preview?.connectivity;
+  const preview = useMemo(() => {
+    if (!open) return;
+    return sim.mode === 'ecmp' ? previewEcmp(sim, net, state, node) : previewSwitch(sim, net, state, node, target);
+  }, [open, sim, net, state, node, target]);
+  const label = tr(sim.mode === 'ecmp' ? 'simEcmpPreview' : target ? 'simPreviewConnectivity' : 'simPreviewSessions');
+  const path = preview && 'connectivity' in preview ? preview.connectivity : undefined;
+  const ecmp = preview && 'ecmp' in preview ? preview.ecmp : undefined;
+  const checks = path ?? ecmp;
   return <>
     <div className="row">
       <button type="button" onClick={() => execute('nv config diff')}>nv config diff</button>
@@ -313,10 +319,10 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
             <div key={change.iface} data-session-change={change.up ? 'up' : 'down'}>
               <strong>{tr(change.up ? 'simWouldEstablish' : 'simWouldDrop')}</strong>
               <code>{node} {change.iface} ↔ {change.peer} {change.peerIface}</code>
-            </div>) : tr(target ? 'simSessionsStable' : 'simNoSessionChange')}
-          {path && target && <table id="simConnectivity">
+            </div>) : tr(checks ? 'simSessionsStable' : 'simNoSessionChange')}
+          {checks && <table id="simConnectivity">
             <caption>
-              {path.asMismatches.length > 0 && <div>{tr('simAsRequirement')}</div>}
+              {path && path.asMismatches.length > 0 && <div>{tr('simAsRequirement')}</div>}
               {tr('simPreviewGrading')}
             </caption>
             <thead><tr>
@@ -325,27 +331,30 @@ function PendingActions({sim, net, state, node, target, execute, discard}: {
               <th scope="col">{tr('simProjected')}</th>
             </tr></thead>
             <tbody>
-              <tr>
-                <th scope="row">{tr('simReturnRoute')} · {target.b.node} · {path.current.prefix}</th>
-                <td data-pass={path.current.returnRoute}>{tr(path.current.returnRoute ? 'simPresent' : 'simMissing')}</td>
-                <td data-pass={path.projected.returnRoute}>{tr(path.projected.returnRoute ? 'simPresent' : 'simMissing')}</td>
-              </tr>
-              {path.current.spineSessions && path.projected.spineSessions && <tr id="simPreviewSpine">
-                <th scope="row">{tr('simSpineSessions', {spine: target.b.node})}</th>
-                {[path.current.spineSessions, path.projected.spineSessions].map(({up, total}, i) =>
-                  <td key={i} data-pass={up === total}>{up}/{total}</td>)}
-              </tr>}
-              {sim.mode === 'forward-route' && <tr>
-                <th scope="row">{tr('simForwardRoute')} · {target.a.node} · {path.current.spinePrefix}</th>
-                <td data-pass={path.current.forwardRoute}>{tr(path.current.forwardRoute ? 'simPresent' : 'simMissing')}</td>
-                <td data-pass={path.projected.forwardRoute}>{tr(path.projected.forwardRoute ? 'simPresent' : 'simMissing')}</td>
-              </tr>}
-              <tr>
-                <th scope="row">Ping · {target.a.node} → {target.b.node}</th>
-                <td data-pass={path.current.replied}>{tr(path.current.replied ? 'simPingOk' : 'simPingFail')}</td>
-                <td data-pass={path.projected.replied}>{tr(path.projected.replied ? 'simPingOk' : 'simPingFail')}</td>
-              </tr>
-              {path.asMismatches.map(({node, current, projected}) =>
+              {ecmp && <EcmpPreviewRows {...ecmp} />}
+              {path && target && <>
+                <tr>
+                  <th scope="row">{tr('simReturnRoute')} · {target.b.node} · {path.current.prefix}</th>
+                  <td data-pass={path.current.returnRoute}>{tr(path.current.returnRoute ? 'simPresent' : 'simMissing')}</td>
+                  <td data-pass={path.projected.returnRoute}>{tr(path.projected.returnRoute ? 'simPresent' : 'simMissing')}</td>
+                </tr>
+                {path.current.spineSessions && path.projected.spineSessions && <tr id="simPreviewSpine">
+                  <th scope="row">{tr('simSpineSessions', {spine: target.b.node})}</th>
+                  {[path.current.spineSessions, path.projected.spineSessions].map(({up, total}, i) =>
+                    <td key={i} data-pass={up === total}>{up}/{total}</td>)}
+                </tr>}
+                {sim.mode === 'forward-route' && <tr>
+                  <th scope="row">{tr('simForwardRoute')} · {target.a.node} · {path.current.spinePrefix}</th>
+                  <td data-pass={path.current.forwardRoute}>{tr(path.current.forwardRoute ? 'simPresent' : 'simMissing')}</td>
+                  <td data-pass={path.projected.forwardRoute}>{tr(path.projected.forwardRoute ? 'simPresent' : 'simMissing')}</td>
+                </tr>}
+                <tr>
+                  <th scope="row">Ping · {target.a.node} → {target.b.node}</th>
+                  <td data-pass={path.current.replied}>{tr(path.current.replied ? 'simPingOk' : 'simPingFail')}</td>
+                  <td data-pass={path.projected.replied}>{tr(path.projected.replied ? 'simPingOk' : 'simPingFail')}</td>
+                </tr>
+              </>}
+              {checks.asMismatches.map(({node, current, projected}) =>
                 <tr key={node} data-local-as={node}>
                   <th scope="row">{tr('simLocalAsPlan', {name: node, n: current.planned})}</th>
                   <td data-pass={current.matches}>{current.value ?? tr('simAsUnset')}</td>

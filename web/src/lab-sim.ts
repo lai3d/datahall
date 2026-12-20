@@ -248,8 +248,8 @@ export function solve(sim: Pick<Sim, 'devices' | 'lab'>, state: SimState): Net{
 
 // Project just this switch using the same configuration and link rules as apply.
 // Compare converged states, ignoring transient session restarts.
-export function previewSwitch(sim: Sim, net: Net, state: SimState, name: string, target?: LabLink){
-  if (!Object.hasOwn(sim.pending, name)) return {sessions: [], connectivity: undefined};
+export function projectSwitch(sim: Sim, net: Net, state: SimState, name: string){
+  if (!Object.hasOwn(sim.pending, name)) return;
   const device = sim.devices[name];
   const candidate = configuredDevice(device, sim.pending[name], 0);
   const next = {...sim, devices: {...sim.devices, [name]: candidate}};
@@ -260,12 +260,23 @@ export function previewSwitch(sim: Sim, net: Net, state: SimState, name: string,
   const sessions = device.ports.filter(p => before.has(p.name) !== after.has(p.name)).map(p => ({
     iface: p.name, peer: p.peer.node, peerIface: p.peer.iface, up: after.has(p.name),
   }));
+  return {sessions, next, projected};
+}
+
+export function compareAsPlan(sim: Sim, next: Sim, nodes: string[]){
+  return nodes.map(node => ({
+    node, current: localAs(sim, node), projected: localAs(next, node),
+  })).filter(row => !row.current.matches || !row.projected.matches);
+}
+
+export function previewSwitch(sim: Sim, net: Net, state: SimState, name: string, target?: LabLink){
+  const projection = projectSwitch(sim, net, state, name);
+  if (!projection) return {sessions: [], connectivity: undefined};
+  const {sessions, next, projected} = projection;
   const connectivity = target && {
     current: checkConnectivity(sim, net, target),
     projected: checkConnectivity(next, projected, target),
-    asMismatches: [target.a, target.b].map(({node}) => ({
-      node, current: localAs(sim, node), projected: localAs(next, node),
-    })).filter(row => !row.current.matches || !row.projected.matches),
+    asMismatches: compareAsPlan(sim, next, [target.a.node, target.b.node]),
   };
   return {sessions, connectivity};
 }

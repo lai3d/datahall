@@ -1,6 +1,6 @@
 # Roadmap (December 2026 through Q1 2027)
 
-[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-20
+[中文版](roadmap.zh.md) · Keep both versions in sync · Updated 2026-12-21
 
 DataHall helps people understand how AI data halls work and explore early designs. The first priority is to make saving and sharing reliable. Then users can compare racks under the same budget, power and space constraints. The simulator provides educational estimates. Engineering designs need independent validation.
 
@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (preview an ECMP repair)
+## Now (copy an ECMP repair debrief)
 
-Before `nv config apply`, compare the current ECMP exercise with the projected outcome of applying only the selected switch’s pending edits. Show the BGP path count, installed next hops, ping and whether the AS numbers match the plan. Keep drafts and pending edits intact and grade only the applied state.
+After a verified repair, let learners copy the original and current BGP path counts, installed next hops, ping results, AS plan checks and a link to restart the fault. Exclude terminal input and hall layouts. Withdraw the debrief when the applied state no longer meets the exercise requirements.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Projections for December 21 and 28 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Before `nv config apply`, compare the current ECMP exercise with the projected o
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Preview an ECMP repair](https://datahall.qfc.network/?lang=en&lab=ecmp). Compare BGP path counts, installed next hops, ping and all four AS numbers before applying one switch’s staged edits. The preview preserves cable faults and drafts. Only applied changes count (2026-12-21).
 - ✅ [Restore both ECMP paths](https://datahall.qfc.network/?lang=en&lab=ecmp). Start with one incorrect spine AS and compare the original and current routes. Verify all four AS numbers, both installed next hops and ping. The shared link opens the original fault (2026-12-20).
 - ✅ [Two BGP paths and one next hop](../samples/dsx-air/#two-bgp-paths-and-one-next-hop). Both starter guides compare learned AS paths, interfaces and router IDs, explain best path selection and show why this model requires identical AS paths for ECMP. Read-only checks preserve drafts and staged edits (2026-12-20).
 - ✅ [Trace a rejected AS path](../samples/dsx-air/#trace-a-rejected-as-path). Both starter guides show candidate paths through each spine, compare the applied leaf AS numbers with the plan and explain loop rejection. The terminal’s `advertised-to` list follows the simulator’s loop check (2026-12-20).
