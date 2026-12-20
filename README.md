@@ -4,6 +4,8 @@ A simulator for laying out an AI data hall around the latest AI GPU racks: NVIDI
 
 **Live demo:** https://datahall.qfc.network ([中文界面](https://datahall.qfc.network/?lang=zh))
 
+[Watch the 15-second repair (GIF)](docs/images/datahall.gif) · [Download the MP4](docs/images/datahall.mp4) · [Try the same hall](https://datahall.qfc.network/?lang=en#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3)
+
 The live demo uses [Vercel Web Analytics](https://vercel.com/docs/analytics) for aggregate page views. It counts successful in-app link copies, new nonempty share previews and page reloads separately. Analytics sets no cookies and strips the query and layout hash from reported URLs.
 
 ![A Vera Rubin NVL72 row powered on, with coolant and power links drawn to the CDUs and RPPs](docs/images/web.png)
@@ -112,7 +114,7 @@ The same heat crosses both loops. The removable load is the smallest of the two 
 | `samples/datahall.usda` | Reference export, also the golden file for export tests |
 | `tools/` | USD validation, schema generation, SimReady audit, USD → Unity converter, Unity build scripts |
 | `unity/` | Unity 6 (URP) macOS app |
-| `docs/` | Example hall gallery, SimReady audit report, Unity approach comparison |
+| `docs/` | Example hall gallery, [launch kit](docs/launch-copy.md), SimReady audit report, Unity approach comparison |
 
 Binary assets (glb, png, native plugins) are stored with Git LFS. Install it before cloning:
 

@@ -1,199 +1,77 @@
-# Launch copy
+# DataHall launch kit
 
-> Historical draft. The [December NVIDIA review](nvidia-rack-review-2026-12-18.md) supersedes the Vera Rubin power and cooling figures below. The [network review](network-review-2026-12-18.md) also revises the switch rack power and budget. Recalculate the example totals before publishing.
+Prepared 2026-12-21 with catalog `2026-12-19`. These are drafts. Start with **Show HN** for feedback on the open model and **知乎** for a worked example in Chinese. Use the short clip on **X** and the guided exercise on **微信** as follow-ups. Keep feedback from each channel separate when reviewing the launch.
 
-Draft material for launching the web app (https://datahall.qfc.network, repo https://github.com/lai3d/datahall).
-Written 2026-09-20 against catalog version `2026-09-18` and model version `1.0`. Every number traces to the facts sheet at the
-bottom; if the catalog or the model changes, re-run the checks there before posting.
+- [15-second GIF](images/datahall.gif) · [MP4](images/datahall.mp4) · [Replay the exact starting layout](https://datahall.qfc.network/?lang=en#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3) · [中文起始布局](https://datahall.qfc.network/?lang=zh#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3)
+- **Alt text** — Eight GB200 racks fail four checks. Applying the suggested repair adds power panels, coolant distribution units, coolers and network switches. The racks light up and moving dots trace the connections.
+- **图片说明**　八台 GB200 机柜有四项检查未通过。应用建议后，机房补齐配电、液冷、风冷和网络设备。通电后，机柜亮起，连线上出现流动的光点。
 
-The copy in each section is in the language of that channel. Edit freely — this is a starting point, not a script.
+## Show HN
 
-## 1. Hacker News
+**Show HN: DataHall – Find out why eight GPU racks won’t power on**
 
-**Title** (69 characters)
+Submit [the interactive hall](https://datahall.qfc.network/?lang=en#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3). Suggested first comment follows.
 
-```
-Show HN: Place GPU racks in a data hall and see why it can't power on
-```
+> Eight GB200 racks draw 1 MW in this model. The utility feed is 2 MW. Why won’t the hall turn on?
+>
+> I built DataHall to make the missing equipment visible. Click “How to fix it”, then “Apply” and “Power on”. The repair adds eight support units without changing the feed or GPU count. The interesting part comes next. In Drill, take a coolant distribution unit out of service and see where the load moves.
+>
+> The simulator checks aggregate capacity and the load assigned to each power panel and coolant unit. You can inspect the numbers, edit the layout and share it in a URL. There’s also an in-browser BGP lab where ping still works after a path disappears.
+>
+> The power, cooling and price assumptions are educational estimates. I’d especially welcome examples where the nearest-unit assignment gives an unrealistic result. The model and catalog are open under MIT.
+>
+> https://github.com/lai3d/datahall
 
-**First comment** (200 words)
+## 知乎
 
-```
-I kept reading about AI data centers measured in megawatts instead of racks, and wanted to see
-where the megawatts go. So: put GPU racks on a 16x10 floor grid, and the hall refuses to power on
-until five checks pass — power distribution, liquid cooling, air cooling, back-end network ports
-and the utility feed. A sixth check is per device: each rack draws from its nearest CDU and RPP, so
-a hall whose totals add up can still fail on one overloaded unit.
+**有 2 MW 市电，为什么 8 台合计 1 MW 的 GPU 机柜还不能通电？**
 
-What it deliberately simplifies: PUE is a teaching formula (liquid heat x 0.08 + air heat x 0.30 +
-IT x 0.05, plus equipment overhead), the network is a port count, not a topology, and GPUs are
-counted, never benchmarked — 2 MW buys 864 GPUs as 12 GB200 racks or 576 as 8 Vera Rubin racks,
-which says nothing about throughput.
+把[这排机柜](https://datahall.qfc.network/?lang=zh#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3)放进 DataHall。按当前教学模型，8 台 GB200 机柜合计 576 块 GPU，IT 负载 1,000 kW。机房有 2 MW 市电，点击「怎么修」却会看到四项缺口。
 
-Every figure sits in one catalog file with sources tagged official, reported or estimate, the range
-they give and when it was last checked. NVIDIA publishes no Vera Rubin rack power, so 190 kW is a
-reported Max-Q figure; support gear prices are my own estimates. Corrections to the numbers are
-more useful to me than feature requests.
-```
+- **配电**。市电进了楼，还得有配电柜把电送到设备。
+- **液冷和风冷**。这排机柜有约 850 kW 热量要靠液冷带走，还有约 150 kW 要靠风冷。这里的数值是散热需求。
+- **网络**。后端交换设备需要提供足够的端口。
 
-## 2. X / Twitter
+点击「应用」，模型会补上两台配电柜、两台冷却液分配单元（CDU）、两台行间空调和两台交换机柜。IT 负载升到 1,028 kW，GPU 数量和市电容量都没变。现在点「通电」，就能看到机柜亮起来。
 
-Thread of five posts. Post 1 stands alone. One hashtag at the end, or none.
+还有个容易忽略的问题。通电后试着让一台 CDU 故障，观察其余设备接手的负载。再打开[有冗余的方案](https://datahall.qfc.network/?lang=zh#layout=1,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3,cdu:2.5-6.5-10.5,rpp:3.5-7.5-11.5,ib:4.5-8.5-12.5,crah:5.5-9.5-13.5)，做同样的实验。两种布局平时都能运行，失去一台设备后的结果却不同。
 
-**1** (260 characters) — attach the GIF: a row of 8 GB200 racks appears, four red reasons show up in the panel,
-then an RPP, a CDU, an in-row cooler and an IB rack go in and the hall powers on with flow dots along the links.
+这些数值来自公开资料和教学假设。实际机房还需要独立的工程校核。[源码和模型](https://github.com/lai3d/datahall)可以直接查看。
 
-```
-An AI data hall is quoted in megawatts, not racks. I built a browser simulator to show why: drop
-GB200 or Vera Rubin racks on a floor grid and the hall stays dark until power, cooling, network and
-the utility feed all add up.
+## X
 
-https://datahall.qfc.network
-```
+Attach the [15-second MP4](images/datahall.mp4).
 
-**2** (211 characters)
+> Eight GB200 racks draw 1 MW in this model. The hall has a 2 MW feed. Why won’t it power on?
+>
+> Fix four missing pieces, follow the supply links, then take a cooling unit offline. Try the open-source simulator in your browser.
+>
+> https://datahall.qfc.network/
 
-```
-Eight GB200 racks on their own: 1.00 MW to distribute, 850 kW of liquid heat, 150 kW of air heat,
-576 GPUs and zero network ports. Four reasons the hall can't power on, and each one names the unit
-that fixes it.
-```
+## 微信
 
-**3** (242 characters) — attach a screenshot of the rack comparison section.
+**机柜亮了，再拔掉一条上联试试**
 
-```
-Same 2 MW feed, two halls: 12 GB200 racks give 864 GPUs over 22 floor cells; 8 Vera Rubin NVL72
-racks give 576 GPUs over 15. Newer racks mean fewer GPUs per megawatt and less floor per megawatt.
-The sim counts GPUs, it doesn't benchmark them.
-```
+在 DataHall 里，给八台 GPU 机柜补齐配电、液冷、风冷和网络设备，就能看到机柜亮起来。接下来换到一个小网络，试试只靠 ping 能不能判断网络正常。
 
-**4** (254 characters) — attach a short clip of the failure drill: mark a CDU failed, its load moves, the N+1 list fills up.
+打开[双上联中断练习](https://datahall.qfc.network/?lang=zh&lab=dual-uplink)。先看路由表里的两个下一跳，断开一条上联，再看 ping。还能通，可用的下一跳却只剩一个。断开第二条上联后，再依次接回两条线。哪一步恢复了连通性？哪一步恢复了冗余？
 
-```
-Totals aren't the whole story. Every rack is fed by its nearest CDU and RPP, so a hall that passes
-on paper can fail per device. Mark a unit failed and watch its load move to the neighbour; the N+1
-check lists every device whose loss would stop the hall.
-```
+练习结束后，点击「复制双上联复盘」，把五个阶段放在一起核对。整个练习在浏览器里运行，无需账号。模拟结果只用于教学。
 
-**5** (276 characters) — attach a screenshot of the methodology dialog showing the sources list.
+## What to measure after launch
 
-```
-Caveat worth stating plainly: the power and price figures are public estimates, not vendor specs.
-Each one carries its sources, the range they give and when it was last checked. NVIDIA publishes no
-Vera Rubin rack power at all.
+Use aggregate traffic for the production domain over comparable periods. Record the date range and traffic by country, flag any single launch spike, and compare recurring visits from Japan and South Korea with direct requests for a translation. Country alone cannot establish a preferred language. Keep English and Chinese until the evidence supports another language.
 
-MIT, exports OpenUSD: github.com/lai3d/datahall
+Review tutorial and scenario completions alongside visits. Keep link copies, fresh previews and reloads separate. One person can open a link multiple times. See the [measurement definitions](roadmap.md#goal-and-measures) before interpreting counts. Keep raw reports out of the repository.
+
+## Reproduce the claims and media
+
+From `web/` with Node 24 and the locked dependencies installed, run the checks below. The [example test](../web/tests/examples.test.ts) runs the actual repair planner on the [broken example](examples.md#a-hall-that-cannot-power-on). The [catalog](../spec/catalog.json) supplies the input assumptions. The [capacity model](../web/src/sim.ts) keeps IT load separate from total facility demand. The post-repair IT load includes the two switch racks. The GPU count measures inventory. Performance depends on the workload.
+
+```sh
+npm test -- tests/examples.test.ts
+npm run examples
+git diff --exit-code -- ../docs/examples.md
 ```
 
-## 3. Zhihu (知乎)
-
-**标题**
-
-```
-一个机房为什么“上不了电”：我写了个浏览器里的 AI 机房布局模拟器
-```
-
-**正文**（约 580 字）
-
-```
-AI 数据中心现在都用兆瓦而不是机柜数来描述规模。我想把这件事做成可以动手摆的东西，于是写了这个浏览器里的模拟器。
-
-你在一个 16×10 的地面网格上摆机柜。摆完 GPU 机柜之后，机房是通不了电的——要同时满足五项检查：配电容量、液冷容量、
-风冷容量、后端网络端口数，以及市电进线。任何一项不够，面板就会写明缺多少、该补哪种设备。比如 8 台 GB200 NVL72
-单独摆在地上，就是 1.00 MW 需要配电、850 kW 液冷热量、150 kW 风冷热量、576 张 GPU 和 0 个网络端口，四条理由一起列出来。
-
-还有第六项检查是按设备算的：每台机柜接最近的 CDU 和配电柜，所以总量够了、但某一台 CDU 被压满，机房同样上不了电。
-总账和单机账是两件事。
-
-密度这件事也可以直接比。同样一路 2 MW 的市电：12 台 GB200 能跑 864 张 GPU，占 22 个地面格；换成 8 台
-Vera Rubin NVL72，只有 576 张 GPU，但只占 15 个格。越新的机柜，同样电力下 GPU 数量更少、占地更小。
-需要说明：模拟器只数 GPU 数量，不建模单卡算力，这个对比不代表算力高低。
-
-里面的功率和价格都是公开资料的估算，不是厂商规格：每个数字都带来源（官方文档、媒体报道或我自己的估算）、来源给出的区间
-和最后核对日期。英伟达并没有公布 Vera Rubin 的整柜功率，190 kW 用的是分析师的 Max-Q 口径。
-
-地址：https://datahall.qfc.network （代码 MIT：https://github.com/lai3d/datahall）
-欢迎挑数字上的错，比提功能有用。
-```
-
-## 4. Facts sheet
-
-Everything the copy above claims, with where it comes from. Re-verify after a catalog or model change.
-
-**The model**
-
-| Fact | Value | Source |
-| --- | --- | --- |
-| Checks that block power-on | power distribution (RPP), liquid cooling (CDU), air cooling (in-row coolers), back-end network ports, utility feed | `web/src/sim.ts` `compute()` |
-| Per-device check | each device is assigned to its nearest CDU / RPP (cross-row distance doubled); an overloaded unit blocks power-on even when totals pass | `web/src/supply.ts`, `web/src/grid.ts` `supplyLinks` |
-| PUE formula | `(IT + equipment overhead + liquid heat × 0.08 + air heat × 0.30 + IT × 0.05) / IT` | `sim.ts` `PUE_FACTORS = {liquid: .08, air: .30, losses: .05}` |
-| Grid | 16 columns × 10 rows = 160 cells, each 0.6 m × 1.2 m (0.72 m²) | `web/src/grid.ts` `GRID` |
-| Utility feeds offered | 2, 5, 10 MW | `sim.ts` `UTILITY_OPTIONS` |
-| Model version / catalog version | 1.0 / 2026-09-18 | `sim.ts` `MODEL_VERSION`, `spec/catalog.json` `version` |
-
-**Catalog figures used in the copy** (`spec/catalog.json`)
-
-| Device | Value | Provenance |
-| --- | --- | --- |
-| GB200 NVL72 | 72 GPUs, 125 kW, 85% liquid, ~$3.0M | kW from NVIDIA OCP contribution blog and Vertiv, range 120–132 kW; price reported (Wolfe Research via Investing.com, 2026-01-30) |
-| Vera Rubin NVL72 | 72 GPUs, 190 kW, 100% liquid, ~$6.0M | NVIDIA publishes no rack power; 190 kW is Ming-Chi Kuo's Max-Q figure (reported, 2026-01-06), range 190–230 kW; price $5–7M (Tom's Hardware, 2026-03-24) |
-| CDU | 800 kW liquid cooling, 12 kW overhead | Vertiv CoolChip range 600–2300 kW; the 800 kW point and the overhead are this project's estimate |
-| In-row cooler | 120 kW air cooling, 9 kW overhead | stands in for about two real units (Vertiv CRV, Schneider ACRC600); this project's estimate |
-| RPP | 800 kW distribution | Hyper RPP product page; 800 kW ≈ 1200 A at 415 V is this project's estimate |
-| IB switch rack | 288 ports, 24 kW | NVIDIA Q34xx specs; the 288-port / 24 kW rack is this project's estimate for about two Q3400 switches |
-
-**Eight bare GB200 racks** (the tutorial and the `powerOn` scenario starting hall, 2 MW feed)
-
-- 1.00 MW needing distribution, 0 kW available
-- 850 kW liquid heat, 0 kW available
-- 150 kW air heat, 0 kW available
-- 576 GPUs, 0 ports
-
-Verified by running `SCENARIOS.powerOn.start()` through `compute()`; the four issue strings come from `sim.ts`.
-
-**Density comparison at 2 MW** (`compare.ts` `largestHall`, hall-wide totals only)
-
-| Rack | Racks | GPUs | IT load | Facility load | PUE | Floor cells (racks + support) | Hardware estimate |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| GB200 NVL72 | 12 | 864 | 1572 kW | 1893 kW | 1.20 | 22 (12 + 10) = 15.8 m² | $40.1M |
-| GB300 NVL72 | 11 | 792 | 1612 kW | 1913 kW | 1.19 | 21 | $51.6M |
-| Vera Rubin NVL72 | 8 | 576 | 1568 kW | 1815 kW | 1.16 | 15 (8 + 7) = 10.8 m² | $51.1M |
-| AMD Helios | 7 | 504 | 1693 kW | 1969 kW | 1.16 | 16 | $40.4M |
-| Kyber NVL144 | 2 | 288 | 1224 kW | 1421 kW | 1.16 | 8 | $19.8M |
-| CloudMatrix 384 rack | 32 | 1024 | 1600 kW | 1997 kW | 1.25 | 45 | $26.6M |
-
-Floor area counts device cells only (0.72 m² each), not aisles, walls or plant rooms. "Start from a goal" with the same
-inputs produces the same rack counts (12 GB200 / 8 Vera Rubin at 2 MW), so the two features agree.
-
-**Energy** (`energy.ts`, defaults)
-
-- Default electricity price 8.62 ¢/kWh — 2025 US industrial average, US EIA Electric Power Monthly table 5.3; excludes taxes, demand charges and fixed fees.
-- Default average load 80% of rated IT power — an assumption, not a measurement.
-- 8760 hours per year.
-- The 2 MW GB200 hall above: 13,353 MWh a year, annual PUE 1.21, about $1.15M of electricity at the defaults.
-- The 2 MW Vera Rubin hall: 12,780 MWh, annual PUE 1.16, about $1.10M.
-- Annual PUE is higher than the instantaneous PUE because equipment overhead runs all year while IT, cooling and losses follow the average load.
-
-**Context figure available but not used in the copy**
-
-- Uptime Institute Global Data Center Survey 2025: weighted average annual PUE 1.54, and 1.44 for facilities of 20 MW and above. It appears in the methodology dialog. Do not put it next to this model's ~1.2 in a post: that number is a measured annual average across real sites, this one is a design-point estimate at full load, and comparing them implies an accuracy the model does not have.
-
-**Features that exist and can be shown** (all in `docs/roadmap.md` under Shipped)
-
-Guided tutorial, four scenarios, repair suggestions with a one-click apply, layout from a goal (rack type, GPU count, feed, optional N+1),
-growth phases with a per-phase check, failure drills and an N+1 list, annual energy, rack comparison, methodology dialog with every source,
-share links in the URL hash, PNG snapshot, OpenUSD `.usda` export and import, `layout.json` export, English and Simplified Chinese UI.
-
-## 5. What not to claim
-
-- **Not vendor specifications.** The figures are public estimates assembled for teaching: vendor documents where they exist, press and analyst reports otherwise, and this project's own reasoning for the rest. Never present a catalog number as a spec. Vera Rubin rack power in particular is unpublished by NVIDIA.
-- **Prices are estimates.** Rack prices come from press and analyst reports with wide ranges; every support unit price (CDU, RPP, in-row cooler, IB rack) is this project's own estimate. No price is official.
-- **The network model is a port count.** One IB rack is 288 ports; there is no leaf/spine topology, no oversubscription, no cable lengths. "Enough ports" is not "the network works".
-- **Per-GPU performance is not modeled.** Fewer GPUs per megawatt on a newer rack is not a statement about throughput, tokens or training time. Do not turn the density comparison into a performance comparison.
-- **PUE is a teaching formula, not a facility model.** Three coefficients and an equipment overhead term; no climate, no free cooling, no water, no part-load curves for chillers, no seasonal variation. The numbers it produces are not comparable to a measured annual PUE.
-- **The rack comparison and the headroom estimate are totals only.** They ignore free floor cells and which CDU or RPP each rack connects to, so a hall they call possible can still fail the per-device check once it is laid out. The app says this in the section itself; say it in the copy too.
-- **N+1 uses the same nearest assignment as everything else.** The check fails one facility at a time and reassigns its load to the nearest surviving unit. The separate A/B exercise tests full-path transfers below a shared utility. Neither check establishes site-wide redundancy or concurrent maintainability.
-- **One floor, one shape.** A fixed 16×10 grid of 0.6 m × 1.2 m cells, one device per cell, no multi-cell footprints (AMD Helios is an Open Rack Wide in reality), no aisles, no walls, no containment, no room height.
-- **No claims of being first, unique, or the only tool of its kind**, and no benchmark or accuracy claims of any sort.
-- **The Unity app is paused.** It exists in the repo as a macOS build, it is not part of what is being launched.
-- **Not affiliated with NVIDIA, AMD or Huawei.** Trademarks are used only to describe the equipment being simulated, as the README states.
+For a fresh recording, install Chromium with `npx playwright install chromium`, put FFmpeg with libx264 on PATH and run `npm run demo`. The [recording workflow](../.github/workflows/demo.yml) also runs on demand. It produces `web/build/datahall.mp4` and `web/build/datahall.gif` from the same local browser session with analytics disabled. Check the four captions, the repair button and the powered-on flows before replacing the two files in `docs/images/` with Git LFS. Keep the [example gallery](examples.md) and copy in sync when model inputs change.
