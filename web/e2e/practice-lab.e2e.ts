@@ -345,7 +345,7 @@ for (const lang of ['en', 'zh']){
     const send = async (line: string) => { await input.fill(line); await input.press('Enter'); };
     const cable = page.locator('[data-link="leaf01:swp3"]'), drill = page.locator('#simUplinks');
     await cable.press('Enter');
-    await page.locator('[data-device="leaf02"]').click();
+    await page.locator('[data-sim-node="leaf02"]').click();
     await send('nv unset vrf default router bgp neighbor swp4');
     await send('nv config apply');
     await input.fill('leaf draft');
@@ -398,7 +398,7 @@ for (const lang of ['en', 'zh']){
     await expect(issues).toContainText(zh ? '去程有两个下一跳' : 'Both next hops are present');
     await send('nv set ' + redistribute);
     await input.fill('origin draft');
-    await page.locator('[data-device="leaf02"]').click();
+    await page.locator('[data-sim-node="leaf02"]').click();
     await send('nv unset interface swp1');
     await input.fill('destination draft');
     await page.locator('#simUplinkBgp').click();
@@ -410,7 +410,7 @@ for (const lang of ['en', 'zh']){
     await expect(input).toHaveValue('destination draft');
     await expect(page.locator('#simPending .sim-staged')).toHaveCount(2);
     await expect(guide).toHaveAttribute('data-step', 'blocked');
-    await page.locator('[data-device="leaf01"]').click();
+    await page.locator('[data-sim-node="leaf01"]').click();
     await send('nv config apply');
     await expect(guide).toHaveAttribute('data-step', 'neighbors');
     await expect(issues).toHaveCount(0);
