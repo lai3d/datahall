@@ -79,3 +79,50 @@ test('Rubin planes share physical slots and react to Design options and phases',
   await expect(page.locator('#ibN1')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const lang of ['en', 'zh']){
+  test(`a surviving bundle can be congested and relieved without editing the hall in ${lang}`, async ({page}) => {
+    const sx = lang === 'zh';
+    const layout = sx ? '4,2,gb300:3.3,sx:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5,@f:1_rail_sx' : '1,2,' + gb;
+    const errors = await openApp(page, '/?lang=' + lang + '#layout=' + layout);
+    await openMode(page, 'drill');
+    const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
+    const before = await saved();
+    const status = page.locator('#trafficStatus'), demand = page.locator('#trafficDemand');
+    const metric = (key: string) => page.locator(`#trafficResults [data-metric="${key}"] td`);
+    await expect(page.locator('#ibTitle')).toContainText(sx ? 'Spectrum-X' : 'InfiniBand');
+    await expect(demand).toHaveCount(0);
+    await page.locator('#fabricTraffic summary').press('Enter');
+    await expect(demand).toHaveValue('100');
+    await expect(metric('trunk')).toHaveText('100%');
+    await expect(status).toHaveAttribute('data-state', 'ok');
+    await page.locator('#ibFault').selectOption('2');
+    await page.locator('#ibToggle').click();
+    await expect(page.locator('#ibStatus')).toHaveAttribute('data-connected', 'true');
+    await expect(status).toHaveAttribute('data-state', 'overloaded');
+    await expect(metric('load')).toHaveText(sx ? ['7200 / 7200', '7200 / 6800'] : ['14400 / 14400', '14400 / 13600']);
+    await expect(metric('trunk')).toHaveText(['100%', '105.88%']);
+    await expect(metric('limit')).toHaveText(['100%', '94%']);
+    await page.locator('#trafficReduce').click();
+    await expect(demand).toHaveValue('94');
+    await expect(status).toHaveAttribute('data-state', 'ok');
+    await demand.press('ArrowRight');
+    await expect(status).toHaveAttribute('data-state', 'overloaded');
+    await page.locator('#trafficPattern').selectOption('all');
+    await expect(status).toHaveAttribute('data-state', 'ok');
+    await openMode(page, 'design');
+    await openMode(page, 'drill');
+    await expect(demand).toHaveValue('95');
+    await expect(page.locator('#trafficPattern')).toHaveValue('all');
+    await page.locator('#ibSwitch').selectOption('4');
+    await page.locator('#ibToggle').click();
+    await expect(status).toHaveAttribute('data-state', 'disconnected');
+    await expect(metric('limit')).toHaveText(['100%', '—']);
+    await expect(page.locator('#trafficReduce')).toHaveCount(0);
+    await page.locator('#ibToggle').click();
+    await expect(status).toHaveAttribute('data-state', 'ok');
+    expect(await page.locator('#ibDrill').evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await saved()).toEqual(before);
+    expect(errors).toEqual([]);
+  });
+}
