@@ -406,6 +406,15 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #drillMargins td:last-child{font-weight:700;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 #drillHistory ol{padding-left:20px;margin:0}
 
+#ethernetComparison{border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#ethernetComparison p{margin:6px 0}
+#ethernetComparison summary{padding:9px 0;cursor:pointer;color:var(--coolant);font-size:14px;font-weight:600}
+#ethernetComparison .sources summary{font-size:13px}
+#ethernetCounts{width:100%;border-collapse:collapse;table-layout:fixed}
+#ethernetCounts caption{text-align:left;margin:6px 0;font-weight:600}
+#ethernetCounts td,#ethernetCounts th{text-align:right;padding:5px 2px;border-bottom:1px solid var(--line)}
+#ethernetCounts th:first-child{width:34%;text-align:left;font-weight:500;color:var(--muted)}
+#ethernetCounts :is([data-metric=switches],[data-metric=rackUnits]) td{font-weight:700;color:var(--net)}
 #ibDrill{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #ibDrill .sub{margin:6px 0}
 #ibDrill label{display:block;color:var(--muted);font-size:13px;margin:8px 0}
