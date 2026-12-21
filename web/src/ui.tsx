@@ -9,6 +9,7 @@ import {CABLES, CATALOG, CAT, CATALOG_VERSION} from './catalog.ts';
 import {cableLabel, fabricText, hallFabric, IN_RACK_M, netLabel, networkOf, NETWORKS, OVERSUBSCRIPTION, RUN} from './fabric.ts';
 import type {FabricOptions, HallFabric} from './fabric.ts';
 import {fabricGrowth, fabricPhaseText} from './fabric-growth.ts';
+import {EthernetComparisonPanel} from './ethernet-comparison-panel.tsx';
 import {DesignLinks, type LinkControls} from './fabric-links-panel.tsx';
 import {FabricDrillPanel} from './fabric-drill-panel.tsx';
 import {starterLab} from './lab-export.ts';
@@ -201,6 +202,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
           {state.ui.mode === 'design' && fabric.planes.length > 0 && <DesignLinks key={drillKey} planes={fabric.planes} controls={controls} />}
           {fabric.planes.length > 0 && <LabPanel key={wiring} fabric={fabric} onSave={actions.saveLab} />}
         </Fabric>
+        <EthernetComparisonPanel model={model} />
         <PinnedPanel actions={actions} />
       </ModePanel>
       <ModePanel mode="drill">
