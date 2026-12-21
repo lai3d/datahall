@@ -383,6 +383,19 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #workAllocation label{grid-column:1/-1}
 #workAllocation ul{list-style:none;padding:0;margin:0;max-height:8em;overflow:auto}
 #workloadPanel button{margin-top:6px;width:100%;border-color:var(--coolant);font-weight:600}
+#workTrace{grid-column:1/-1;border:1px solid var(--line);border-radius:6px;padding:0 8px}
+#workTrace summary{font-size:13px;padding:7px 0}
+#workTrace[open]{padding-bottom:9px}
+#workTrace .row{align-items:center}
+#workTrace button{margin:0;width:auto;padding:5px 7px}
+#workTrace a{color:var(--coolant);text-underline-offset:2px}
+#tracePlot{margin:8px 0}
+#tracePlot svg,#tracePlot input{display:block;width:100%;margin:0}
+#tracePlot input{accent-color:var(--coolant);cursor:pointer;min-height:24px}
+#tracePlot div{display:flex;justify-content:space-between;color:var(--muted)}
+#tracePlot strong{color:var(--ink)}
+#workTrace :is(#traceUseStart,#traceUsePeak){height:100%;border-top:3px solid var(--coolant)}
+#workTrace #traceUsePeak{border-top-color:var(--copper)}
 #workProposal{border-left:3px solid var(--coolant);padding-left:9px}
 #equipmentTrial{border-top:1px solid var(--line);font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums}
 #equipmentTrial summary{padding:9px 0;cursor:pointer;color:var(--coolant);font-size:14px;font-weight:600}

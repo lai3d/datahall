@@ -5,18 +5,18 @@ import {equipmentName, floorCells} from './grid.ts';
 import {catName, reasonText, tr} from './i18n.ts';
 import {compute, fmt} from './sim.ts';
 import {snapshot, state} from './state.ts';
-import {jobAllocation, MAX_JOB_INPUT, planWorkload, validCount, workloadHall} from './workload.ts';
+import {WorkloadTracePanel} from './workload-trace-panel.tsx';
+import {acceleratorUnit, jobAllocation, MAX_JOB_INPUT, planWorkload, validCount, workloadHall} from './workload.ts';
 import type {Fit, Placement, WorkloadPlan} from './workload.ts';
 import type {HallModel} from './model.ts';
 import type {Layout} from './types.ts';
 
 type OpenLayout = (layout: Layout) => void;
 const LIMIT = {utility: 'workFeedLimit', floor: 'workFloorLimit', layout: 'workLayoutLimit', n1: 'workN1Limit'} as const;
-const unit = (type: string) => type === 'cm384' ? 'NPU' : 'GPU';
 
 function Comparison({plan}: {plan: WorkloadPlan}){
   const {local, pooled, perRack, racks, demand} = plan;
-  const name = unit(plan.type);
+  const name = acceleratorUnit(plan.type);
   function row(key: keyof Fit, label: string){
     return <tr data-metric={key}>
       <th scope="row">{label}</th>
@@ -57,7 +57,7 @@ function Allocation({plan, mode}: {plan: WorkloadPlan; mode: Placement}){
         {!valid ? <p role="alert">{tr('workRange', {max: plan.jobs})}</p>
           : !parts.length ? <p>{tr('workUnplaced', {n})}</p>
           : <ul>{parts.map(({rack, first, last}) => <li key={equipmentName(rack)}>
-              <code>{equipmentName(rack)}</code> · {unit(plan.type)} {first === last ? first : first + '–' + last} ({last - first + 1})
+              <code>{equipmentName(rack)}</code> · {acceleratorUnit(plan.type)} {first === last ? first : first + '–' + last} ({last - first + 1})
             </li>)}</ul>}
       </div>
     </div>
@@ -111,11 +111,15 @@ export function WorkloadPanel({model, onOpen}: {model: HallModel; onOpen: OpenLa
               {CATALOG.filter(t => t.gpus).map(t => <option key={t.id} value={t.id}>{catName(t)}</option>)}
             </select>
           </label>
+          <WorkloadTracePanel type={type} items={model.active} onUse={(n, size) => {
+            setJobs(String(n));
+            setPerJob(String(size));
+          }} />
           <label><span>{tr('workJobs')}</span>
             <input id="workJobs" type="number" min={1} max={MAX_JOB_INPUT} step={1} value={jobs}
               aria-invalid={!validCount(Number(jobs))} onChange={e => setJobs(e.target.value)} />
           </label>
-          <label><span>{tr('workSize', {name: unit(type)})}</span>
+          <label><span>{tr('workSize', {name: acceleratorUnit(type)})}</span>
             <input id="workSize" type="number" min={1} max={MAX_JOB_INPUT} step={1} value={perJob}
               aria-invalid={!validCount(Number(perJob))} onChange={e => setPerJob(e.target.value)} />
           </label>

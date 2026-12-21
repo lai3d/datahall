@@ -389,6 +389,8 @@ Do not add authentication, cloud saves, comments, or multiplayer collaboration u
 4. Workload-to-GPU/rack mapping.
 5. Integration with a companion GPU-platform project or telemetry dataset.
 
+The web app now covers items 4 and 5 through [logical job placement](workload-planning.md) and [hourly counts derived from HeliosData](workload-trace.md). Both run locally. The [current roadmap](roadmap.md) tracks shipped work and external dependencies.
+
 ## Measures
 
 Keep the current acquisition and tutorial measures, then add product-specific measures where possible:

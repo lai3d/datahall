@@ -94,6 +94,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ [Compare hourly snapshots and peaks](workload-trace.md). Try one day of public HeliosData job counts or read a local CSV. Check how often capacity falls short and send one reading to the rack planner. The offline converter emits counts only (2026-12-21).
 - ✅ [Size a hall for concurrent jobs](workload-planning.md). Compare whole jobs per rack with splitting across matching racks, inspect a job by logical position and preview a complete replacement hall under the current feed with optional N+1 (2026-12-21).
 - ✅ [Compare Ethernet switches](ethernet-comparison.md). Compare Arista and Cisco port counts, switch tiers and rack space for GB300, Vera Rubin, MI355X and Helios. Use one type in the current phase or try an example. Vendor sources and endpoint assumptions are identified separately (2026-12-21).
 - ✅ [Custom equipment assumptions](equipment-assumptions.md). In Design, compare rated demand, individual supply overloads and operating costs for the viewed phase with inputs for one or more equipment types. Restore any field or the full trial. Layouts and exports keep their catalog values (2026-12-21).

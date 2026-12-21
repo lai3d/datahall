@@ -16,6 +16,8 @@ The eight racks each contain 72 GPUs. Both supply and demand total 576 GPUs. Whe
 3. Clear the checkbox and preview a new hall at 2 MW. Nine GB200 racks occupy 18 cells including support equipment and draw about 1.41 MW in the model. Check N+1 and preview again to see the effect of extra support. Only complete layouts that pass the power-on checks can replace the hall. You can undo the layout change.
 4. Try Vera Rubin with the same nine single-rack jobs and N+1 off. The existing GB200 racks do not count. At 2 MW the generator fits eight Vera Rubin racks. Raise the utility feed to 5 MW for a new preview with all nine.
 
+For a changing workload, [compare hourly counts with the peaks between them](workload-trace.md).
+
 ## How to read the comparison
 
 For one rack with *R* accelerators and a job size *S*, the local rule fits ⌊R / S⌋ whole jobs per rack. If *S* exceeds *R*, adding more racks cannot help. With splitting enabled, *N* matching racks fit ⌊N × R / S⌋ jobs. The table stops at the requested job count. Idle capacity includes both unused racks and unused positions in partially occupied racks.
@@ -36,3 +38,5 @@ The preview uses the selected model for a new hall at the current utility feed. 
 只统计所查看阶段内可用的同型号机柜，双宽柜按一柜计算，CloudMatrix 按 NPU 计数。每柜的逻辑编号从 1 开始，先按排、再按列分配。计算假设设备空闲，未考虑服务器边界、物理卡号、显存和网络吞吐量。机房通电检查仍然独立生效。
 
 预览会按所选型号和当前市电另建一座机房，包含供电、散热和交换设备。应用时会替换所有阶段，重置网络拓扑和故障演练。任务参数只留在当前页面，保存和分享的内容仍为布局。
+
+还可以[用一天的任务记录对比整点值与小时内峰值](workload-trace.md#中文示例)。
