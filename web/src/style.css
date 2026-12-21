@@ -370,6 +370,20 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #budget tr[data-metric=short] td{color:var(--warn)}
 #budgetResults button{padding:5px 7px;border-color:var(--coolant);font-weight:600}
 
+#workloadPanel{border-top:1px solid var(--line);font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#workloadPanel summary{padding:9px 0;cursor:pointer;color:var(--coolant);font-size:14px;font-weight:600}
+#workloadPanel p{margin:6px 0}
+#workloadPanel .goal{grid-template-columns:repeat(2,minmax(0,1fr))}
+#workloadPanel table{width:100%;table-layout:fixed;border-collapse:collapse;margin:6px 0}
+#workloadPanel :is(th,td){text-align:right;padding:5px 3px;border-bottom:1px solid var(--line)}
+#workloadPanel th:first-child{width:40%;color:var(--muted);font-weight:500;text-align:left}
+#workloadPanel [data-metric=placed] td{font-size:16px;font-weight:700;color:var(--coolant)}
+#workloadPanel :is([aria-invalid=true],[role=alert],.short){color:var(--bad)}
+#workAllocation{display:grid;grid-template-columns:37% 1fr;align-items:center;gap:10px;margin:6px 0}
+#workAllocation label{grid-column:1/-1}
+#workAllocation ul{list-style:none;padding:0;margin:0;max-height:8em;overflow:auto}
+#workloadPanel button{margin-top:6px;width:100%;border-color:var(--coolant);font-weight:600}
+#workProposal{border-left:3px solid var(--coolant);padding-left:9px}
 #equipmentTrial{border-top:1px solid var(--line);font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums}
 #equipmentTrial summary{padding:9px 0;cursor:pointer;color:var(--coolant);font-size:14px;font-weight:600}
 #equipmentTrial .sub{margin:6px 0}

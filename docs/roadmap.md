@@ -12,7 +12,7 @@ DataHall helps people understand how AI data halls work and explore early design
 
 ## Now (Release checks and catalog maintenance)
 
-The scheduled web work is complete. The worked examples below cover power-on, equipment assumptions, switch sizing and traffic faults. Keep the examples, browser checks and interchange fixtures in sync as the catalog changes. The items under Later and External dependencies retain their original conditions.
+The scheduled web work is complete. The worked examples below cover power-on, concurrent job placement, equipment assumptions, switch sizing and traffic faults. Keep the examples, browser checks and interchange fixtures in sync as the catalog changes. The items under Later and External dependencies retain their original conditions.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Checks for December 21, December 28 and January 4, 2027 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -94,6 +94,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ [Size a hall for concurrent jobs](workload-planning.md). Compare whole jobs per rack with splitting across matching racks, inspect a job by logical position and preview a complete replacement hall under the current feed with optional N+1 (2026-12-21).
 - ✅ [Compare Ethernet switches](ethernet-comparison.md). Compare Arista and Cisco port counts, switch tiers and rack space for GB300, Vera Rubin, MI355X and Helios. Use one type in the current phase or try an example. Vendor sources and endpoint assumptions are identified separately (2026-12-21).
 - ✅ [Custom equipment assumptions](equipment-assumptions.md). In Design, compare rated demand, individual supply overloads and operating costs for the viewed phase with inputs for one or more equipment types. Restore any field or the full trial. Layouts and exports keep their catalog values (2026-12-21).
 - ✅ [DSX Air examples and offline checks](../samples/dsx-air/). Both labs have six switches. GB300 uses two hosts and 16 links, Vera Rubin three hosts and 20 links. Browser tests compare both downloads with the published JSON (2026-12-19).
