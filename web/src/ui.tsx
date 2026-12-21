@@ -21,6 +21,7 @@ import {compareRacks, hallCells} from './compare.ts';
 import {addCounts, planRepair} from './repair.ts';
 import type {RepairOption, SupportType} from './repair.ts';
 import type {Goal} from './goal.ts';
+import {RackInspector} from './rack-inspector-panel.tsx';
 import {SourceList} from './source-list.tsx';
 import {SCENARIO_IDS, scenarioResult, startLayout} from './scenarios.ts';
 import type {ScenarioId} from './scenarios.ts';
@@ -651,6 +652,7 @@ function Parts({t}: {t: CatalogItem}){
       <strong>{tr('hParts')}</strong>
       <ul>{t.parts.map(p => <li key={p.kind}>{partText(p)}</li>)}</ul>
       <p className="sub">{tr('partsNote')}</p>
+      <RackInspector key={t.id} rack={t} describe={partText} />
     </div>
   );
 }
