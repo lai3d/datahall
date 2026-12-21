@@ -1,7 +1,8 @@
-// Reports where spec/catalog.json has gone stale: fields due for review, and old sources still backing figures the app shows.
+// Reports where the installed catalog and optional Ethernet comparisons have gone stale: fields due for review, and old sources still backing figures the app shows.
 // Nothing here reads the sources themselves, only their dates. Run by hand or in CI: npm run catalog-check (exit code 1 when any field is past the re-check threshold)
 import {CABLES, CATALOG, CATALOG_VERSION} from '../src/catalog.ts';
-import type {CableClass, CatalogItem, Source, SourcedField} from '../src/types.ts';
+import {ETHERNET_ENDPOINTS, ETHERNET_SWITCHES} from '../src/ethernet-specs.ts';
+import type {Source, SourcedField} from '../src/types.ts';
 
 // Each field is due for a re-check a quarter after its newest `checked` date: rack power, liquid share and price move
 // with each vendor announcement, and a quarter is about how long this project has gone between full passes (see CLAUDE.md, Data reliability)
@@ -10,10 +11,20 @@ export const CHECK_DAYS = 90;
 // short enough that a whole product generation (GB200 → GB300 → Vera Rubin, roughly a year apart) cannot pass unnoticed
 export const SOURCE_MONTHS = 18;
 
-type Entry = CatalogItem | CableClass;
+type ReviewField = SourcedField | 'rackUnits' | 'ports400' | 'ports800' | 'linksPerGpu';
+type ReviewSource = Omit<Source, 'supports'> & {supports: ReviewField[]};
+type Entry = {id: string; name?: string; sources: ReviewSource[]} & Partial<Record<ReviewField, unknown>>;
 
-export interface StaleField {id: string; name: string; field: SourcedField; checked: string; days: number}
-export interface AgingSource {id: string; title: string; publisher?: string; date: string; months: number; supports: SourcedField[]}
+// Compare-only cards are kept out of the priced catalog and the export format.
+// The vendor sheet on each card is the source for every figure on that card.
+export const ETHERNET_REVIEWS: Entry[] = [...ETHERNET_SWITCHES, ...ETHERNET_ENDPOINTS].map(card => {
+  const {publisher, url, checked, name, id} = card;
+  const supports: ReviewField[] = 'rackUnits' in card ? ['rackUnits', 'ports400', 'ports800'] : ['linksPerGpu', 'nicGbps'];
+  return {...card, id: 'ethernet-' + id, sources: [{type: 'official', publisher, url, checked, title: name, supports}]};
+});
+
+export interface StaleField {id: string; name: string; field: ReviewField; checked: string; days: number}
+export interface AgingSource {id: string; title: string; publisher?: string; date: string; months: number; supports: ReviewField[]}
 export interface HostCount {host: string; count: number}
 export interface Freshness {stale: StaleField[]; aging: AgingSource[]; hosts: HostCount[]}
 
@@ -37,8 +48,8 @@ function months(from: string, now: number): number {
 }
 
 // The figures a source still backs: a field it lists that the device actually has. A source backing nothing current is context, not evidence
-function backing(t: Entry, s: Source): SourcedField[] {
-  return s.supports.filter(f => f === 'maxM' ? 'maxM' in t : 'name' in t && t[f] !== undefined);
+function backing(t: Entry, s: ReviewSource): ReviewField[] {
+  return s.supports.filter(f => t[f] !== undefined);
 }
 
 // URL host without www., so the same publication counts once however it links
@@ -54,7 +65,7 @@ export function freshness(items: Entry[], today: Date): Freshness {
   const aging: AgingSource[] = [];
   const hosts = new Map<string, number>();
   for (const t of items){
-    const latest = new Map<SourcedField, string>();
+    const latest = new Map<ReviewField, string>();
     for (const s of t.sources){
       const supports = backing(t, s);
       // Only a source that covers this field can advance its ISO check date.
@@ -68,7 +79,7 @@ export function freshness(items: Entry[], today: Date): Freshness {
     }
     for (const [field, checked] of latest){
       const age = days(checked, now);
-      if (age > CHECK_DAYS) stale.push({id: t.id, name: 'name' in t ? t.name : 'cable', field, checked, days: age});
+      if (age > CHECK_DAYS) stale.push({id: t.id, name: t.name ?? 'cable', field, checked, days: age});
     }
   }
   // Oldest first, then by id and field, so the order never depends on catalog order
@@ -90,7 +101,7 @@ export function report(f: Freshness, today: Date): string {
 
 if (import.meta.url === `file://${process.argv[1]}`){
   const today = new Date();
-  const f = freshness([...CATALOG, ...CABLES], today);
+  const f = freshness([...CATALOG, ...CABLES, ...ETHERNET_REVIEWS], today);
   console.log(report(f, today));
   process.exitCode = f.stale.length > 0 ? 1 : 0;
 }

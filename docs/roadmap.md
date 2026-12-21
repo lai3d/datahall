@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (Compare Ethernet switches)
+## Now (Locate a busy network link in 3D)
 
-Use published port counts and rack heights from Arista and Cisco to compare Ethernet switch, link and space requirements for the same set of compute racks. Label endpoint and wiring assumptions separately from vendor specifications.
+Connect the congestion reading to the installed rack and switch slots in the 3D scene. Make the direction and load visible, and explain when an endpoint or unplaced switch prevents drawing the path.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Checks for December 21, December 28 and January 4, 2027 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -92,6 +92,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ [Compare Ethernet switches](ethernet-comparison.md). Compare Arista and Cisco port counts, switch tiers and rack space for GB300, Vera Rubin, MI355X and Helios. Use one type in the current phase or try an example. Vendor sources and endpoint assumptions are identified separately (2026-12-21).
 - ✅ [Custom equipment assumptions](equipment-assumptions.md). In Design, compare rated demand, individual supply overloads and operating costs for the viewed phase with inputs for one or more equipment types. Restore any field or the full trial. Layouts and exports keep their catalog values (2026-12-21).
 - ✅ [DSX Air examples and offline checks](../samples/dsx-air/). Both labs have six switches. GB300 uses two hosts and 16 links, Vera Rubin three hosts and 20 links. Browser tests compare both downloads with the published JSON (2026-12-19).
 - ✅ Vera Rubin Spectrum-X planning with eight air-cooled SN6600 switches per 800G rack. [Nine reference sizes](spectrum-x-review-2026-12-19.md#vera-rubin-on-spectrum-x) match NVIDIA’s switch and cable counts. GB300 and Vera Rubin keep separate slots and cable classes in mixed halls, growth phases and exports (2026-12-19).
