@@ -291,6 +291,19 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #budget tr[data-metric=short] td{color:var(--warn)}
 #budgetResults button{padding:5px 7px;border-color:var(--coolant);font-weight:600}
 
+#equipmentTrial{border-top:1px solid var(--line);font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums}
+#equipmentTrial summary{padding:9px 0;cursor:pointer;color:var(--coolant);font-size:14px;font-weight:600}
+#equipmentTrial .sub{margin:6px 0}
+#equipmentTrial table{width:100%;table-layout:fixed;border-collapse:collapse}
+#equipmentTrial :is(th,td){text-align:right;padding:5px 3px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#equipmentTrial th:first-child{width:34%;color:var(--muted);font-weight:500;text-align:left}
+#equipmentTrial input{width:100%;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px;font:inherit;text-align:right;padding:5px}
+#equipmentTrial [data-changed=true]{color:var(--coolant);font-weight:600}
+#equipmentTrial :is([aria-invalid=true],[role=alert],[data-blocked=true]){color:var(--bad)}
+#trialEdits{margin:10px 0}
+#trialEdits>div{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;overflow-wrap:anywhere}
+#trialEdits button{flex:none}
+#trialEdits [data-active=false]{color:var(--muted)}
 #sensitivity{border-top:1px solid var(--line);font-size:13px}
 #sensitivity summary{padding:9px 0;cursor:pointer;color:var(--coolant);font-size:14px;font-weight:600}
 #sensitivity .goal + .sub{margin-top:6px}

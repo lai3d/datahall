@@ -7,9 +7,11 @@ import {PRESETS} from '../src/layout.ts';
 import {toItems} from '../src/edit.ts';
 import {keyOf} from '../src/grid.ts';
 import {singlePointsOfFailure} from '../src/redundancy.ts';
+import {trialCatalog, trialReading} from '../src/equipment-trial.ts';
 import {summarize} from '../src/designs.ts';
 
 vi.mock('../src/redundancy.ts', {spy: true});
+vi.mock('../src/equipment-trial.ts', {spy: true});
 vi.mock('../src/designs.ts', {spy: true});
 // Render each tab from scratch without a browser or a WebGL context. Each pass
 // has a fresh React hook cache, just like an independent first render.
@@ -36,6 +38,8 @@ it('counts panel work for the same GB200 hall and Rubin pin', () => {
     mountUI({} as Parameters<typeof mountUI>[0], null!, null!);
     expect(singlePointsOfFailure, mode).toHaveBeenCalledTimes(sweeps);
     expect(summarize, mode).toHaveBeenCalledTimes(summaries);
+    expect(trialCatalog, mode).not.toHaveBeenCalled();
+    expect(trialReading, mode).not.toHaveBeenCalled();
   }
   // A price change updates both costs without invalidating either failure sweep.
   state.ui.mode = 'design';

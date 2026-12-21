@@ -44,6 +44,7 @@ import {CoolingPanel} from './cooling-panel.tsx';
 import {ServiceNetworks} from './service-networks-panel.tsx';
 import {PowerChainPanel} from './power-chain-panel.tsx';
 import {BudgetPanel} from './budget-panel.tsx';
+import {EquipmentTrialPanel} from './equipment-trial-panel.tsx';
 import {LibraryPanel} from './library-panel.tsx';
 import type {HallModel, SupplyInfo} from './model.ts';
 import type {ReasonKind} from './redundancy.ts';
@@ -197,6 +198,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <GoalForm />
         <Growth model={model} />
         <Energy model={model} />
+        <EquipmentTrialPanel model={model} />
         <Fabric fabric={fabric}>
           {state.ui.mode === 'design' && fabric.planes.length > 0 && <DesignLinks key={drillKey} planes={fabric.planes} controls={controls} />}
           {fabric.planes.length > 0 && <LabPanel key={wiring} fabric={fabric} onSave={actions.saveLab} />}
