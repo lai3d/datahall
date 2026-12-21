@@ -83,3 +83,64 @@ test('dense plans let the user trace each leaf separately', async ({page}) => {
   await expect(page.locator('#fabric3dLeaf')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const lang of ['en', 'zh']){
+  test('traffic trace locates both slots and clears the overloaded WebGL material in ' + lang, async ({page}) => {
+    const sx = lang === 'zh';
+    const layout = sx ? '4,2,gb300:3.3,sx:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5,@f:1_rail_sx'
+      : '1,2,gb300:3.3,ib:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5';
+    const errors = await openApp(page, '/?lang=' + lang + '#layout=' + layout);
+    await openMode(page, 'drill');
+    const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
+    const before = await saved();
+    const toggle = page.locator('#trafficFollow'), trace = page.locator('#trafficTrace');
+    const summary = page.locator('#fabricTraffic summary');
+    await summary.press('Enter');
+    await page.locator('#ibFault').selectOption('2');
+    await page.locator('#ibToggle').click();
+    const normalRed = await cablePixels(page, '--bad');
+    await toggle.check();
+    await expect(trace).toContainText(sx ? 'R06_C05 / 槽位 1 → R06_C06 / 槽位 1' : 'R06_C05 / slot 1 → R06_C07 / slot 1');
+    await expect(trace).toContainText('105.88%');
+    await expect(trace).toHaveAttribute('data-over', 'true');
+    const red = await cablePixels(page, '--bad');
+    expect(red).toBeGreaterThan(normalRed + 20);
+    const amber = await cablePixels(page, '--warn');
+    await page.locator('#trafficReduce').click();
+    await expect(trace).toHaveAttribute('data-over', 'false');
+    await expect(trace).toContainText('99.53%');
+    expect(await cablePixels(page, '--bad')).toBeLessThan(red - 20);
+    expect(await cablePixels(page, '--warn')).toBeGreaterThan(amber + 20);
+    await page.locator('#trafficDemand').press('Home');
+    await expect(trace).toHaveCount(0);
+    await page.locator('#trafficDemand').press('End');
+    await expect(trace).toBeVisible();
+    await page.locator('#fabric3d').uncheck();
+    await expect(trace).toHaveCount(0);
+    expect(await cablePixels(page, '--bad')).toBeLessThan(red - 20);
+    await page.locator('#fabric3d').check();
+    await expect(trace).toHaveAttribute('data-over', 'true');
+    await summary.click();
+    await expect(trace).toHaveCount(0);
+    expect(await cablePixels(page, '--bad')).toBeLessThan(red - 20);
+    await summary.press('Enter');
+    await page.locator('#ibSwitch').selectOption('4');
+    await page.locator('#ibToggle').click();
+    await expect(page.locator('#trafficStatus')).toHaveAttribute('data-state', 'disconnected');
+    await expect(toggle).toHaveCount(0);
+    await expect(trace).toHaveCount(0);
+    expect(await saved()).toEqual(before);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('an assumed fabric without enough installed switch slots cannot draw a traffic trace', async ({page}) => {
+  const errors = await openApp(page, '/?lang=en#layout=1,2,gb300:3.3,ib:4.5');
+  await openMode(page, 'drill');
+  await page.locator('#ibAssume').check();
+  await page.locator('#fabricTraffic summary').press('Enter');
+  await expect(page.locator('#trafficPath')).toContainText('installed, online');
+  await expect(page.locator('#trafficFollow')).toHaveCount(0);
+  await expect(page.locator('#fabric3dCount')).toHaveText('0 bundles · 0 live links');
+  expect(errors).toEqual([]);
+});

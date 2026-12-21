@@ -470,6 +470,9 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #trafficResults{table-layout:fixed}
 #trafficResults :is(th,td){vertical-align:top}
 #trafficReduce{margin-top:8px}
+#trafficTrace{font-size:13px;border-left:3px solid var(--net);padding-left:8px;margin:8px 0;overflow-wrap:anywhere}
+#trafficTrace[data-over=true]{border-color:var(--bad)}
+#trafficTrace strong{display:block;margin-bottom:4px}
 #ibN1 caption{font-weight:600;text-align:left;margin-top:12px}
 #ibN1 td[data-pass=true]{color:var(--ok)}
 #ibN1 td[data-pass=false],#ibResults td[data-changed=true]{font-weight:600;color:var(--bad)}

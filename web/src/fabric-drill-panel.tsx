@@ -2,6 +2,8 @@ import {useMemo, useState} from 'react';
 import {FabricLinks, PlaneSelect, type LinkControls} from './fabric-links-panel.tsx';
 import {CAT} from './catalog.ts';
 import {rackFabric, type FabricPlane, type HallFabric} from './fabric.ts';
+import {trafficBundle, traceLoad} from './fabric-links.ts';
+import {trafficProfile} from './fabric-traffic.ts';
 import {TrafficPanel, type TrafficChoice} from './fabric-traffic-panel.tsx';
 import {connectivity, unavailableSwitches, type FabricFault} from './fabric-drill.ts';
 import {equipmentName} from './grid.ts';
@@ -33,6 +35,7 @@ const initial = {plane: 0, index: 0, target: 0, simulate: false, assume: false};
 export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; controls: LinkControls}){
   const [choice, set] = useState(initial);
   const [open, setOpen] = useState(false);
+  const [follow, setFollow] = useState(false);
   const [traffic, setTraffic] = useState<TrafficChoice>({pattern: 'remote', percent: 100});
   const visible = state.ui.mode === 'drill';
   const plane = visible ? fabric.planes[choice.plane] : undefined;
@@ -49,6 +52,15 @@ export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; contro
   const options = useMemo(() => plane ? targets(plane, choice.index) : [], [plane, choice.index, lang]);
   const result = useMemo(() => plane && baseline && choice.simulate
     ? connectivity(plane, baseline.offline, options[choice.target].fault) : null, [plane, baseline, options, choice]);
+  // The chart and the 3D trace consume the same profile. Moving the slider
+  // rescales the reading without running the route search again.
+  const before = useMemo(() => open && baseline ? trafficProfile(baseline.base, traffic.pattern) : null, [open, baseline, traffic.pattern]);
+  const after = useMemo(() => open && result ? trafficProfile(result, traffic.pattern) : null, [open, result, traffic.pattern]);
+  const current = after ?? before;
+  const load = current && traceLoad(current, traffic.percent);
+  const path = useMemo(() => plane && baseline && current
+    ? trafficBundle(plane, baseline.unavailable, current, load) : undefined,
+    [plane, baseline, current, load]);
   if (!visible) return null;
   const spectrum = fabric.network === 'spectrumx';
   const title = tr(spectrum ? 'sxDrillTitle' : 'ibTitle');
@@ -86,7 +98,7 @@ export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; contro
         </button>
       </>}
       <FabricLinks key={choice.plane} controls={controls} plane={plane} unavailable={unavailable}
-        focus={offline.size ? undefined : choice.index} fault={choice.simulate ? options[choice.target].fault : undefined} />
+        trace={follow ? path : undefined} focus={offline.size ? undefined : choice.index} fault={choice.simulate ? options[choice.target].fault : undefined} />
       <div id="ibStatus" role="status" data-connected={now.connected}>
         <b>{tr(choice.assume ? 'ibPlanned' : 'ibInstalled')} · {tr(now.connected ? 'ibConnected' : 'ibSplit')}</b>
         <div>{tr('ibReach', {n: now.largest, total: now.endpoints})}</div>
@@ -103,8 +115,9 @@ export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; contro
       </table>
       <details id="fabricTraffic" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
         <summary>{tr('trafficTitle')}</summary>
-        {open && <TrafficPanel base={base} result={result} gbps={gbps} label={i => label(plane, i)}
-          choice={traffic} change={setTraffic} />}
+        {before && <TrafficPanel before={before} after={after} gbps={gbps} label={i => label(plane, i)}
+          choice={traffic} change={setTraffic} path={path} follow={follow} linksEnabled={controls.enabled}
+          setFollow={setFollow} />}
       </details>
       {n1 ? <table id="ibN1">
         <caption>{tr('ibN1')}</caption>

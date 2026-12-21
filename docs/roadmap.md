@@ -10,16 +10,16 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (Locate a busy network link in 3D)
+## Now (Inside a 3D rack)
 
-Connect the congestion reading to the installed rack and switch slots in the 3D scene. Make the direction and load visible, and explain when an endpoint or unplaced switch prevents drawing the path.
+Make the catalog’s part counts tangible. Open an optional close-up from equipment details, select a tray or switch, and relate the contents of one unit to the total for its rack. Keep illustrative geometry separate from the catalog’s documented quantities.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Checks for December 21, December 28 and January 4, 2027 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
+- Revisit immersive experiences as teaching or demonstration needs arise.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
 - Unity app stays paused (see `docs/unity-options.md`) unless an on-site showcase or VR need appears. When work resumes, import the missing Helios, MI355X and CloudMatrix 384 prefab variants and run the equipment library tests.
@@ -30,6 +30,7 @@ Connect the congestion reading to the installed rack and switch slots in the 3D 
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Find the busiest direction in 3D](fabric-traffic.md#find-the-switches-in-3d). The congestion exercise follows a live bundle to its installed switch slots. Arrows identify direction. A red cable means directional demand exceeds link capacity. The NIC receive check stays separate (2026-12-21).
 - ✅ [Front-end and storage networks](service-networks.md). Use the phase’s compute and storage racks to test bandwidth after one compute, gateway or storage link loss. Edit demand and link assumptions and try extra links without changing back-end ports or the hall (2026-12-21).
 - ✅ [Back-end congestion exercise](fabric-traffic.md). Compare directional demand, capacity and NIC receive load before and after a fault on a Quantum-X800 or Spectrum-X plane. Adjust send rate or change the traffic pattern. Disconnected planes require recovery first. Layouts and power checks stay unchanged (2026-12-21).
 - ✅ [Copy an ECMP repair summary](https://datahall.qfc.network/?lang=en&lab=ecmp). Compare original and applied routes, ping and all four AS numbers with a clean restart link. The summary excludes terminal input and layouts and disappears if the applied checks fail (2026-12-21).

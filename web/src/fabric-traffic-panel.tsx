@@ -1,6 +1,6 @@
-import {useMemo} from 'react';
-import type {Connectivity} from './fabric-drill.ts';
-import {trafficAt, trafficProfile, type TrafficPattern, type TrafficProfile} from './fabric-traffic.ts';
+import type {FabricBundle, SwitchAnchor} from './fabric-links.ts';
+import {equipmentName} from './grid.ts';
+import {overLineRate, trafficAt, type TrafficPattern, type TrafficProfile} from './fabric-traffic.ts';
 import {tr} from './i18n.ts';
 
 export interface TrafficChoice {pattern: TrafficPattern; percent: number}
@@ -11,16 +11,19 @@ function format(n: number){
 
 function percentText(value: number){
   // Never round a small overload down to a reassuring 100%.
-  return value > 100 + 1e-8 && value < 100.005 ? '>100%' : format(value) + '%';
+  return overLineRate(value) && value < 100.005 ? '>100%' : format(value) + '%';
 }
 
-export function TrafficPanel({base, result, gbps, label, choice, change}: {
-  base: Connectivity; result: Connectivity | null; gbps: number; label(index: number): string;
+function anchorText(anchor: SwitchAnchor){
+  return equipmentName(anchor) + ' / ' + tr('trafficSlot', {n: anchor.slot});
+}
+
+export function TrafficPanel({before, after, gbps, label, choice, change, path, follow, linksEnabled, setFollow}: {
+  before: TrafficProfile; after: TrafficProfile | null; gbps: number; label(index: number): string;
   choice: TrafficChoice; change(next: TrafficChoice): void;
+  path?: FabricBundle; follow: boolean; linksEnabled: boolean; setFollow(enabled: boolean): void;
 }){
   const {pattern, percent} = choice;
-  const before = useMemo(() => trafficProfile(base, pattern), [base, pattern]);
-  const after = useMemo(() => result && trafficProfile(result, pattern), [result, pattern]);
   if (before.kind !== 'routed') return <p className="sub">{tr(before.kind === 'local' ? 'trafficLocal' : 'trafficDisconnected')}</p>;
 
   function reading(profile: TrafficProfile){
@@ -55,6 +58,20 @@ export function TrafficPanel({base, result, gbps, label, choice, change}: {
       {!current ? tr('trafficDisconnected') : current.overloaded
         ? tr('trafficOver', {name: current.reason, pct: current.safePercent}) : tr('trafficFits')}
     </div>
+    {current && <div id="trafficPath">
+      {!percent ? <p className="sub">{tr('trafficIdle')}</p>
+        : !path ? <p className="sub">{tr('trafficUnplaced')}</p>
+        : !linksEnabled ? <p className="sub">{tr('trafficHidden')}</p>
+        : <>
+          <label className="check"><input type="checkbox" id="trafficFollow" checked={follow}
+            onChange={e => setFollow(e.target.checked)} /> {tr('trafficFollow')}</label>
+          {follow && <div id="trafficTrace" data-over={path.trace?.overloaded}>
+            <strong>{anchorText(path.trace?.reverse ? path.spine : path.leaf)} → {anchorText(path.trace?.reverse ? path.leaf : path.spine)}</strong>
+            <div>{tr('trafficDirection', {n: path.count, load: current.trunk})}</div>
+            <p className="sub">{tr(path.trace?.overloaded ? 'trafficRed' : path.degraded ? 'trafficAmber' : 'trafficPurple')}</p>
+          </div>}
+        </>}
+    </div>}
     <table id="trafficResults">
       <thead><tr>
         <th scope="col">{tr('trafficCheck')}</th>
