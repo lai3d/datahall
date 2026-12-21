@@ -34,7 +34,8 @@ export function DesignLinks({planes, controls}: {planes: FabricPlane[]; controls
   </>;
 }
 
-export function FabricLinks({plane, unavailable, focus, fault, controls}: {
+export function FabricLinks({plane, unavailable, focus, fault, controls, trace}: {
+  trace?: FabricBundle;
   plane: FabricPlane; unavailable: ReadonlySet<number>; focus?: number; fault?: FabricFault; controls: LinkControls;
 }){
   const {enabled, onToggle, draw} = controls;
@@ -46,8 +47,8 @@ export function FabricLinks({plane, unavailable, focus, fault, controls}: {
   }, [plane, unavailable, focus]);
   const [leaf, setLeaf] = useState<number>();
   const selected = focus ?? (leaf !== undefined && leaves.includes(leaf) ? leaf : leaves[0]);
-  const bundles = useMemo(() => enabled ? fabricBundles(plane, unavailable, selected, fault) : [],
-    [enabled, plane, unavailable, selected, fault]);
+  const bundles = useMemo(() => !enabled ? [] : trace ? [trace] : fabricBundles(plane, unavailable, selected, fault),
+    [enabled, trace, plane, unavailable, selected, fault]);
   useLayoutEffect(() => {
     draw(bundles);
     return () => draw([]);
@@ -67,8 +68,8 @@ export function FabricLinks({plane, unavailable, focus, fault, controls}: {
         </select>
       </label>}
       <div id="fabric3dCount" role="status">{tr('ibBundles', {n: bundles.length, total: bundles.reduce((n, b) => n + b.count, 0)})}</div>
-      <p className="sub">{tr(selected === undefined ? 'ibRoutes' : 'ibFocusedRoutes')}
-        {bundles.some(b => b.degraded) && ' ' + tr('ibDegraded')}</p>
+      {trace ? <p className="sub">{tr('trafficFollowing')}</p> : <p className="sub">{tr(selected === undefined ? 'ibRoutes' : 'ibFocusedRoutes')}
+        {bundles.some(b => b.degraded) && ' ' + tr('ibDegraded')}</p>}
     </>}
   </div>;
 }
