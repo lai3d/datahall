@@ -46,6 +46,7 @@ import {CoolingPanel} from './cooling-panel.tsx';
 import {ServiceNetworks} from './service-networks-panel.tsx';
 import {PowerChainPanel} from './power-chain-panel.tsx';
 import {BudgetPanel} from './budget-panel.tsx';
+import {WorkloadPanel} from './workload-panel.tsx';
 import {EquipmentTrialPanel} from './equipment-trial-panel.tsx';
 import {LibraryPanel} from './library-panel.tsx';
 import type {HallModel, SupplyInfo} from './model.ts';
@@ -199,6 +200,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <LibraryPanel onOpen={actions.openLayout} />
         <BudgetPanel onOpen={actions.openLayout} />
         <GoalForm />
+        <WorkloadPanel model={model} onOpen={actions.openLayout} />
         <Growth model={model} />
         <Energy model={model} />
         <EquipmentTrialPanel model={model} />
