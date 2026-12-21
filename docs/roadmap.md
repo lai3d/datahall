@@ -10,16 +10,16 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (custom equipment assumptions)
+## Now (Compare Ethernet switches)
 
-In Design, offer an optional expert comparison of the catalog and user inputs for the current hall. Show effects on power, cooling, cost and power-on checks. Identify changed devices and fields and allow individual or full resets. Keep catalog data, layouts and standard exports intact.
+Use published port counts and rack heights from Arista and Cisco to compare Ethernet switch, link and space requirements for the same set of compute racks. Label endpoint and wiring assumptions separately from vendor specifications.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Checks for December 21, December 28 and January 4, 2027 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
 ## Later (directions)
 
 - Mobile diagnostics (on hold). Let users tap the status bar to see what blocks power-on, how much capacity is missing and which fixes they can apply in one tap. Let them power on after the repair.
-- Ethernet from other vendors awaits scheduling. Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
+- Revisit more detailed 3D models and immersive experiences as teaching or demonstration needs arise.
 - A third UI language (Japanese or Korean), decided by where visitors come from.
 - USD: maintain compatibility only; no usdc or real SimReady assets unless someone on the Omniverse side wants to integrate.
 - Unity app stays paused (see `docs/unity-options.md`) unless an on-site showcase or VR need appears. When work resumes, import the missing Helios, MI355X and CloudMatrix 384 prefab variants and run the equipment library tests.
@@ -92,6 +92,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Rack comparison cards and a scale reference in the HUD (DGX Sparks, US homes) (2026-09-17).
 
 **Planning**
+- ✅ [Custom equipment assumptions](equipment-assumptions.md). In Design, compare rated demand, individual supply overloads and operating costs for the viewed phase with inputs for one or more equipment types. Restore any field or the full trial. Layouts and exports keep their catalog values (2026-12-21).
 - ✅ [DSX Air examples and offline checks](../samples/dsx-air/). Both labs have six switches. GB300 uses two hosts and 16 links, Vera Rubin three hosts and 20 links. Browser tests compare both downloads with the published JSON (2026-12-19).
 - ✅ Vera Rubin Spectrum-X planning with eight air-cooled SN6600 switches per 800G rack. [Nine reference sizes](spectrum-x-review-2026-12-19.md#vera-rubin-on-spectrum-x) match NVIDIA’s switch and cable counts. GB300 and Vera Rubin keep separate slots and cable classes in mixed halls, growth phases and exports (2026-12-19).
 - ✅ New AMD Helios racks occupy two adjacent cells. Placement, dragging, goal layouts, repairs and floor estimates respect both cells. Drafts, share links, USD and `layout.json` preserve the footprint. Older racks keep their single cell until replaced (2026-12-19).
