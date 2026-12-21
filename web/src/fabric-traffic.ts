@@ -66,6 +66,7 @@ export function trafficProfile({connected, endpoints, ports, neighbors}: Connect
 }
 
 export type TrafficProfile = ReturnType<typeof trafficProfile>;
+export const overLineRate = (percent: number) => percent > 100 + 1e-8;
 
 // A slider change only rescales the profile. Do not route every pair again.
 export function trafficAt(profile: Extract<TrafficProfile, {kind: 'routed'}>, percent: number, gbps: number){
@@ -75,6 +76,6 @@ export function trafficAt(profile: Extract<TrafficProfile, {kind: 'routed'}>, pe
     capacity: profile.busiest.count * gbps,
     trunkPercent: profile.peak * percent,
     receivePercent: profile.receiver.demand * percent,
-    overloaded: Math.max(profile.peak, profile.receiver.demand) * percent > 100 + 1e-8,
+    overloaded: overLineRate(Math.max(profile.peak, profile.receiver.demand) * percent),
   };
 }

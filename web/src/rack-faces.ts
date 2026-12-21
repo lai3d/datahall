@@ -173,9 +173,11 @@ function drawUnit(p: Painter, kind: Kind, x: number, y: number, w: number, h: nu
   }
 }
 
+const railPixels = (h: number) => Math.round(h * .018);
+
 // Rack posts and the top and bottom rails around the equipment
 function frame(p: Painter, body: string): {x: number; y: number; w: number; h: number}{
-  const post = Math.round(p.w * .05), rail = Math.round(p.h * .018);
+  const post = Math.round(p.w * .05), rail = railPixels(p.h);
   p.rect(0, 0, p.w, p.h, shade(body, .55), .4);
   p.rect(0, 0, post, p.h, shade(body, .8), .7);
   p.rect(p.w - post, 0, post, p.h, shade(body, .8), .7);
@@ -184,14 +186,33 @@ function frame(p: Painter, body: string): {x: number; y: number; w: number; h: n
   return {x: post + 2, y: rail + 2, w: p.w - 2 * post - 4, h: p.h - 2 * rail - 4};
 }
 
+// One layout for the face texture and the live 3D tracing bezels. Pixel
+// rounding must agree at both ends of the stack, including on eight-slot racks.
+function stackRows(stack: Stack, h: number){
+  const inset = railPixels(h) + 2;
+  const units = stack.flatMap(([k, u, n = 1]) => Array.from({length: n}, () => [k, u] as const));
+  const total = units.reduce((s, [, u]) => s + u, 0), unit = (h - 2 * inset - 12) / total;
+  let y = inset + 12;
+  return units.map(([kind, u]) => {
+    const row = {kind, y: Math.round(y), height: Math.round(u * unit)};
+    y += u * unit;
+    return row;
+  });
+}
+
+export function switchSlotBand(t: CatalogItem, slot: number){
+  if (!t.radix || !t.parts) return;
+  const pixels = Math.round(t.h * PX_PER_M);
+  const band = stackRows(partsStack(t.parts), pixels).filter(r => r.kind === 'ports')[slot - 1];
+  if (!band) return;
+  return {center: t.h * (1 - (band.y + band.height / 2) / pixels), height: t.h * band.height / pixels};
+}
+
 function drawStack(p: Painter, stack: Stack, pal: FacePalette){
   const box = frame(p, pal.body);
   // Nameplate in the accent color, so the rack's family reads from across the hall
   p.rect(box.x, box.y, box.w, 10, pal.accent, .6, true);
-  const units = stack.flatMap(([k, u, n = 1]) => Array.from({length: n}, () => [k, u] as const));
-  const total = units.reduce((s, [, u]) => s + u, 0), unit = (box.h - 12) / total;
-  let y = box.y + 12;
-  for (const [k, u] of units){ drawUnit(p, k, box.x, Math.round(y), box.w, Math.round(u * unit), pal); y += u * unit; }
+  for (const row of stackRows(stack, p.h)) drawUnit(p, row.kind, box.x, row.y, box.w, row.height, pal);
 }
 
 // Facility units: a coolant unit with a display and louvers, a power panel with breakers, an in-row cooler with a perforated

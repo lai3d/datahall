@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {FabricBundle, SwitchAnchor} from './fabric-links.ts';
-import {clearFaces, faceMaps, sideMaps, METER_X} from './rack-faces.ts';
+import {clearFaces, faceMaps, sideMaps, switchSlotBand, METER_X} from './rack-faces.ts';
 import {CAT} from './catalog.ts';
 import {GRID, clamp, keyOf, centerX, newWidth, fits, occupiedCells} from './grid.ts';
 import {toItem} from './edit.ts';
@@ -194,7 +194,7 @@ export function removeMesh(it: PlacedItem): void{
 
 // The roof entries mark the planned switch slots. Keep same-rack jumpers
 // below the supply lines and stagger overhead bundles above both supply layers.
-export function fabricTube({leaf, spine, count}: FabricBundle): THREE.TubeGeometry{
+export function fabricTube({leaf, spine, count, trace}: FabricBundle): THREE.TubeGeometry{
   const anchor = ({x, z, slot}: SwitchAnchor) => {
     // Slots 1–4 use the original four corners. Slots 5–8 use a second pair of rows.
     const offset = slot % 2 === 1 ? -1 : 1, side = (slot - 1) % 4 >= 2 ? -1 : 1;
@@ -222,8 +222,41 @@ export function fabricTube({leaf, spine, count}: FabricBundle): THREE.TubeGeomet
     prev = end;
   }
   curve.add(new THREE.LineCurve3(prev, b));
-  const radius = .013 + Math.log2(count) * .002;
+  const radius = (trace ? .024 : .013) + Math.log2(count) * .002;
   return new THREE.TubeGeometry(curve, Math.ceil(curve.getLength() * 12), radius, 6);
+}
+
+// The traced path stays still even with power off. A short jumper gets a single
+// arrow. Longer runs get several, spaced by arc length in the offered direction.
+export function traceArrows(path: THREE.Curve<THREE.Vector3>, reverse: boolean){
+  const length = path.getLength();
+  const n = Math.max(1, Math.floor(length / 1.3));
+  return Array.from({length: n}, (_, i) => {
+    const t = (i + .5) / n;
+    const direction = path.getTangentAt(t).multiplyScalar(reverse ? -1 : 1);
+    const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    const {x, y, z} = path.getPointAt(t);
+    return new THREE.ConeGeometry(.083, .2, 12).applyQuaternion(rotation).translate(x, y, z);
+  });
+}
+
+function traceMarkers(bundle: FabricBundle, tube: THREE.TubeGeometry): THREE.BufferGeometry[]{
+  const path = tube.parameters.path;
+  const markers: THREE.BufferGeometry[] = traceArrows(path, bundle.trace!.reverse);
+  for (const [end, anchor] of [bundle.leaf, bundle.spine].entries()){
+    const {x, y, z} = path.getPointAt(end);
+    markers.push(new THREE.CylinderGeometry(.052, .078, .09, 12).translate(x, y + .045, z));
+    const item = state.items.get(keyOf(anchor.x, anchor.z));
+    const band = item && switchSlotBand(CAT[item.type], anchor.slot);
+    if (!band) continue;
+    const pos = cellPos(anchor.x, anchor.z);
+    const front = pos.z + CZ * .47 + .01, w = CX * .84, edge = .014;
+    for (const sign of [-1, 1]){
+      markers.push(new THREE.BoxGeometry(w + edge, edge, .018).translate(pos.x, band.center + sign * band.height / 2, front));
+      markers.push(new THREE.BoxGeometry(edge, band.height, .018).translate(pos.x + sign * w / 2, band.center, front));
+    }
+  }
+  return markers;
 }
 
 const fabricMeshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -237,10 +270,17 @@ export function setFabricLinks(bundles: FabricBundle[]): void{
   }
   // One draw call per color. Keep cables outside itemRoot so picking still
   // reaches the rack underneath, and independent of animated supply flows.
-  for (const degraded of [false, true]){
-    const tubes = bundles.filter(b => b.degraded === degraded).map(fabricTube);
-    if (!tubes.length) continue;
-    const color = col(degraded ? '--warn' : '--net');
+  const parts = new Map<string, THREE.BufferGeometry[]>();
+  for (const bundle of bundles){
+    const tint = bundle.trace?.overloaded ? '--bad' : bundle.degraded ? '--warn' : '--net';
+    const tubes = parts.get(tint) ?? [];
+    const tube = fabricTube(bundle);
+    tubes.push(tube);
+    if (bundle.trace) tubes.push(...traceMarkers(bundle, tube));
+    parts.set(tint, tubes);
+  }
+  for (const [tint, tubes] of parts){
+    const color = col(tint);
     if (state.powered) color.lerp(new THREE.Color(0xffffff), .24);
     const mesh = new THREE.Mesh(mergeGeometries(tubes), new THREE.MeshBasicMaterial({color}));
     tubes.forEach(tube => tube.dispose());

@@ -2,6 +2,7 @@ import {expect, it} from 'vitest';
 import {CAT, CABLES} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric, type FabricPlane} from '../src/fabric.ts';
 import {connectivity, unavailableSwitches, type FabricFault} from '../src/fabric-drill.ts';
+import {trafficBundle, traceLoad} from '../src/fabric-links.ts';
 import {trafficAt, trafficProfile, type TrafficPattern} from '../src/fabric-traffic.ts';
 
 const empty = new Set<number>();
@@ -90,4 +91,34 @@ it('keeps Spectrum-X rates and independent planes separate', () => {
   expect(fast.busiest).toMatchObject({from: 4, to: 0, count: 26, demand: 27});
   expect(trafficAt(fast, 100, 800).capacity).toBe(20800);
   expect(routed(second, 'remote').safePercent).toBe(100);
+});
+
+const trace = (plane: FabricPlane, offline: Set<number>, p: ReturnType<typeof trafficProfile>, percent: number) =>
+  trafficBundle(plane, offline, p, traceLoad(p, percent));
+
+it('traces the surviving direction on installed slots, including a reverse path with a busier receiver', () => {
+  const p = routed(asymmetric, 'remote');
+  expect(trace(asymmetric, empty, p, 60)).toEqual({
+    leaf: {x: 1, z: 1, slot: 1}, spine: {x: 2, z: 1, slot: 1}, count: 2, degraded: false,
+    trace: {reverse: true, overloaded: false},
+  });
+  expect(trace(asymmetric, empty, p, 70)?.trace).toEqual({reverse: true, overloaded: true});
+  expect(trace(asymmetric, empty, p, 0)).toBeUndefined();
+  expect(trace(asymmetric, new Set([3]), p, 100)).toBeUndefined();
+  expect(trace(asymmetric, empty, {kind: 'disconnected'}, 100)).toBeUndefined();
+  expect(trace(asymmetric, empty, {kind: 'local'}, 100)).toBeUndefined();
+});
+
+it('uses live parallel links for both trace color and cable width, without filling absent slots', () => {
+  const bare = plan();
+  expect(trace(bare, empty, routed(bare, 'remote'), 100)).toBeUndefined();
+  const racks = ['gb300', 'ib', 'ib', 'ib'].map((type, x) => ({type, x, z: 0}));
+  const wired = hallFabric(racks, CAT, CABLES, DEFAULT_FABRIC).planes[0];
+  const p = routed(wired, 'remote', cut);
+  expect(trace(wired, empty, p, 100)).toEqual({
+    leaf: {x: 1, z: 0, slot: 1}, spine: {x: 3, z: 0, slot: 1}, count: 17, degraded: true,
+    trace: {reverse: false, overloaded: true},
+  });
+  expect(trace(wired, empty, p, 94)?.trace?.overloaded).toBe(false);
+  expect(trace(wired, empty, p, 95)?.trace?.overloaded).toBe(true);
 });

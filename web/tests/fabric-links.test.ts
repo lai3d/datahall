@@ -3,7 +3,9 @@ import {CAT, CABLES} from '../src/catalog.ts';
 import {DEFAULT_FABRIC, hallFabric} from '../src/fabric.ts';
 import {unavailableSwitches} from '../src/fabric-drill.ts';
 import {fabricBundles} from '../src/fabric-links.ts';
-import {fabricTube} from '../src/scene.ts';
+import {Vector3} from 'three';
+import {switchSlotBand} from '../src/rack-faces.ts';
+import {fabricTube, traceArrows} from '../src/scene.ts';
 
 const row = (type: string, z: number, n: number) => Array.from({length: n}, (_, x) => ({type, x, z}));
 const plan = (racks: number, ib: number, railOptimized = true) =>
@@ -51,6 +53,44 @@ it('draws finite rounded tubes above the supply lines, except for short in-rack 
     expect(tube.getAttribute('position').array.every(Number.isFinite)).toBe(true);
     if (bundle === local) expect(tube.boundingBox!.max.y).toBeLessThan(2.85);
     else expect(tube.boundingBox!.max.y).toBeGreaterThan(3.15);
+    tube.dispose();
+  }
+});
+
+it('fits the switch bezel to every populated face slot from the top down', () => {
+  for (const rack of [CAT.ib, CAT.sx, CAT.sx6]){
+    let top = rack.h;
+    const slots = rack.ports! / rack.radix!;
+    for (let slot = 1; slot <= slots; slot++){
+      const {center, height} = switchSlotBand(rack, slot)!;
+      expect(height).toBeGreaterThan(.07);
+      expect(center + height / 2).toBeLessThan(top);
+      top = center - height / 2;
+      expect(top).toBeGreaterThan(0);
+    }
+    expect(switchSlotBand(rack, slots + 1)).toBeUndefined();
+    expect(switchSlotBand(rack, 0)).toBeUndefined();
+  }
+  expect(switchSlotBand(CAT.gb300, 1)).toBeUndefined();
+});
+
+it('orients finite arrow tips in both directions along jumpers and overhead trays', () => {
+  const bundles = fabricBundles(plan(3, 3, false), healthy);
+  for (const bundle of bundles){
+    const tube = fabricTube({...bundle, trace: {reverse: false, overloaded: false}});
+    const path = tube.parameters.path;
+    for (const reverse of [true, false]){
+      const arrows = traceArrows(path, reverse);
+      expect(arrows.length).toBeGreaterThan(0);
+      arrows.forEach((cone, i) => {
+        const t = (i + .5) / arrows.length;
+        const tip = new Vector3().fromBufferAttribute(cone.getAttribute('position'), 0);
+        const along = tip.sub(path.getPointAt(t)).dot(path.getTangentAt(t));
+        expect(along).toBeCloseTo(reverse ? -.1 : .1);
+        expect(cone.getAttribute('position').array.every(Number.isFinite)).toBe(true);
+        cone.dispose();
+      });
+    }
     tube.dispose();
   }
 });
