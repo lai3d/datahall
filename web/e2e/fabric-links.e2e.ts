@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {openApp, openMode} from './helpers.ts';
+import {guidePath} from '../tests/guide-links.ts';
 
 // Count pixels in the unlit cable material on the real WebGL canvas. Reading
 // immediately after renderOnce also works without preserveDrawingBuffer.
@@ -25,7 +26,7 @@ function cablePixels(page: Page, variable = '--net'){
 }
 
 test('leaf–spine bundles appear in Design, follow Drill and clear in Learn', async ({page}) => {
-  const errors = await openApp(page, '/?lang=en#layout=1,2,gb300:3.3,ib:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5');
+  const errors = await openApp(page, guidePath('fabric-traffic', 'en'));
   const count = page.locator('#fabric3dCount');
   const toggle = page.locator('#fabric3d');
   await openMode(page, 'design');
@@ -84,12 +85,10 @@ test('dense plans let the user trace each leaf separately', async ({page}) => {
   expect(errors).toEqual([]);
 });
 
-for (const lang of ['en', 'zh']){
-  test('traffic trace locates both slots and clears the overloaded WebGL material in ' + lang, async ({page}) => {
-    const sx = lang === 'zh';
-    const layout = sx ? '4,2,gb300:3.3,sx:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5,@f:1_rail_sx'
-      : '1,2,gb300:3.3,ib:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5';
-    const errors = await openApp(page, '/?lang=' + lang + '#layout=' + layout);
+for (const lang of ['en', 'zh']) for (const sx of [false, true]){
+  const network = sx ? 'Spectrum-X' : 'InfiniBand';
+  test(`${network} traffic trace locates both slots and clears the overloaded WebGL material in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, guidePath('fabric-traffic', lang, sx ? 1 : 0));
     await openMode(page, 'drill');
     const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
     const before = await saved();
@@ -100,7 +99,9 @@ for (const lang of ['en', 'zh']){
     await page.locator('#ibToggle').click();
     const normalRed = await cablePixels(page, '--bad');
     await toggle.check();
-    await expect(trace).toContainText(sx ? 'R06_C05 / 槽位 1 → R06_C06 / 槽位 1' : 'R06_C05 / slot 1 → R06_C07 / slot 1');
+    const slot = lang === 'zh' ? '槽位 1' : 'slot 1';
+    const destination = sx ? 'R06_C06' : 'R06_C07';
+    await expect(trace).toContainText(`R06_C05 / ${slot} → ${destination} / ${slot}`);
     await expect(trace).toContainText('105.88%');
     await expect(trace).toHaveAttribute('data-over', 'true');
     const red = await cablePixels(page, '--bad');

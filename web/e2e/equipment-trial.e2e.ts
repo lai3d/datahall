@@ -1,9 +1,10 @@
 import {expect, test} from '@playwright/test';
 import {openApp, openMode} from './helpers.ts';
+import {guidePath} from '../tests/guide-links.ts';
 
 for (const lang of ['en', 'zh']){
   test('equipment assumptions check per-device load and keep the hall unchanged in ' + lang, async ({page}) => {
-    const errors = await openApp(page, '/?lang=' + lang);
+    const errors = await openApp(page, guidePath('equipment-assumptions', lang));
     await openMode(page, 'design');
     const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1'), document.querySelector('#verdictStatus')?.textContent]);
     const before = await saved();

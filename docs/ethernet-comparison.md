@@ -1,6 +1,6 @@
 # Comparing Ethernet switches
 
-In [Design](https://datahall.qfc.network/?lang=en#layout=3,2,gb300:3.3-4.3,mi355:6.3,helios:8.3,gb200:11.3,@2:4.3), expand **Compare Arista and Cisco Ethernet switches** below the back-end plan. Select one rack type in the viewed phase or try a single-rack example. The comparison uses the rail and oversubscription settings above it. It does not require a switch rack in the editor.
+In [Design](https://datahall.qfc.network/?lang=en#layout=5,2,gb300:3.3-4.3,mi355:6.3,helios:8.3~2,gb200:11.3,@2:4.3), expand **Compare Arista and Cisco Ethernet switches** below the back-end plan. Select one rack type in the viewed phase or try a single-rack example. The comparison uses the rail and oversubscription settings above it. It does not require a switch rack in the editor.
 
 ## Worked example
 
@@ -38,7 +38,7 @@ The [Arista 7060X6 specifications](https://www.arista.com/en/products/7060x6-ser
 
 ## 中文示例
 
-打开[分期机房](https://datahall.qfc.network/?lang=zh#layout=3,2,gb300:3.3-4.3,mi355:6.3,helios:8.3,gb200:11.3,@2:4.3)，进入「设计」，选择第 1 阶段，在后端网络规划下展开「对比 Arista 与 Cisco 以太网交换机」。也可以直接选择单柜示例，不会替换当前布局。
+打开[分期机房](https://datahall.qfc.network/?lang=zh#layout=5,2,gb300:3.3-4.3,mi355:6.3,helios:8.3~2,gb200:11.3,@2:4.3)，进入「设计」，选择第 1 阶段，在后端网络规划下展开「对比 Arista 与 Cisco 以太网交换机」。也可以直接选择单柜示例，不会替换当前布局。
 
 以一台 GB300 为例。两个平面各有 72 个 400G 接口，分成四轨。按 1:1 计算，每轨一台叶交换机，各接 18 条下行和 18 条上行。每平面共 72 条上行，需要两台 64 端口脊交换机，或者一台 128 端口脊交换机。两平面合计，Arista 32PE、64PE 和 Cisco GX2A 分别需要 12、10、12 台交换机，占用 12U、20U、24U。改为 2:1 后再关闭分轨，观察上行链路数和交换机台数的变化。
 

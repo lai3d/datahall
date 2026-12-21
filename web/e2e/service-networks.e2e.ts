@@ -1,11 +1,10 @@
 import {expect, test} from '@playwright/test';
 import {openApp, openMode} from './helpers.ts';
-
-const hall = '#layout=3,2,gb200:4.3-5.3-6.3-7.3-8.3-9.3-10.3-11.3,stor:2.5,@2:2.5';
+import {guidePath} from '../tests/guide-links.ts';
 
 for (const lang of ['en', 'zh']){
   test(`front-end and storage exercises isolate traffic edits and follow phase changes in ${lang}`, async ({page}) => {
-    const errors = await openApp(page, '/?lang=' + lang + hall);
+    const errors = await openApp(page, guidePath('service-networks', lang));
     await openMode(page, 'drill');
     const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
     const before = await saved();

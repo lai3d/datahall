@@ -1,10 +1,9 @@
 import {expect, test} from '@playwright/test';
 import {openApp, openMode} from './helpers.ts';
-
-const gb = 'gb300:3.3,ib:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5';
+import {guidePath} from '../tests/guide-links.ts';
 
 test('switch partitions and individual cable failures leave the powered GB300 hall unchanged', async ({page}) => {
-  const errors = await openApp(page, '/?lang=en#layout=1,2,' + gb);
+  const errors = await openApp(page, guidePath('fabric-traffic', 'en'));
   await openMode(page, 'drill');
   await page.locator('#stagePower').click();
   const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
@@ -40,7 +39,7 @@ test('switch partitions and individual cable failures leave the powered GB300 ha
 });
 
 test('failed physical IB racks keep their slots and the full-plan assumption is explicit', async ({page}) => {
-  const errors = await openApp(page, '/?lang=zh#layout=1,2,' + gb);
+  const errors = await openApp(page, guidePath('fabric-traffic', 'zh'));
   await openMode(page, 'drill');
   await page.locator('#drillUnit').selectOption('6,5');
   await page.locator('#drillToggle').click();
@@ -80,17 +79,16 @@ test('Rubin planes share physical slots and react to Design options and phases',
   expect(errors).toEqual([]);
 });
 
-for (const lang of ['en', 'zh']){
-  test(`a surviving bundle can be congested and relieved without editing the hall in ${lang}`, async ({page}) => {
-    const sx = lang === 'zh';
-    const layout = sx ? '4,2,gb300:3.3,sx:4.5-5.5-6.5,cdu:3.5,rpp:7.5,crah:8.5,@f:1_rail_sx' : '1,2,' + gb;
-    const errors = await openApp(page, '/?lang=' + lang + '#layout=' + layout);
+for (const lang of ['en', 'zh']) for (const sx of [false, true]){
+  const network = sx ? 'Spectrum-X' : 'InfiniBand';
+  test(`a surviving ${network} bundle can be congested and relieved without editing the hall in ${lang}`, async ({page}) => {
+    const errors = await openApp(page, guidePath('fabric-traffic', lang, sx ? 1 : 0));
     await openMode(page, 'drill');
     const saved = () => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1')]);
     const before = await saved();
     const status = page.locator('#trafficStatus'), demand = page.locator('#trafficDemand');
     const metric = (key: string) => page.locator(`#trafficResults [data-metric="${key}"] td`);
-    await expect(page.locator('#ibTitle')).toContainText(sx ? 'Spectrum-X' : 'InfiniBand');
+    await expect(page.locator('#ibTitle')).toContainText(network);
     await expect(demand).toHaveCount(0);
     await page.locator('#fabricTraffic summary').press('Enter');
     await expect(demand).toHaveValue('100');
