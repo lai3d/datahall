@@ -105,6 +105,7 @@ export interface Actions {
   undo(): void;
   redo(): void;
   resetView(): void;
+  aimAisle(pose: import('./aisle.ts').Pose | null): string | null;
   savePreview(): void;
   returnToDraft(): void;
   copyShareLink(): void;

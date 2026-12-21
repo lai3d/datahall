@@ -4,6 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {FabricBundle, SwitchAnchor} from './fabric-links.ts';
 import {clearFaces, faceMaps, sideMaps, switchSlotBand, METER_X} from './rack-faces.ts';
 import {CAT} from './catalog.ts';
+import {aisleRoom} from './aisle-room.ts';
+import type {Pose} from './aisle.ts';
 import {GRID, clamp, keyOf, centerX, newWidth, fits, occupiedCells} from './grid.ts';
 import {toItem} from './edit.ts';
 import {DEFAULT_FABRIC} from './fabric.ts';
@@ -28,6 +30,7 @@ type Ghost = THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
 // or something animates (a placement pop, or the powered-on glow and flow). An idle hall costs no GPU time, which matters
 // for laptop batteries and for CI, where WebGL is software rendered
 let dirty = true;
+let aisle: ReturnType<typeof aisleRoom> | null = null;
 const lastView = new THREE.Matrix4();
 // Powering on turns the hall lights down so the racks' own lights and the flow along the links carry the picture:
 // `ambience` runs from 0 (off) to 1 (on), turns the two lights down and fades the background, the floor and the grid lines toward NIGHT,
@@ -64,6 +67,7 @@ export function initScene(stage: HTMLElement): HTMLCanvasElement{
   stage.prepend(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
+  camera.layers.enable(1); // Only the editor sees selection outlines and placement previews.
   // Since three r155 lighting uses physical units; multiply intensity by π to match r128 brightness
   hemi = new THREE.HemisphereLight(0xffffff, 0x333333, HEMI);
   scene.add(hemi);
@@ -83,6 +87,7 @@ export function initScene(stage: HTMLElement): HTMLCanvasElement{
     // Portrait views (a phone with the panel folded away) keep the horizontal field of view of a square one, so the hall still fits across
     camera.fov = camera.aspect >= 1 ? FOV : Math.min(2 * Math.atan(Math.tan(FOV * Math.PI / 360) / camera.aspect) * 180 / Math.PI, 100);
     camera.updateProjectionMatrix();
+    aisle?.resize(camera.aspect);
     dirty = true;
   };
   new ResizeObserver(resize).observe(stage);
@@ -428,6 +433,7 @@ export function setOutline(): void{
   outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CX * .98 * (it.widthCells ?? 1), h + .1, CZ)),
     new THREE.LineBasicMaterial({color: col('--warn')}));
   outline.position.copy(cellPos(centerX(it), it.z)).setY((h + .1) / 2);
+  outline.layers.set(1);
   scene.add(outline);
 }
 
@@ -439,6 +445,7 @@ export function setGhost(cells: Pos[], type: string | null): void{
   while (ghosts.length < cells.length){
     const g = new THREE.Mesh(new THREE.BoxGeometry(CX * .92, 1, CZ * .94),
       new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: .25, depthWrite: false}));
+    g.layers.set(1);
     scene.add(g); ghosts.push(g);
   }
   ghosts.forEach((g, i) => {
@@ -461,6 +468,27 @@ export function retheme(): void{
   state.items.forEach((it, key) => { removeMesh(it); it.mesh = addMesh(key, it); });
   ghosts.splice(0).forEach(g => { scene.remove(g); g.geometry.dispose(); });
   rebuildLinks(); setOutline();
+}
+
+// Keep orbit controls on their original camera. Only the active view changes.
+// The center ray names the same visible device as the reticle, including dimmed racks.
+export function aimAisle(pose: Pose | null): string | null{
+  dirty = true;
+  if (!pose){
+    if (aisle){ scene.remove(aisle.group); aisle.dispose(); aisle = null; }
+    return null;
+  }
+  if (!aisle){
+    aisle = aisleRoom();
+    aisle.resize(camera.aspect);
+    scene.add(aisle.group);
+    applyPops(Infinity);
+    itemRoot.updateMatrixWorld(true);
+  }
+  aisle.aim(pose);
+  ray.setFromCamera(new THREE.Vector2(0, 0), aisle.camera);
+  const hit = ray.intersectObjects(itemRoot.children, true).find(h => h.object.visible);
+  return hit ? hit.object.userData.key as string : null;
 }
 
 function ndc(e: {clientX: number; clientY: number}): THREE.Vector2{
@@ -505,7 +533,14 @@ function applyPops(now: number){
   });
 }
 
-export function renderOnce(): void{ applyPops(Infinity); stepAmbience(Infinity); updateFlows(performance.now()); camera.updateMatrixWorld(); renderer.render(scene, camera); }
+export function renderOnce(): void{
+  applyPops(Infinity);
+  stepAmbience(Infinity);
+  updateFlows(performance.now());
+  const active = aisle?.camera ?? camera;
+  active.updateMatrixWorld();
+  renderer.render(scene, active);
+}
 
 // PNG of the 3D view at its current size. toBlob copies the canvas in the same task as the render, so the
 // renderer does not need preserveDrawingBuffer
@@ -542,13 +577,14 @@ export function startLoop(): void{
       mats.forEach(m => { m.emissiveIntensity = k; });
     });
     const animating = fading || pops.size > 0 || (state.powered && !reduce) || (state.powered && now - state.powerStart < 3000);
-    camera.updateMatrixWorld();
-    const moved = !camera.matrixWorld.equals(lastView);
+    const active = aisle?.camera ?? camera;
+    active.updateMatrixWorld();
+    const moved = !active.matrixWorld.equals(lastView);
     if (dirty || moved || animating){
       applyPops(now);
       updateFlows(now);
-      renderer.render(scene, camera);
-      lastView.copy(camera.matrixWorld);
+      renderer.render(scene, active);
+      lastView.copy(active.matrixWorld);
       dirty = false;
     }
     requestAnimationFrame(frame);
