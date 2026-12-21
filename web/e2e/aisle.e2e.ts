@@ -64,6 +64,8 @@ for (const lang of ['en', 'zh']){
 }
 
 test('walking the powered failure drill distinguishes the offline CDU and its overloaded neighbor', async ({page}) => {
+  // Inspect the steady state with the animated supply dots turned off.
+  await page.emulateMedia({reducedMotion: 'reduce'});
   const errors = await openApp(page, guidePath('aisle-inspection', 'zh'));
   await openMode(page, 'drill');
   await page.locator('#stagePower').click();
