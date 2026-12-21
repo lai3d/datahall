@@ -312,6 +312,21 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #sensitivity tr[data-metric=change] td{color:var(--muted)}
 #sensitivity .sources{overflow-wrap:anywhere}
 
+#serviceNetworks{margin:16px 0 0;border-block:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#serviceNetworks summary{cursor:pointer;font-weight:600;padding:8px 0;color:var(--coolant)}
+#serviceNetworks>summary{font-size:15px}
+.service-case{padding:10px;margin-block:8px;border-radius:8px;background:var(--bg)}
+.service-case h3,.service-case p{margin:0 0 4px}
+.service-case [role=status]{margin:6px 0;border-left:3px solid var(--warn);padding:4px 8px}
+.service-case [data-state=short]{border-color:var(--bad)}
+.service-case [data-state=pass]{border-color:var(--ok)}
+.service-fields label{display:grid;grid-template-columns:1fr 85px;align-items:center;gap:8px;margin-bottom:6px}
+.service-fields input{font:inherit;min-width:0;padding:4px;border:1px solid var(--line);color:var(--ink);background:var(--panel);border-radius:4px}
+.service-case table{width:100%;table-layout:fixed;border-collapse:collapse}
+.service-case :is(th,td){padding:4px 0 4px 4px;border-bottom:1px solid var(--line);text-align:right}
+.service-case th:first-child{text-align:left;font-weight:500;width:40%}
+.service-case td[data-short=true],.service-case [role=alert],.service-fields input:invalid{color:var(--bad)}
+.service-plan{margin-top:8px}
 #powerChain{font-size:13px;font-variant-numeric:tabular-nums}
 #powerChain .sub{margin:6px 0}
 #chainOutage button{flex:1;font-weight:600}
