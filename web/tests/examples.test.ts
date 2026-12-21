@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {CAT} from '../src/catalog.ts';
-import {GRID, keyOf} from '../src/grid.ts';
+import {GRID, keyOf, newWidth} from '../src/grid.ts';
 import {toEntry, toItems} from '../src/edit.ts';
 import {blockingReasons, singlePointsOfFailure} from '../src/redundancy.ts';
 import {growthPlan} from '../src/growth.ts';
@@ -11,6 +11,7 @@ import {check, examples} from '../src/examples.ts';
 import type {Example} from '../src/examples.ts';
 import type {Entry, Item} from '../src/types.ts';
 import {readFileSync} from 'node:fs';
+import {guideLayouts} from './guide-links.ts';
 
 const ALL = examples(CAT, GRID);
 const cases = ALL.map(ex => [ex.id, ex] as [string, Example]);
@@ -97,5 +98,30 @@ describe('docs/examples.md', () => {
   it('is what the generator writes today (run npm run examples after changing an example)', async () => {
     const {DOC_PATH, buildDoc} = await import('../scripts/examples-doc.ts');
     expect(readFileSync(DOC_PATH, 'utf8')).toBe(buildDoc());
+  });
+});
+
+describe('published walkthroughs', () => {
+  for (const guide of ['equipment-assumptions', 'ethernet-comparison', 'fabric-traffic', 'rack-inspector', 'service-networks']){
+    it(guide + ' uses the same valid, current layouts in both languages', () => {
+      const hashes = guideLayouts(guide, 'en');
+      expect(hashes).toHaveLength(guide === 'fabric-traffic' ? 2 : 1);
+      expect(guideLayouts(guide, 'zh')).toEqual(hashes);
+      for (const hash of hashes){
+        const hall = decodeLayout(hash, CAT, GRID);
+        if (!hall) throw new Error(guide + ': cannot open ' + hash);
+        expect(hall.warnings, hash).toEqual([]);
+        expect(hall.list.length).toBeGreaterThan(0);
+        for (const item of toItems(hall.list)) expect(item.widthCells ?? 1, item.type).toBe(newWidth(item.type));
+        expect('#' + encodeLayout(hall)).toBe(hash);
+      }
+    });
+  }
+
+  it('links the demo and launch copy to the tested broken and redundant halls', () => {
+    const broken = '#' + encodeLayout(byId('broken').layout);
+    const redundant = '#' + encodeLayout(byId('n1').layout);
+    expect(guideLayouts('launch-copy', 'en')).toEqual([broken, broken]);
+    expect(guideLayouts('launch-copy', 'zh')).toEqual([broken, broken, redundant]);
   });
 });

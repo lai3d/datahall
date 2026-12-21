@@ -130,6 +130,7 @@ Dates are when the work merged to main. P0–P4 in historical entries refer to g
 - ✅ Versioned exports: `.usda` and `layout.json` name the catalog data version and the model version; imports flag a different catalog (2026-09-18).
 
 **Reach and craft**
+- ✅ [Walkthrough checks](../web/tests/examples.test.ts). Browser tests open the layouts from five bilingual guides. Checks cover both languages, current rack widths, link round trips and the launch demo’s starting and redundant halls (2026-12-21).
 - ✅ [15-second power-on demo](images/datahall.gif) and [MP4](images/datahall.mp4). Follow eight GB200 racks through four failed checks, one-click repair and live supply flows. The [recording workflow](../.github/workflows/demo.yml) regenerates both files (2026-12-21).
 - ✅ [English and Chinese launch drafts](launch-copy.md). Start with Show HN and Zhihu, with X and WeChat follow-ups. Example tests verify equipment counts, IT load and single points of failure (2026-12-21).
 - ✅ Embed a read-only hall in an article with **Copy embed code** in Share. [The `?embed` view](../README.md#embed-a-hall-in-an-article) shows the 3D layout and a short English or Chinese caption. It uses the shared design or a GB200 example and leaves the reader’s draft untouched (2026-12-19).

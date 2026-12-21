@@ -1,7 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 import {clickTop, openApp} from './helpers.ts';
+import {guidePath} from '../tests/guide-links.ts';
 
-const layout = '#layout=1,5,gb300:4.3,helios:6.3,ib:8.3,kyber:10.3,vr200:12.3';
 const saved = (page: Page) => page.evaluate(() => [location.href, localStorage.getItem('dchall.v1'), document.querySelector('#verdictStatus')?.textContent]);
 
 // Sample the close-up's actual rendering, including transparent background.
@@ -25,7 +25,7 @@ function image(page: Page){
 
 for (const lang of ['en', 'zh']){
   test('inspect real tray counts, rotate and isolate a 3D unit without editing the hall in ' + lang, async ({page}) => {
-    const errors = await openApp(page, '/?lang=' + lang + layout);
+    const errors = await openApp(page, guidePath('rack-inspector', lang));
     const before = await saved(page);
     const dialog = page.locator('#rackInspector'), canvas = dialog.locator('canvas');
     const count = dialog.locator('#inspectCount'), trigger = page.locator('#inspectRack');
@@ -61,6 +61,14 @@ for (const lang of ['en', 'zh']){
     await expect(trigger).toBeFocused();
     expect(await saved(page)).toEqual(before);
 
+    // The guide's Helios spans two cells. Open the rack from its right half.
+    await clickTop(page, 7, 3);
+    await trigger.click();
+    await expect(canvas).toHaveAttribute('data-state', 'ready');
+    await expect(dialog.locator('#inspectTitle')).toContainText('Helios');
+    await expect(count).toContainText('18 × 4 = 72 GPU');
+    await expect(dialog.locator('[data-kind="scaleup"] b')).toHaveText('× 6');
+    await dialog.locator('#inspectClose').click();
     await clickTop(page, 8, 3);
     await trigger.click();
     await expect(canvas).toHaveAttribute('data-state', 'ready');

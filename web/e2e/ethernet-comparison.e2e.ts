@@ -1,9 +1,10 @@
 import {expect, test} from '@playwright/test';
 import {openApp, openMode} from './helpers.ts';
+import {guidePath} from '../tests/guide-links.ts';
 
 for (const lang of ['en', 'zh']){
   test('Ethernet comparison follows rack types, phase and fabric settings in ' + lang, async ({page}) => {
-    const errors = await openApp(page, '/?lang=' + lang + '#layout=3,2,gb300:3.3-4.3,mi355:6.3,helios:8.3,gb200:11.3,@2:4.3');
+    const errors = await openApp(page, guidePath('ethernet-comparison', lang));
     await openMode(page, 'design');
     const panel = page.locator('#ethernetComparison'), select = panel.locator('#ethernetRack');
     const row = (key: string) => panel.locator('[data-metric="' + key + '"] td');
