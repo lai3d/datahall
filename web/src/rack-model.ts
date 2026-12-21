@@ -29,7 +29,7 @@ class Boxes {
   }
 }
 
-function cabinet(b: Boxes, width: number, height: number){
+function cabinet(b: Boxes, width: number, height: number, lowest: RackUnit){
   for (const sign of [-1, 1]){
     const x = sign * (width / 2 - .015);
     for (const z of [-.515, .515]){
@@ -39,6 +39,19 @@ function cabinet(b: Boxes, width: number, height: number){
     b.box(x, height / 2, -.4, .023, height - .08, .05, '#466c84');
     for (const y of [.2, .5, .8]) b.box(x, height * y, 0, .024, .027, 1, frame);
   }
+  // Blanking panels below the last occupied position and perforated mounting rails.
+  const blankHeight = lowest.center - lowest.height / 2 - .055;
+  const panels = Math.max(1, Math.round(blankHeight / .16));
+  if (blankHeight > .04){
+    for (let i = 0; i < panels; i++){
+      const y = .055 + (i + .5) * blankHeight / panels;
+      b.box(0, y, .491, width - .064, blankHeight / panels - .006, .035, frame);
+      b.box(0, y + blankHeight / panels * .35, .51, width - .09, .004, .005, '#52697b');
+      for (const sign of [-1, 1]) b.box(sign * (width / 2 - .051), y, .511, .01, .01, .006, dark);
+    }
+  }
+  for (const sign of [-1, 1]) for (let i = 0; i < 42; i++)
+    b.box(sign * (width / 2 - .015), .075 + i * (height - .15) / 41, .546, .01, .011, .009, steel);
   b.box(0, height / 2, -.53, width - .06, height - .09, .024, dark);
   for (const y of [.025, height - .025]) b.box(0, y, 0, width, .05, 1.09, frame);
   b.box(0, height - .023, .549, width * .8, .009, .008, light);
@@ -49,10 +62,18 @@ function cabinet(b: Boxes, width: number, height: number){
 
 // One raised package per catalog GPU/NPU or CPU. Package positions, heat
 // spreaders, vents and the board itself are illustrative, not a PCB diagram.
-function board(b: Boxes, unit: RackUnit, w: number, y: number){
+function board(b: Boxes, unit: RackUnit, w: number, y: number, lid: string){
   const {gpus = 0, cpus = 0} = unit.part;
-  const lid = unit.part.kind === 'npunode' ? '#70aaff' : '#87df90';
   b.box(0, y, .06, w * .94, .004, .88, '#10655d');
+  // Fine parallel traces and edge rails give the packages distinct silhouettes.
+  for (const sign of [-1, 1]){
+    b.box(sign * w * .479, y, .02, .012, .022, .94, edge);
+    for (let i = 0; i < 4; i++){
+      const x = sign * w * (.392 + .017 * i);
+      b.box(x, y + .003, .17, .003, .002, .53, '#53b4a3');
+      b.box(x, y + .005, .434, .005, .006, .018, '#e3bf7e');
+    }
+  }
   const chips = (count: number, columns: number, z: number, color: string) => {
     if (!count) return;
     const spacing = w * .78 / columns;
@@ -60,9 +81,14 @@ function board(b: Boxes, unit: RackUnit, w: number, y: number){
     for (let i = 0; i < count; i++){
       const x = (i % columns - (columns - 1) / 2) * spacing, depth = z - Math.floor(i / columns) * .153;
       b.box(x, y + .005, depth, width, .008, .128, '#122534');
+      for (let pad = 0; pad < 8; pad++){
+        for (const sign of [-1, 1]) b.box(x + (pad - 3.5) * width / 9, y + .006, depth + sign * .066, .005, .003, .006, '#e5bf82');
+      }
       b.box(x, y + .011, depth, width * .86, .005, .11, color);
       b.box(x, y + .016, depth, width * .58, .005, .07, '#dbe6e6');
       for (const sign of [-1, 1]) b.box(x, y + .015, depth + sign * .045, width * .6, .003, .006, '#50646a');
+      for (let ridge = -2; ridge <= 2; ridge++)
+        b.box(x, y + .019, depth + ridge * .011, width * .47, .002, .004, '#849ba8');
     }
   };
   chips(gpus, gpus > 4 ? 4 : 2, .36, lid);
@@ -74,10 +100,10 @@ function board(b: Boxes, unit: RackUnit, w: number, y: number){
   }
 }
 
-function moduleBoxes(b: Boxes, unit: RackUnit, width: number, selected: boolean){
+function moduleBoxes(b: Boxes, unit: RackUnit, width: number, selected: boolean, gpu: string){
   const {part, center: y} = unit, w = width - .074, h = unit.height * .9;
-  const color = selected ? highlight : palette[part.kind];
-  const exposed = selected && !!part.gpus;
+  const color = selected ? highlight : part.gpus ? gpu : palette[part.kind];
+  const exposed = selected && !!(part.gpus || part.psus);
   // Chassis, faceplate, paired handles and runners on each side.
   b.box(0, y - (exposed ? .012 : 0), 0, w, h - (exposed ? .024 : 0), .998, selected ? steel : frame);
   b.box(0, y, .507, w, h, .026, selected ? '#405265' : dark);
@@ -102,24 +128,40 @@ function moduleBoxes(b: Boxes, unit: RackUnit, width: number, selected: boolean)
       b.box(x, y, .23, w * .75 / part.psus, h * .86, .59, steel);
       b.box(x, y, .53, w * .54 / part.psus, h * .56, .015, dark);
       b.box(x, y, .542, .013, h * .26, .009, light);
+      if (selected){
+        const panel = w * .76 / part.psus, top = y + h / 2;
+        b.box(x, top - .01, .02, panel, .021, .965, '#597085');
+        b.box(x, top + .002, .34, panel * .86, .004, .18, edge);
+        b.box(x, top + .003, .44, panel * .8, .006, .014, highlight);
+        for (let vent = 0; vent < 12; vent++)
+          b.box(x, top + .002, -.29 + vent * .04, panel * .72, .004, .017, dark);
+      }
     }
   } else {
     for (let i = 0; i < 18; i++) b.box((i - 8.5) * w * .04, y + h * .035, .522, w * .023, h * .46, .006, frame);
   }
-  if (exposed) board(b, unit, w, y + h / 2 - .022);
-  else if (selected){
-    for (let i = 0; i < 10; i++) b.box(0, y + h / 2, .08 + i * .034, w * .66, .004, .013, dark);
+  if (selected && part.gpus) board(b, unit, w, y + h / 2 - .022, gpu);
+  else if (selected && !part.psus){
+    const top = y + h / 2;
+    b.box(0, top, .01, w * .94, .006, .92, '#53677b');
+    for (const sign of [-1, 1]){
+      const x = sign * w * .22;
+      for (let i = 0; i < 17; i++) b.box(x, top + .004, -.31 + i * .038, w * .35, .003, .018, dark);
+      b.box(x, top + .005, .38, w * .34, .004, .018, palette[part.kind]);
+      for (const z of [-.42, .44]) b.box(sign * w * .435, top + .005, z, .016, .004, .016, edge);
+    }
   }
 }
 
 export function buildRackModel(rack: CatalogItem, units: RackUnit[], active: number){
   const width = newWidth(rack.id) === 2 ? 1.12 : .56;
   const fixed = new Boxes(), movable = new Boxes();
-  cabinet(fixed, width, rack.h);
+  const gpu = rack.c === '--huawei' ? '#70aaff' : rack.c === '--amd' ? '#ef78aa' : '#87df90';
+  cabinet(fixed, width, rack.h, units[units.length - 1]);
   units.forEach((unit, i) => {
     const batch = i === active ? movable : fixed;
     batch.owner = i;
-    moduleBoxes(batch, unit, width, i === active);
+    moduleBoxes(batch, unit, width, i === active, gpu);
   });
   const geometry = new THREE.BoxGeometry(), material = new THREE.MeshStandardMaterial({metalness: .18, roughness: .58});
   const body = fixed.mesh(geometry, material), tray = movable.mesh(geometry, material);

@@ -1104,7 +1104,7 @@ const zh: typeof en = {
   inspectIsolate: '单独查看所选部件',
   inspectAll: '返回整柜',
   inspectLogicalPorts: '个逻辑端口',
-  inspectChips: '绿色或蓝色表示加速器，金色表示有数量记录的 CPU。按同类单元数量换算整柜总数。',
+  inspectChips: '绿色、玫红色或蓝色表示加速器，金色表示有数量记录的 CPU。按同类单元数量换算整柜总数。',
   inspectInternal: '这些托盘在同一机柜内连接计算单元，不计入跨柜网络端口。',
   inspectRating: '电源架的额定功率表示供电能力。机柜的实际功耗取决于负载。',
   inspectPorts: '每个色块代表一个逻辑端口。一个物理接口可以引出多条逻辑链路。',

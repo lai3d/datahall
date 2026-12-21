@@ -1122,7 +1122,7 @@ export default {
   inspectIsolate: 'Inspect this unit alone',
   inspectAll: 'Show full rack',
   inspectLogicalPorts: 'logical ports',
-  inspectChips: 'Green or blue marks accelerators. Gold marks CPUs where the count is known. Multiply by the number of units to get the rack total.',
+  inspectChips: 'Green, rose or blue marks accelerators. Gold marks CPUs where the count is known. Multiply by the number of units to get the rack total.',
   inspectInternal: 'These trays connect compute units inside the rack. They contribute no ports to the network between racks.',
   inspectRating: 'A shelf rating describes power capacity. Rack power draw depends on the load.',
   inspectPorts: 'Each mark represents one logical port. A physical connector can carry several logical links.',

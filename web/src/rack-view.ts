@@ -52,8 +52,10 @@ export function createRackView(canvas: HTMLCanvasElement, rack: CatalogItem, uni
   });
   resize.observe(canvas);
   const reset = () => {
-    yaw = state.isolated ? 25 : 38;
-    pitch = state.isolated ? 49 : 21;
+    const {part} = units[state.active];
+    // Boards and power modules read best from above. Switches need a clear view of the front ports.
+    const orbit = !state.isolated ? [38, 21] : part.gpus ? [24, 51] : part.psus ? [21, 31] : [11, 9];
+    [yaw, pitch] = orbit;
   };
   const update = (next: RackViewState) => {
     if (!model || state.active !== next.active){
@@ -61,7 +63,8 @@ export function createRackView(canvas: HTMLCanvasElement, rack: CatalogItem, uni
       model = buildRackModel(rack, units, next.active);
       scene.add(model.group);
     }
-    const changedMode = state.isolated !== next.isolated;
+    const changedMode = state.isolated !== next.isolated ||
+      (next.isolated && units[state.active]?.part !== units[next.active].part);
     state = next;
     if (changedMode) reset();
     model.body.visible = !state.isolated;
