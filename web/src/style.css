@@ -392,6 +392,14 @@ dialog.method::backdrop{background:rgb(0 0 0 / .45)}
 #ibDrill table{width:100%;border-collapse:collapse;font-size:13px}
 #ibDrill :is(th,td){padding:4px;border-bottom:1px solid var(--line);text-align:right}
 #ibDrill th:first-child{text-align:left;font-weight:500}
+#fabricTraffic{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px}
+#fabricTraffic summary{cursor:pointer;font-weight:600}
+#trafficDemand{display:block;width:100%;margin:0;accent-color:var(--net)}
+#trafficStatus{margin:8px 0;padding:6px 8px;font-size:13px;background:var(--bg);border-left:3px solid var(--ok)}
+#trafficStatus[data-state=overloaded],#trafficStatus[data-state=disconnected]{border-color:var(--bad)}
+#trafficResults{table-layout:fixed}
+#trafficResults :is(th,td){vertical-align:top}
+#trafficReduce{margin-top:8px}
 #ibN1 caption{font-weight:600;text-align:left;margin-top:12px}
 #ibN1 td[data-pass=true]{color:var(--ok)}
 #ibN1 td[data-pass=false],#ibResults td[data-changed=true]{font-weight:600;color:var(--bad)}

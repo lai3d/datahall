@@ -1,6 +1,8 @@
 import {useMemo, useState} from 'react';
 import {FabricLinks, PlaneSelect, type LinkControls} from './fabric-links-panel.tsx';
-import type {FabricPlane, HallFabric} from './fabric.ts';
+import {CAT} from './catalog.ts';
+import {rackFabric, type FabricPlane, type HallFabric} from './fabric.ts';
+import {TrafficPanel, type TrafficChoice} from './fabric-traffic-panel.tsx';
 import {connectivity, unavailableSwitches, type FabricFault} from './fabric-drill.ts';
 import {equipmentName} from './grid.ts';
 import {getLang, tr} from './i18n.ts';
@@ -30,6 +32,8 @@ const initial = {plane: 0, index: 0, target: 0, simulate: false, assume: false};
 
 export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; controls: LinkControls}){
   const [choice, set] = useState(initial);
+  const [open, setOpen] = useState(false);
+  const [traffic, setTraffic] = useState<TrafficChoice>({pattern: 'remote', percent: 100});
   const visible = state.ui.mode === 'drill';
   const plane = visible ? fabric.planes[choice.plane] : undefined;
   // The editor remounts this exercise on wiring or IB rack availability
@@ -46,19 +50,22 @@ export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; contro
   const result = useMemo(() => plane && baseline && choice.simulate
     ? connectivity(plane, baseline.offline, options[choice.target].fault) : null, [plane, baseline, options, choice]);
   if (!visible) return null;
-  if (!plane || !baseline) return <><h2>{tr('ibTitle')}</h2><p id="ibEmpty" className="sub">{tr('ibEmpty')}</p></>;
+  const spectrum = fabric.network === 'spectrumx';
+  const title = tr(spectrum ? 'sxDrillTitle' : 'ibTitle');
+  if (!plane || !baseline) return <><h2>{title}</h2><p id="ibEmpty" className="sub">{tr('ibEmpty')}</p></>;
 
   const {unavailable, missing, offline, base} = baseline;
   const now = result ?? base;
+  const gbps = rackFabric(CAT[plane.type], fabric.network)!.nicGbps;
   const {n1} = base;
   const {oversubscription, railOptimized} = state.fabric;
   return (
     <section id="ibDrill" aria-labelledby="ibTitle">
-      <h2 id="ibTitle">{tr('ibTitle')}</h2>
+      <h2 id="ibTitle">{title}</h2>
       <p className="sub">{tr('repFabricOptions', {net: tr(state.fabric.network === 'spectrumx' ? 'fabricNetSpectrumx' : 'fabricNetX800'), r: oversubscription, rails: tr(railOptimized ? 'repRailsOn' : 'repRailsOff')})}</p>
       <PlaneSelect id="ibPlane" planes={fabric.planes} index={choice.plane} onChange={plane => set({...initial, plane})} />
       {unavailable.size > 0 && <div id="ibUnavailable">
-        {tr('ibUnavailable', {need: missing, n: unavailable.size - missing})}
+        {tr(spectrum ? 'sxUnavailable' : 'ibUnavailable', {need: missing, n: unavailable.size - missing})}
         <label><input id="ibAssume" type="checkbox" checked={choice.assume}
           onChange={e => set({...initial, plane: choice.plane, assume: e.target.checked})} /> {tr('ibAssume')}</label>
       </div>}
@@ -94,6 +101,11 @@ export function FabricDrillPanel({fabric, controls}: {fabric: HallFabric; contro
           {choice.simulate && <td data-changed={now[k] !== base[k]}>{now[k]}</td>}
         </tr>)}</tbody>
       </table>
+      <details id="fabricTraffic" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+        <summary>{tr('trafficTitle')}</summary>
+        {open && <TrafficPanel base={base} result={result} gbps={gbps} label={i => label(plane, i)}
+          choice={traffic} change={setTraffic} />}
+      </details>
       {n1 ? <table id="ibN1">
         <caption>{tr('ibN1')}</caption>
         <thead><tr><th scope="col">{tr('ibPart')}</th><th scope="col">{tr('ibCritical')}</th><th scope="col">N+1</th></tr></thead>

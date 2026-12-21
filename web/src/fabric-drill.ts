@@ -1,4 +1,4 @@
-// Connectivity within one independent X800 plane. Each access link represents
+// Connectivity within one independent back-end plane. Each access link represents
 // one NIC. A trunk is a bundle of parallel, bidirectional logical links.
 import type {FabricPlane} from './fabric.ts';
 import {keyOf} from './grid.ts';
@@ -74,5 +74,8 @@ export function connectivity(plane: FabricPlane, unavailable: ReadonlySet<number
   // Only certify a complete, healthy baseline. The spare path check says
   // nothing about the throughput of surviving paths.
   const n1 = connected && !fault && !unavailable.size ? {critical, total} : null;
-  return {endpoints, attached, links, groups, largest, connected, n1};
+  // Traffic calculations must use the same live link counts and unchanged slot assignments.
+  return {endpoints, attached, links, groups, largest, connected, n1, ports, neighbors};
 }
+
+export type Connectivity = ReturnType<typeof connectivity>;
