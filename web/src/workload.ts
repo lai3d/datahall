@@ -6,6 +6,7 @@ import {GRID} from './grid.ts';
 import type {Item} from './types.ts';
 
 export interface Workload {type: string; jobs: number; perJob: number}
+export const acceleratorUnit = (type: string) => type === 'cm384' ? 'NPU' : 'GPU';
 export const MAX_JOB_INPUT = 100_000;
 export const validCount = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX_JOB_INPUT;
 
