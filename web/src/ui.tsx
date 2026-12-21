@@ -41,6 +41,7 @@ import {hallModel} from './model.ts';
 import {PinnedPanel} from './pinned-panel.tsx';
 import {DrillPanel} from './drill-panel.tsx';
 import {CoolingPanel} from './cooling-panel.tsx';
+import {ServiceNetworks} from './service-networks-panel.tsx';
 import {PowerChainPanel} from './power-chain-panel.tsx';
 import {BudgetPanel} from './budget-panel.tsx';
 import {LibraryPanel} from './library-panel.tsx';
@@ -207,6 +208,7 @@ function Editor({model, version}: {model: HallModel; version: number}){
         <PowerChainPanel model={model} />
         <CoolingPanel model={model} />
         <FabricDrillPanel key={drillKey} fabric={fabric} controls={controls} />
+        <ServiceNetworks model={model} />
       </ModePanel>
       <Share notice={state.ui.share} />
       <Usd notice={state.ui.usd} />
