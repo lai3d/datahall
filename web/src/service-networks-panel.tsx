@@ -10,6 +10,7 @@ const rate = (value: number) => value + ' Gb/s';
 
 function NetworkCase({service, racks}: {service: Service; racks: ReturnType<typeof serviceRacks>}){
   const [draft, set] = useState<Inputs>({});
+  const [editing, setEditing] = useState(false);
   if (!racks.compute) return null;
   const storage = service === 'storage';
   const name = tr(storage ? 'serviceStorage' : 'serviceFront');
@@ -37,7 +38,7 @@ function NetworkCase({service, racks}: {service: Service; racks: ReturnType<type
     <h3 id={title}>{name}</h3>
     {result && <p>{tr('serviceAccess', {n: inputs.accessLinks, gbps: inputs.accessRate})} → {tr(storage ? 'serviceStoreSide' : 'serviceGateSide',
       {racks: storage ? racks.storage : 1, n: inputs.serviceLinks, gbps: inputs.serviceRate})}</p>}
-    <details className="service-fields">
+    <details className="service-fields" open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
       <summary>{tr('serviceEdit')}</summary>
       {(Object.keys(fields) as (keyof ServiceInputs)[]).map(key =>
         <label key={key}>{tr(fields[key])}

@@ -43,6 +43,7 @@ for (const lang of ['en', 'zh']){
     await openMode(page, 'drill');
     await expect(storageStatus).toHaveAttribute('data-state', 'missing');
     await expect(store.locator('table')).toHaveCount(0);
+    await expect(demand).toBeVisible();
     await expect(demand).toHaveValue('40');
     await expect(frontStatus).toHaveAttribute('data-state', 'pass');
     await openMode(page, 'design');
