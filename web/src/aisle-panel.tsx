@@ -80,11 +80,16 @@ function AisleDialog({visit: {plan, start}, model, aim, close}: {visit: Visit; m
     setPose(p);
     viewport.current?.focus();
   }
+  // Restore native focus first. The queued close event can otherwise arrive
+  // after the user has already pressed Enter to begin the next visit.
+  const leave = () => {
+    dialog.current?.close();
+    close();
+  };
   useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
     viewport.current?.focus();
-    const leave = () => el.close();
     window.addEventListener('hashchange', leave);
     window.addEventListener('blur', stop);
     return () => {
@@ -115,7 +120,7 @@ function AisleDialog({visit: {plan, start}, model, aim, close}: {visit: Visit; m
     };
     frame.current = requestAnimationFrame(tick);
   }
-  return <dialog id="aisle" ref={dialog} onClose={close} aria-labelledby="aisleTitle"
+  return <dialog id="aisle" ref={dialog} onCancel={e => { e.preventDefault(); leave(); }} aria-labelledby="aisleTitle"
     onKeyDown={e => {
       e.stopPropagation();
       const k = e.key.toLowerCase();
@@ -153,7 +158,7 @@ function AisleDialog({visit: {plan, start}, model, aim, close}: {visit: Visit; m
         </option>)}
       </select>
       <button id="aisleHome" type="button" onClick={() => go(start)}>{tr('camReset')}</button>
-      <button id="aisleClose" type="button" onClick={() => dialog.current?.close()}>{tr('aisleClose')} · Esc</button>
+      <button id="aisleClose" type="button" onClick={leave}>{tr('aisleClose')} · Esc</button>
     </div>
     <div id="aisleReading" aria-live="polite">
       <Reading model={model} target={target} go={go} plan={plan} />

@@ -104,3 +104,21 @@ test('the aisle reserves later equipment, and navigating to another hall exits t
   await page.locator('#aisleClose').click();
   expect(errors).toEqual([]);
 });
+
+test('Esc followed immediately by Enter reopens each inspection from its own button', async ({page}) => {
+  const errors = await openApp(page, guidePath('aisle-inspection', 'en'));
+  await openMode(page, 'drill');
+  await clickTop(page, 4, 3);
+  for (const [trigger, inside] of [['#aisleOpen', '#aisleView'], ['#inspectRack', '#inspectClose']]){
+    await page.locator(trigger).click();
+    await expect(page.locator(inside)).toBeFocused();
+    await page.keyboard.press('Escape');
+    // Do not wait for the native dialog close event between these keystrokes.
+    await page.keyboard.press('Enter');
+    await expect(page.locator(inside)).toBeFocused();
+    if (inside === '#inspectClose') await expect(page.locator('#rackInspector canvas')).toHaveAttribute('data-state', 'ready');
+    await page.keyboard.press('Escape');
+    await expect(page.locator(trigger)).toBeFocused();
+  }
+  expect(errors).toEqual([]);
+});

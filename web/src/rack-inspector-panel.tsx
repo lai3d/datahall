@@ -51,16 +51,22 @@ function RackDialog({rack, describe, close}: Props & {close(): void}){
     if (status === 'ready') view.current?.update({active, pull, isolated});
   }, [active, pull, isolated, status]);
 
+  // Release the view before the next activation, even when Esc and Enter
+  // arrive before the browser dispatches its queued close event.
+  const leave = () => {
+    dialog.current?.close();
+    close();
+  };
   const choose = (p: Part, n = 1) => select(units.findIndex(u => u.part === p && u.number === n));
   const ready = status === 'ready';
   const perUnit = part.gpus ?? part.ports ?? part.psus;
   const measure = part.gpus ? part.kind === 'npunode' ? 'NPU' : 'GPU' : part.ports ? tr('inspectLogicalPorts') : 'PSU';
   const name = tr(PART_NAMES[part.kind]);
-  return <dialog id="rackInspector" ref={dialog} aria-labelledby="inspectTitle" onClose={close}
-    onKeyDown={e => e.stopPropagation()} onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
+  return <dialog id="rackInspector" ref={dialog} aria-labelledby="inspectTitle" onCancel={e => { e.preventDefault(); leave(); }}
+    onKeyDown={e => e.stopPropagation()} onClick={e => { if (e.target === dialog.current) leave(); }}>
     <div className="method-head">
       <h2 id="inspectTitle">{tr('hParts')} · {catName(rack)}</h2>
-      <button id="inspectClose" type="button" onClick={() => dialog.current?.close()}>{tr('methodClose')}</button>
+      <button id="inspectClose" type="button" onClick={leave}>{tr('methodClose')}</button>
     </div>
     <div className="inspector-body">
       <div className="inspector-stage">
