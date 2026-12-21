@@ -1,5 +1,6 @@
 import {useState, type ReactNode} from 'react';
 import type {Actions} from './ui.tsx';
+import {AisleVisit} from './aisle-panel.tsx';
 import {DrillImpact} from './drill-impact.tsx';
 import {CAT} from './catalog.ts';
 import {equipmentName, keyOf} from './grid.ts';
@@ -11,7 +12,7 @@ import {state} from './state.ts';
 
 // Failure drill: current failure count, and the N+1 check of the planned layout ignoring the drill
 const MAX_SPOF = 5;
-type DrillActions = Pick<Actions, 'restoreAll' | 'toggleFailed' | 'cascade' | 'backDrill'>;
+type DrillActions = Pick<Actions, 'restoreAll' | 'toggleFailed' | 'cascade' | 'backDrill' | 'aimAisle'>;
 export function DrillPanel({model, actions}: {model: HallModel; actions: DrillActions}){
   const [choice, setChoice] = useState('');
   if (state.ui.mode !== 'drill') return null;
@@ -52,6 +53,7 @@ export function DrillPanel({model, actions}: {model: HallModel; actions: DrillAc
       </div>
       {state.drill.length > 0 && <DrillImpact steps={state.drill} onCascade={actions.cascade} />}
       <ul className="issues" id="n1">{items}</ul>
+      <AisleVisit model={model} aim={actions.aimAisle} />
     </>
   );
 }

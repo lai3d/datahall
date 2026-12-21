@@ -877,6 +877,7 @@ const actions: Actions = {
   undo,
   redo,
   resetView: () => frameHall(true),
+  aimAisle: pose => view.aimAisle(pose),
   savePreview,
   returnToDraft,
   copyEmbed: () => { void copyEmbed(); },

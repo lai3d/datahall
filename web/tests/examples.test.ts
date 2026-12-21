@@ -102,7 +102,7 @@ describe('docs/examples.md', () => {
 });
 
 describe('published walkthroughs', () => {
-  for (const guide of ['equipment-assumptions', 'ethernet-comparison', 'fabric-traffic', 'rack-inspector', 'service-networks']){
+  for (const guide of ['aisle-inspection', 'equipment-assumptions', 'ethernet-comparison', 'fabric-traffic', 'rack-inspector', 'service-networks']){
     it(guide + ' uses the same valid, current layouts in both languages', () => {
       const hashes = guideLayouts(guide, 'en');
       expect(hashes).toHaveLength(guide === 'fabric-traffic' ? 2 : 1);
