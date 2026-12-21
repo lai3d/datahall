@@ -4,6 +4,7 @@
 // vendor artwork is used. Glow marks the status lights: the material's emissive color is the device's accent color, so
 // they light up with the power-on animation in scene.ts
 import * as THREE from 'three';
+import {rackPlan} from './rack-layout.ts';
 import type {CatalogItem, Part} from './types.ts';
 
 export interface FacePalette {body: string; accent: string}
@@ -18,30 +19,19 @@ export type Stack = [kind: Kind, units: number, repeat?: number][];
 // Servers, NPU nodes and IB switches are stacked units. Unsourced unit heights use a nominal
 // size, and blank panels fill the rest of the rack (about 44U usable). The stacks below are only for racks without parts
 const UNIT_KIND = {compute: 'compute', nvswitch: 'switch', scaleup: 'switch', power: 'psu', system: 'grill', npunode: 'compute', ibswitch: 'ports', ethswitch: 'ports', tor: 'ports'} as const;
-const RACK_U = 44;
 export function partsStack(parts: Part[]): Stack{
-  const get = (k: Part['kind']) => parts.find(p => p.kind === k);
-  const compute = get('compute'), switches = get('nvswitch') ?? get('scaleup'), power = get('power');
+  const {runs, total} = rackPlan(parts);
   const stack: Stack = [];
-  if (compute && switches){
-    const tor = get('tor');
-    if (tor) stack.push(['ports', tor.u ?? 1, tor.n]);
-    const top = Math.ceil(compute.n / 2) + (switches.kind === 'nvswitch' ? 1 : 0), powerTop = Math.ceil((power?.n ?? 0) / 2);
-    if (power) stack.push(['psu', power.u ?? 1, powerTop]);
-    stack.push(['compute', compute.u ?? 1, top], ['switch', switches.u ?? 1, switches.n], ['compute', compute.u ?? 1, compute.n - top]);
-    if (power && power.n > powerTop) stack.push(['psu', power.u ?? 1, power.n - powerTop]);
-  } else {
-    for (const p of parts){
-      const u = p.u ?? 8;
-      for (let i = 0; i < p.n; i++){
-        if (p.kind === 'system') stack.push(['grill', u * .8], ['bays', u * .2]);
-        else if (p.kind === 'ibswitch' || p.kind === 'ethswitch') stack.push(['ports', u], ['cable', u * .8]);
-        else stack.push([UNIT_KIND[p.kind], u]);
+  for (const {part, units, gap, count} of runs){
+    if (part.kind === 'system' || gap){
+      for (let i = 0; i < count; i++){
+        if (part.kind === 'system') stack.push(['grill', units * .8], ['bays', units * .2]);
+        else stack.push(['ports', units], ['cable', gap]);
       }
-    }
+    } else stack.push([UNIT_KIND[part.kind], units, count]);
   }
-  const used = stack.reduce((s, [, u, n = 1]) => s + u * n, 0);
-  if (used < RACK_U) stack.push(['blank', RACK_U - used]);
+  const blank = total - stack.reduce((s, [, u, n = 1]) => s + u * n, 0);
+  if (blank > 0) stack.push(['blank', blank]);
   return stack;
 }
 

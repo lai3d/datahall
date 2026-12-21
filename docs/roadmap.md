@@ -10,9 +10,9 @@ DataHall helps people understand how AI data halls work and explore early design
 - **Planning** — Users can recover their original design, compare two layouts and explain whether budget, power or space limits the GPU count.
 - **Measures** — Track visits, tutorial completions (`/tutorial-done`) and scenario completions (`/scenario-<id>-done`) in Vercel Web Analytics. Virtual page views count successful in-app link copies (`/share-copy`), new nonempty previews (`/shared`) and page reloads (`/reload`) separately. These counts cannot identify unique recipients. Earlier `/shared` counts included reloads, so avoid comparing the two periods directly. Keep layouts, budgets and imported file contents out of analytics.
 
-## Now (Inside a 3D rack)
+## Now (Release checks and catalog maintenance)
 
-Make the catalog’s part counts tangible. Open an optional close-up from equipment details, select a tray or switch, and relate the contents of one unit to the total for its rack. Keep illustrative geometry separate from the catalog’s documented quantities.
+The scheduled web work is complete. The worked examples below cover power-on, equipment assumptions, switch sizing and traffic faults. Keep the examples, browser checks and interchange fixtures in sync as the catalog changes. The items under Later and External dependencies retain their original conditions.
 
 **Catalog maintenance** — All 42 fields flagged on December 18 and the next 26 due for review have been checked. Checks for December 21, December 28 and January 4, 2027 show zero overdue fields. The [weekly check](../.github/workflows/catalog-freshness.yml) flags fields after 90 days. Review the underlying sources before updating their dates.
 
@@ -30,6 +30,7 @@ Make the catalog’s part counts tangible. Open an optional close-up from equipm
 Dates are when the work merged to main. P0–P4 in historical entries refer to groups in the [longer-term product proposal](product-roadmap-proposal.md).
 
 **Teaching**
+- ✅ [Inspect a rack in 3D](rack-inspector.md). Open a close-up for any of the ten catalog types with documented parts. Pull out a tray or switch, rotate it and compare a single unit with the full rack. A text view stays available without a second WebGL context (2026-12-21).
 - ✅ [Find the busiest direction in 3D](fabric-traffic.md#find-the-switches-in-3d). The congestion exercise follows a live bundle to its installed switch slots. Arrows identify direction. A red cable means directional demand exceeds link capacity. The NIC receive check stays separate (2026-12-21).
 - ✅ [Front-end and storage networks](service-networks.md). Use the phase’s compute and storage racks to test bandwidth after one compute, gateway or storage link loss. Edit demand and link assumptions and try extra links without changing back-end ports or the hall (2026-12-21).
 - ✅ [Back-end congestion exercise](fabric-traffic.md). Compare directional demand, capacity and NIC receive load before and after a fault on a Quantum-X800 or Spectrum-X plane. Adjust send rate or change the traffic pattern. Disconnected planes require recovery first. Layouts and power checks stay unchanged (2026-12-21).
